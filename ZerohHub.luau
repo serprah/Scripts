@@ -139,6 +139,7 @@ local miningProfile = {
 local miningGameUrl = "https://www.roblox.com/games/" .. miningProfile.placeId .. "/Eternal-Mining-Incremental"
 -- These are verified game profiles. Saved files do not supply code to the hub.
 local verifiedProfiles = {
+    { id = "10780094796", universeId = 10780094796, placeId = 129433518977297, name = "Ragdoll Soccer [ BETA + BUGFIXXES ]", genre = "Sports & Racing", players = 0, color = "#55405D" },
 	{ id = "10773229738", universeId = 10773229738, placeId = 134954408729617, name = "Basketball Duels", genre = "Sports & Racing", players = 0, color = "#55405D" },
 	{ id = "10765771014", universeId = 10765771014, placeId = 140004623583233, name = "Magic Ascension", genre = "RPG", players = 4, color = "#4E3B7F" },
 	{ id = "10626746750", universeId = 10626746750, placeId = 110434609045277, name = "The Creator-God Sim", genre = "Simulation", players = 21, color = "#286176" },
@@ -184,7 +185,376 @@ end
 local basketballControl
 local basketballFeedback
 local basketballPageConnections = {}
+local soccerControl
 local scriptLaunchers = {}
+-- BEGIN SOCCER CONTROLLER
+scriptLaunchers[10780094796] = function(preferences)
+    assert(game.GameId == 10780094796, "Join Ragdoll Soccer to use these controls.")
+    local control: any = { active = true, samples = 0 }
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "ZeroHSoccerOverlay"
+    gui.ResetOnSpawn = false
+    gui.Parent = playerGui
+    local hud = Instance.new("TextLabel")
+    hud.Name = "Ball status"
+    hud.Size = UDim2.fromOffset(420, 38)
+    hud.Position = UDim2.new(0.5, -210, 0, 12)
+    hud.BackgroundColor3 = Color3.fromRGB(21, 23, 39)
+    hud.BackgroundTransparency = 0.15
+    hud.TextColor3 = Color3.fromRGB(241, 243, 255)
+    hud.Font = Enum.Font.GothamMedium
+    hud.TextSize = 14
+    hud.Parent = gui
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "Ball highlight"
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.FillTransparency = 0.45
+    highlight.Parent = gui
+    local ball, trail, firstAttachment, secondAttachment
+    local camera, originalFov, appliedFov
+    local colors = { Peach = Color3.fromRGB(255,194,178), Mint = Color3.fromRGB(175,241,207), Blue = Color3.fromRGB(156,190,255) }
+    local function clearBall()
+        highlight.Adornee = nil
+        if trail then trail:Destroy() end
+        if firstAttachment then firstAttachment:Destroy() end
+        if secondAttachment then secondAttachment:Destroy() end
+        ball, trail, firstAttachment, secondAttachment = nil, nil, nil, nil
+    end
+    local function restoreCamera()
+        if camera and originalFov and math.abs(camera.FieldOfView - appliedFov) < 0.001 then camera.FieldOfView = originalFov end
+        camera, originalFov, appliedFov = nil, nil, nil
+    end
+
+    local callbacks = {}
+    local nextResolve, nextPoke, nextDribble, nextShot = 0, 0, 0, 0
+    local chargingAt, chargingCharacter, movingHumanoid
+    local direction = "Left"
+    local storage = game:GetService("ReplicatedStorage")
+    local shared = storage:FindFirstChild("Shared")
+    local modules = shared and shared:FindFirstChild("Game")
+    local rulesModule = modules and modules:FindFirstChild("SoccerActionRules")
+    local rules = rulesModule and require(rulesModule :: any)
+    local function resolveCallbacks()
+        if type(filtergc) ~= "function" then
+            control.status = "Automation requires executor filtergc support"
+            return
+        end
+        local controls = player.PlayerScripts:FindFirstChild("SoccerControls")
+        if controls ~= control.controlsScript then
+            callbacks = {}
+            control.controlsScript = controls
+        end
+        for _, name in ipairs({ "poke", "kick", "gesture" }) do
+            if not callbacks[name] then
+                for _, fn in ipairs(filtergc("function", { Name = name }, false)) do
+                    local ok, environment = pcall(getfenv, fn)
+                    if ok and environment.script == controls then callbacks[name] = fn; break end
+                end
+            end
+        end
+        control.status = callbacks.poke and callbacks.kick and callbacks.gesture and "Automation ready" or "Waiting for game controls"
+    end
+
+    local contextActions = game:GetService("ContextActionService")
+    local shotAction = "ZeroH Soccer Shoot"
+    local boundKey, manualCharge, releaseRequested = nil, false, false
+    local lastShotNotice, noticeUntil = "", 0
+    local function shotNotice(message)
+        lastShotNotice, noticeUntil = message, os.clock() + 4
+        gui:SetAttribute("ShotFeedback", message)
+    end
+    local shotModule = modules and modules:FindFirstChild("SoccerShot")
+    local shotModel = shotModule and require(shotModule :: any)
+    local kickFolder = modules and modules:FindFirstChild("Kick")
+    local kickRules = kickFolder and require(kickFolder:FindFirstChild("Rules") :: any)
+    local goalModule = modules and modules:FindFirstChild("GoalLine")
+    local goalModel = goalModule and require(goalModule :: any)
+    local remoteFolder = game.ReplicatedStorage:FindFirstChild("RemoteEvents")
+    local shotRemote = remoteFolder and remoteFolder:FindFirstChild("SoccerAction")
+    local function planShot(duration)
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local field = workspace:FindFirstChild("RabonaField_Roblox")
+        local ground = field and field:FindFirstChild("GroundCollider")
+        if not ball or not root or not ground or not shotModel or not goalModel or not kickRules then return end
+        if ball:GetAttribute("Carrier") ~= character.Name then return end
+        local floor = ground.Position.Y + ground.Size.Y / 2
+        if ball.Position.Y - floor > 3 then return end
+        local side = character:GetAttribute("SoccerSide")
+        if side ~= "Red" and side ~= "Blue" then return end
+        local goal
+        for _, candidate in ipairs(goalModel.goals()) do
+            if candidate.side == (side == "Blue" and 1 or -1) then goal = candidate; break end
+        end
+        if not goal then return end
+        local distance = (Vector3.new(goal.lineX, ball.Position.Y, goal.z) - ball.Position).Magnitude
+        if distance > preferences.shotRange or distance < 3 then return end
+        local keeper
+        for _, model in ipairs(workspace:GetChildren()) do
+            if model:IsA("Model") and model:GetAttribute("SoccerSide") ~= side
+                and (model:GetAttribute("Goalkeeper") or model.Name:find("AIGoalie")) then
+                local part = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+                if part and math.abs(part.Position.X - goal.lineX) < 40 then keeper = part; break end
+            end
+        end
+        local targetSign = keeper and (keeper.Position.Z > goal.z and -1 or 1) or (ball.Position.Z > goal.z and -1 or 1)
+        local target = Vector3.new(goal.lineX, floor + math.clamp(distance * 0.07 + 2.5, 2.5, goal.height - 3), goal.z + targetSign * (goal.halfWidth - 3))
+        local power = shotModel.charge(duration)
+        local best
+        local curves = preferences.autoCurve and { -0.55, 0, 0.55 } or { 0 }
+        for _, curve in ipairs(curves) do
+            local aim = (target - ball.Position).Unit
+            local flightTime, miss
+            for _ = 1, 2 do
+                local plan = shotModel.plan(root, ball.Position, floor, aim, power, false, curve, false)
+                if not plan or plan.family.header or plan.family.bicycle or plan.family.dive then break end
+                local flat = Vector3.new(plan.velocity.X, 0, plan.velocity.Z)
+                if flat.Magnitude < 1 then break end
+                local back = plan.spin:Dot(flat.Unit:Cross(Vector3.yAxis))
+                local velocity
+                velocity, _, flightTime, miss = shotModel.flight.solve(ball.Position, target, plan.velocity.Magnitude, plan.spin.Y, back, shotModel.flight.params(ball), floor + ball.Size.Y / 2, kickRules.KickButton.MaxLaunch, 0)
+                local launch = math.asin(math.clamp(velocity.Unit.Y, -1, 1))
+                local baseLaunch = plan.family.launch[1] + (plan.family.launch[2] - plan.family.launch[1]) * power * power
+                local horizontal = Vector3.new(velocity.X, 0, velocity.Z).Unit
+                aim = horizontal * math.cos(launch - baseLaunch) + Vector3.yAxis * math.sin(launch - baseLaunch)
+            end
+            if flightTime and flightTime < 4 and miss and miss < 3 then
+                local actual = shotModel.plan(root, ball.Position, floor, aim, power, false, curve, false)
+                if actual then
+                    local trajectory = shotModel.flight.simulate(ball.Position, actual.velocity, actual.spin, 0, shotModel.flight.params(ball), floor + ball.Size.Y / 2, math.min(flightTime + 0.5, 4))
+                    local crossing, crossingTime
+                    for index = 2, trajectory.n do
+                        local first, second = trajectory.pos[index - 1], trajectory.pos[index]
+                        if (first.X - goal.lineX) * goal.side <= 0 and (second.X - goal.lineX) * goal.side >= 0 and second.X ~= first.X then
+                            local ratio = (goal.lineX - first.X) / (second.X - first.X)
+                            crossing = first:Lerp(second, ratio)
+                            crossingTime = (index - 2 + ratio) * shotModel.flight.STEP
+                            break
+                        end
+                    end
+                    if crossing and math.abs(crossing.Z - goal.z) < goal.halfWidth - 1.5
+                        and crossing.Y > floor + ball.Size.Y / 2 and crossing.Y < floor + goal.height - 1.5 then
+                        local predictedKeeper = keeper and keeper.Position + keeper.AssemblyLinearVelocity * math.min(crossingTime, 0.3)
+                        local separation = predictedKeeper and (crossing - predictedKeeper).Magnitude or 15
+                        local score = separation - crossingTime * 2 - (crossing - target).Magnitude
+                        if not best or score > best.score then best = { aim = aim, curve = curve, score = score, miss = (crossing - target).Magnitude, time = crossingTime, target = crossing } end
+                    end
+                end
+            end
+        end
+        return best
+    end
+    control.planShot = planShot
+
+    local function cancelCharge()
+        if chargingAt and shotRemote then pcall(function() shotRemote:FireServer("Cancel") end) end
+        manualCharge, releaseRequested = false, false
+        chargingAt, chargingCharacter = nil, nil
+    end
+    local function stopMoving()
+        if movingHumanoid and movingHumanoid.Parent then movingHumanoid:Move(Vector3.zero) end
+        movingHumanoid = nil
+    end
+    local function automate()
+        local now = os.clock()
+        if now >= nextResolve then resolveCallbacks(); nextResolve = now + 5 end
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not ball or not root or not humanoid or humanoid.Health <= 0 or not rules
+            or not character:GetAttribute("Team") or character:GetAttribute("BodyState") ~= "Animated"
+            or UserInputService:GetFocusedTextBox() then
+            cancelCharge()
+            stopMoving()
+            return
+        end
+        local actions = rules.actions(character, ball, {})
+        local carrier = ball:GetAttribute("Carrier")
+        local ownsBall = carrier == character.Name
+        local distance = (root.Position - ball.Position).Magnitude
+
+        if chargingAt then
+            if (not manualCharge and not preferences.autoShoot) or not ownsBall or chargingCharacter ~= character then
+                cancelCharge()
+            elseif ((manualCharge and releaseRequested) or not manualCharge) and now - chargingAt >= (manualCharge and math.max(kickRules.Charge.FullTime, preferences.chargeTime) or preferences.chargeTime) then
+                local solution = planShot(now - chargingAt)
+                if solution then
+                    shotRemote:FireServer("Kick", solution.aim, "Kick", solution.curve, now - chargingAt, workspace:GetServerTimeNow())
+                    control.shots = (control.shots or 0) + 1
+                    control.status = string.format("Shot planned / %.2fs / %.1f stud model error", solution.time, solution.miss)
+
+                    gui:SetAttribute("LastShotCurve", solution.curve)
+                    gui:SetAttribute("LastShotModelError", solution.miss)
+                    shotNotice("Goal shot / curve " .. string.format("%.2f", solution.curve))
+                    chargingAt, chargingCharacter, manualCharge, releaseRequested = nil, nil, false, false
+                elseif manualCharge then
+                    local cameraAim = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.LookVector or root.CFrame.LookVector
+                    shotRemote:FireServer("Kick", cameraAim, "Kick", 0, now - chargingAt, workspace:GetServerTimeNow())
+                    shotNotice("No goal trajectory / released toward camera")
+                    chargingAt, chargingCharacter, manualCharge, releaseRequested = nil, nil, false, false
+                else cancelCharge(); control.status = "Holding fire / no goal trajectory" end
+                nextShot = now + 1.5
+            end
+        elseif preferences.autoShoot and ownsBall and actions.Charge and shotRemote and now >= nextShot then
+            local solution = planShot(preferences.chargeTime)
+            nextShot = now + 1
+            if solution then
+                shotRemote:FireServer("Charge")
+                chargingAt, chargingCharacter = now, character
+            else control.status = "Holding fire / out of range or no goal trajectory" end
+        end
+        local opponent = carrier and workspace:FindFirstChild(carrier)
+        local enemy = opponent and opponent ~= character and opponent:GetAttribute("SoccerSide") ~= character:GetAttribute("SoccerSide")
+        local canSteal = preferences.autoSteal and enemy and not opponent:GetAttribute("KeeperHolding")
+        if canSteal and distance <= preferences.chaseRange and distance > preferences.pokeRange then
+            humanoid:MoveTo(ball.Position)
+            movingHumanoid = humanoid
+        else stopMoving() end
+        if not chargingAt and actions.Poke and callbacks.poke and now >= nextPoke and distance <= preferences.pokeRange
+            and ((preferences.autoPoke and not ownsBall) or canSteal) then
+            local before = character:GetAttribute("LocalPokeAt")
+            callbacks.poke(Enum.UserInputState.Begin)
+            if character:GetAttribute("LocalPokeAt") ~= before then control.pokes = (control.pokes or 0) + 1 end
+            nextPoke = now + 2.1
+        end
+        if preferences.autoDribble and ownsBall and not chargingAt and actions.Cut and callbacks.gesture and now >= nextDribble then
+            callbacks.gesture({ kind = "Flick", dir = direction }, "Keys")
+            direction = direction == "Left" and "Right" or "Left"
+            nextDribble = now + preferences.dribbleInterval
+            control.dribbles = (control.dribbles or 0) + 1
+        end
+    end
+
+
+    local function updateBinding()
+        if boundKey == preferences.shootKey then return end
+        contextActions:UnbindAction(shotAction)
+        cancelCharge()
+        boundKey = preferences.shootKey
+        local key = boundKey == "MouseButton1" and Enum.UserInputType.MouseButton1 or Enum.KeyCode[boundKey]
+        if not key then return end
+
+        local function handleShoot(inputState)
+            control.shootInputs = (control.shootInputs or 0) + 1
+            gui:SetAttribute("ShootInputs", control.shootInputs)
+            if UserInputService:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+            local character = player.Character
+            if not character or not ball or not shotRemote then return Enum.ContextActionResult.Pass end
+            if inputState == Enum.UserInputState.Begin then
+                if chargingAt then return Enum.ContextActionResult.Sink end
+                if not rules.actions(character, ball, {}).Charge then
+                    shotNotice("Cannot charge / ball is carried by another player or action is locked")
+                    return Enum.ContextActionResult.Pass
+                end
+                if preferences.goalAssist and ball:GetAttribute("Carrier") == character.Name then
+                    shotRemote:FireServer("Charge")
+                    chargingAt, chargingCharacter, manualCharge, releaseRequested = os.clock(), character, true, false
+                    shotNotice("Charging goal shot")
+                elseif callbacks.kick then
+                    callbacks.kick("SoccerStrike", Enum.UserInputState.Begin)
+                    shotNotice("Charging camera shot")
+                end
+            elseif inputState == Enum.UserInputState.End then
+                if manualCharge and chargingAt then
+                    releaseRequested = true
+                    shotNotice("Preparing goal shot")
+                elseif callbacks.kick then callbacks.kick("SoccerStrike", Enum.UserInputState.End) end
+            elseif inputState == Enum.UserInputState.Cancel then
+                cancelCharge()
+                if callbacks.kick then callbacks.kick("SoccerStrike", Enum.UserInputState.Cancel) end
+            end
+            return Enum.ContextActionResult.Sink
+        end
+        control.shoot = handleShoot
+        contextActions:BindActionAtPriority(shotAction, function(_, inputState)
+            local ok, result = pcall(control.shoot, inputState)
+            if not ok then
+                cancelCharge()
+                shotNotice("Shoot error / " .. tostring(result))
+                warn("ZeroH Soccer shoot: " .. tostring(result))
+                return Enum.ContextActionResult.Pass
+            end
+            return result
+        end, false, Enum.ContextActionPriority.High.Value + 20, key)
+    end
+
+    local elapsed = 0
+    local connection = RunService.Heartbeat:Connect(function(dt)
+        if not control.active then return end
+        elapsed += dt
+        if elapsed < 0.1 then return end
+        elapsed = 0
+        control.samples += 1
+        local candidate = workspace:FindFirstChild("Ball")
+        if candidate ~= ball then
+            clearBall()
+            if candidate and candidate:IsA("BasePart") then
+                ball = candidate
+                firstAttachment = Instance.new("Attachment")
+                firstAttachment.Position = Vector3.new(0, 0.2, 0)
+                firstAttachment.Parent = ball
+                secondAttachment = Instance.new("Attachment")
+                secondAttachment.Position = Vector3.new(0, -0.2, 0)
+                secondAttachment.Parent = ball
+                trail = Instance.new("Trail")
+                trail.Name = "ZeroH ball trail"
+                trail.Attachment0, trail.Attachment1 = firstAttachment, secondAttachment
+                trail.Lifetime = 0.6
+                trail.FaceCamera = true
+                trail.Parent = ball
+                highlight.Adornee = ball
+            end
+        end
+
+        updateBinding()
+        local ok, message = pcall(automate)
+        if not ok then
+            control.status = tostring(message)
+            preferences.autoPoke, preferences.autoSteal, preferences.autoDribble, preferences.autoShoot = false, false, false, false
+            cancelCharge()
+            stopMoving()
+            warn("ZeroH Soccer automation stopped: " .. tostring(message))
+        end
+        gui:SetAttribute("AutomationStatus", control.status)
+        gui:SetAttribute("Pokes", control.pokes or 0)
+        gui:SetAttribute("Dribbles", control.dribbles or 0)
+        gui:SetAttribute("Shots", control.shots or 0)
+        local tint = colors[preferences.color] or colors.Peach
+        highlight.Enabled = preferences.highlight and ball ~= nil
+        highlight.FillColor, highlight.OutlineColor = tint, tint
+        if trail then
+            trail.Enabled = preferences.trail
+            trail.Color = ColorSequence.new(tint)
+        end
+        hud.Visible = preferences.hud or os.clock() < noticeUntil
+        if ball then
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            local distance = root and string.format("%.0f studs", (root.Position - ball.Position).Magnitude) or "Respawning"
+            hud.Text = string.format("%s  |  %s  |  %.0f studs/s", tostring(ball:GetAttribute("Carrier") or "Loose ball"), distance, ball.AssemblyLinearVelocity.Magnitude)
+        else
+            hud.Text = "Waiting for the match ball"
+        end
+        if os.clock() < noticeUntil then hud.Text = lastShotNotice end
+        if camera ~= workspace.CurrentCamera then restoreCamera() end
+        if preferences.camera then
+            if not camera then camera = workspace.CurrentCamera; originalFov = camera and camera.FieldOfView end
+            if camera then appliedFov = preferences.fov; camera.FieldOfView = appliedFov end
+        elseif camera then restoreCamera() end
+    end)
+    function control.cleanup()
+        if not control.active then return end
+        control.active = false
+        connection:Disconnect()
+        contextActions:UnbindAction(shotAction)
+        cancelCharge()
+        stopMoving()
+        clearBall()
+        restoreCamera()
+        gui:Destroy()
+    end
+    return control
+end
+-- END SOCCER CONTROLLER
 -- BEGIN BASKETBALL CONTROLLER
 scriptLaunchers[10773229738] = function()
 	-- ZeroH Hub - Basketball Duels, verified against place version 452.
@@ -610,7 +980,7 @@ mergeSettings(state, restoredSettings.hub)
 local allowedPages = {
 	["Game library"] = true, Overview = true, Favorites = true, Universal = true,
 	["Basketball Duels"] = true, ["Throw Food Tools"] = true, ["Mining tools"] = true,
-	Editor = true, Settings = true,
+	Editor = true, Settings = true, ["Ragdoll Soccer"] = true,
 }
 if not allowedPages[state.page] then state.page = "Game library" end
 if state.appearance ~= "Glass" and state.appearance ~= "Solid" then state.appearance = "Glass" end
@@ -630,6 +1000,14 @@ if type(restoredSettings.hub) == "table" then
 	end
 	if type(saved.draft) == "table" and type(saved.draft.saved) == "string" then state.draft.saved = saved.draft.saved end
 end
+local soccerPreferences = { highlight = false, hud = false, trail = false, camera = false, fov = 85, color = "Peach", autoPoke = false, autoSteal = false, autoDribble = false, autoShoot = false, pokeRange = 6, chaseRange = 30, dribbleInterval = 1.5, chargeTime = 0.44, shotRange = 150, goalAssist = true, autoCurve = true, shootKey = "MouseButton1" }
+mergeSettings(soccerPreferences, restoredSettings.soccer)
+for key, bounds in pairs({ pokeRange = {2, 8}, chaseRange = {8, 80}, dribbleInterval = {0.8, 4}, chargeTime = {0.15, 1.5}, shotRange = {20, 200} }) do
+    soccerPreferences[key] = math.clamp(soccerPreferences[key], bounds[1], bounds[2])
+end
+if not table.find({"MouseButton1", "Space", "F", "E", "R", "T"}, soccerPreferences.shootKey) then soccerPreferences.shootKey = "MouseButton1" end
+soccerPreferences.fov = math.clamp(soccerPreferences.fov, 60, 110)
+if not table.find({ "Peach", "Mint", "Blue" }, soccerPreferences.color) then soccerPreferences.color = "Peach" end
 local basketballPreferences = {
 	enabled = false, usePercentage = false, percentage = 100, autoBlock = false,
 	autoSteal = false, stealInterval = 0.85, defenseRange = 6, preserveFakes = true,
@@ -830,10 +1208,15 @@ local screen = make("ScreenGui", playerGui, {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
 
+local runtimeState = getfenv().STATE
+if runtimeState and type(runtimeState.onCleanup) == "function" then
+    runtimeState.onCleanup(function() if screen.Parent then screen:Destroy() end end)
+end
 screen:SetAttribute("CatalogCount", catalogCount)
 local cleanupTools = make("BindableFunction", screen, { Name = "Cleanup connected tools" })
 cleanupTools.OnInvoke = function()
     flushSettings()
+    if soccerControl then soccerControl.cleanup(); soccerControl=nil end
     if basketballControl then basketballControl.cleanup(); basketballControl=nil end
 end
 local function isCurrent()
@@ -997,6 +1380,7 @@ end
 
 local openMiningTools
 local openFoodMock
+local openSoccerTools
 local openBasketballTools
 local joinPromptOpen = false
 local function teleportAction(profile)
@@ -1024,6 +1408,12 @@ local function teleportAction(profile)
 end
 
 local function showProfile(profile)
+    if profile.universeId == 10780094796 then
+        dialog(profile.name, "Ball tracking and camera controls.", "Ragdoll Soccer", {
+            action = game.GameId == 10780094796 and { label = "Open Ragdoll Soccer", activate = function() openSoccerTools(false) end } or teleportAction(profile),
+        })
+        return
+    end
     if profile.universeId == 10773229738 then
         dialog(profile.name, "Game controls share your ZeroH workspace.", "Basketball Duels", {
             action = profile == currentProfile and { label = "Open Basketball Duels", activate = function() openBasketballTools(false) end } or teleportAction(profile),
@@ -1119,6 +1509,7 @@ local navItems = {
 	{ "Favorites", "star" },
 	{ "Universal", "sliders" },
 	{ "Basketball Duels", "sliders" },
+    { "Ragdoll Soccer", "sliders" },
 	{ "Editor", "editor" },
 	{ "Settings", "settings" },
 }
@@ -1273,6 +1664,7 @@ local function cards(container, width, columns, onlyFavorites)
 					run.Interactable = false
 					run.Text = "..."
 					local ok, message = pcall(function()
+                        if profile.universeId == 10780094796 then return openSoccerTools(true) end
                         return openBasketballTools(true)
                     end)
 					if ok then
@@ -1490,6 +1882,89 @@ local function universal(parent, width)
 end
 
 
+openSoccerTools = function(minimize)
+    if not soccerControl or not soccerControl.active then soccerControl = scriptLaunchers[10780094796](soccerPreferences) end
+    closeDialog()
+    state.page = "Ragdoll Soccer"
+    menu = nil
+    screen:SetAttribute("SoccerLoaded", true)
+    render(true)
+    setVisible(not minimize, true)
+    return soccerControl
+end
+local function soccerPage(parent, width)
+    pageDescription(parent, width, "Ragdoll Soccer / Ball tracking and camera")
+    local loaded = soccerControl and soccerControl.active
+    local row = preferenceRow(parent, width, 1, "Ragdoll Soccer", loaded and "Connected to the live match ball." or "Execute to load the match companion.", 100)
+    local launch = button(row, "Execute Ragdoll Soccer", loaded and "Unload" or "Execute", function()
+        if loaded then
+            flushSettings()
+            soccerControl.cleanup()
+            soccerControl = nil
+            screen:SetAttribute("SoccerLoaded", false)
+            render(false)
+        elseif game.GameId == 10780094796 then openSoccerTools(true)
+        else showProfile({ universeId = 10780094796, placeId = 129433518977297, name = "Ragdoll Soccer" }) end
+    end, true)
+    position(launch, width - 112, 9, 100, 44)
+    for index, item in ipairs({
+        { "autoPoke", "Auto poke", "Use the normal poke action in range. Keeps the game's two second cooldown." },
+        { "autoSteal", "Auto steal", "Approach an opposing carrier within pursuit range, then poke." },
+        { "autoDribble", "Auto dribble", "Alternate left and right skill flicks while carrying the ball." },
+        { "autoShoot", "Auto shoot", "Shoot when the model finds a goal trajectory within range." },
+        { "goalAssist", "Goal aim assist", "Aim bound shots toward a goal corner away from the keeper." },
+        { "autoCurve", "Automatic curve", "Compare straight and curved trajectories using game physics." },
+        { "highlight", "Ball highlight", "Keep the match ball visible through players." },
+        { "hud", "Possession HUD", "Carrier, distance and ball speed in studs per second." },
+        { "trail", "Ball trail", "Show the ball's recent movement." },
+        { "camera", "Camera FOV", "Apply your saved field of view." },
+    }) do
+        local key = item[1]
+        local preference = preferenceRow(parent, width, index + 1, item[2], item[3], 88)
+        local toggle = button(preference, key .. " toggle", soccerPreferences[key] and "On" or "Off", function()
+            soccerPreferences[key] = not soccerPreferences[key]
+            render(false)
+        end, soccerPreferences[key])
+        position(toggle, width - 100, 9, 88, 44)
+    end
+
+    for index, item in ipairs({
+        { "pokeRange", "Poke range", 2, 8 },
+        { "chaseRange", "Steal pursuit range", 8, 80 },
+        { "dribbleInterval", "Dribble interval", 0.8, 4 },
+        { "chargeTime", "Shot charge time", 0.15, 1.5 },
+        { "shotRange", "Auto shot maximum range", 20, 200 },
+    }) do
+        local key = item[1]
+        local settingRow = preferenceRow(parent, width, 20 + index, item[2], tostring(item[3]) .. " to " .. tostring(item[4]), 88)
+        local box = decorate(make("TextBox", settingRow, {Name = key .. " value", Text = tostring(soccerPreferences[key]), ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = theme.ink, BackgroundColor3 = theme.deep}), 9, theme.border)
+        position(box, width - 100, 9, 88, 44)
+        box.FocusLost:Connect(function()
+            local value = tonumber(box.Text)
+            if finiteSetting(value) then soccerPreferences[key] = math.clamp(value, item[3], item[4]) end
+            box.Text = tostring(soccerPreferences[key])
+        end)
+    end
+
+    local keyRow = preferenceRow(parent, width, 16, "Shoot key", "Tap for an assisted shot, or hold to charge. Space uses the shoot action.", 110)
+    dropdown(keyRow, "Soccer shoot key", soccerPreferences.shootKey, width - 122, 9, 110)
+    if menu == "Soccer shoot key" then
+        options(parent, "Soccer shoot key options", {"MouseButton1", "Space", "F", "E", "R", "T"}, soccerPreferences.shootKey, function(value) soccerPreferences.shootKey = value end, 17)
+    end
+    local fovRow = preferenceRow(parent, width, 12, "Field of view", "60 to 110 degrees", 88)
+    local fovBox = decorate(make("TextBox", fovRow, { Name = "Soccer FOV", Text = tostring(soccerPreferences.fov), ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = theme.ink, BackgroundColor3 = theme.deep }), 9, theme.border)
+    position(fovBox, width - 100, 9, 88, 44)
+    fovBox.FocusLost:Connect(function()
+        local value = tonumber(fovBox.Text)
+        if finiteSetting(value) then soccerPreferences.fov = math.clamp(value, 60, 110) end
+        fovBox.Text = tostring(soccerPreferences.fov)
+    end)
+    local colorRow = preferenceRow(parent, width, 13, "Ball color", "Highlight and trail color", 88)
+    dropdown(colorRow, "Soccer color", soccerPreferences.color, width - 100, 9, 88)
+    if menu == "Soccer color" then
+        options(parent, "Soccer color options", { "Peach", "Mint", "Blue" }, soccerPreferences.color, function(value) soccerPreferences.color = value end, 14)
+    end
+end
 openBasketballTools = function(minimize)
     assert(game.PlaceId == 134954408729617, "Join Basketball Duels to use these controls.")
     if not basketballControl or not basketballControl.active then
@@ -2277,7 +2752,9 @@ render = function(resetScroll)
 		overview(content, innerWidth, compact)
 	elseif state.page == "Favorites" then
 		favorites(content, innerWidth, columns)
-	elseif state.page == "Basketball Duels" then
+	elseif state.page == "Ragdoll Soccer" then
+        soccerPage(content, innerWidth)
+    elseif state.page == "Basketball Duels" then
         basketballPage(content, innerWidth)
 	elseif state.page == "Universal" then
 		universal(content, innerWidth)
@@ -2388,11 +2865,13 @@ local dragFocusConnection = UserInputService.WindowFocusReleased:Connect(functio
 end)
 
 local shortcutConnection = UserInputService.InputBegan:Connect(function(input, handled)
-	if not isCurrent() or handled or UserInputService:GetFocusedTextBox() then
+	if not isCurrent() or UserInputService:GetFocusedTextBox() then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.RightShift then
 		setVisible(not panel.Visible)
+    elseif handled then
+        return
 	elseif input.KeyCode == Enum.KeyCode.Escape and overlay.Visible then
 		closeDialog()
 	elseif input.KeyCode == Enum.KeyCode.Escape and drawerOpen then
@@ -2413,6 +2892,7 @@ local function captureSettings()
 		hub = copySettings(state),
 		window = { x = windowOffset.X, y = windowOffset.Y },
 		basketball = copySettings(basketballPreferences),
+        soccer = copySettings(soccerPreferences),
 		food = copySettings(foodTools.enabled),
 		mining = copySettings(miningInputs),
 	}
@@ -2472,6 +2952,7 @@ screen.Destroying:Connect(function()
     settingsTeleport:Disconnect()
     basketballHeartbeat:Disconnect()
     for _,connection in ipairs(basketballPageConnections) do connection:Disconnect() end
+    if soccerControl then soccerControl.cleanup(); soccerControl=nil end
     if basketballControl then basketballControl.cleanup() end
 	shortcutConnection:Disconnect()
 	dragMoveConnection:Disconnect()
@@ -2514,6 +2995,12 @@ if currentOutsideCatalog then
 end
 
 return {
+    OpenSoccer = function()
+        task.spawn(function()
+            while isCurrent() and screen:GetAttribute("LoadingState") ~= "Ready" do task.wait() end
+            if isCurrent() then openSoccerTools(true) end
+        end)
+    end,
     OpenBasketball = function()
         task.spawn(function()
             while isCurrent() and screen:GetAttribute("LoadingState") ~= "Ready" do task.wait() end
