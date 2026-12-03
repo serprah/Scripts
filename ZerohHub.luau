@@ -1,0 +1,2527 @@
+-- Zeroh Script Hub. Run this standalone script in a Roblox client.
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+
+local player = Players.LocalPlayer
+if not player then
+	warn("Zeroh Script Hub needs a Roblox client with a local player.")
+	return
+end
+
+local playerGui = player:WaitForChild("PlayerGui")
+local hubName = "ZerohScriptHub"
+local backdropName = "ZerohStartupBackdrop"
+for _, child in ipairs(playerGui:GetChildren()) do
+	if child:IsA("ScreenGui") and (child.Name == hubName or child.Name == backdropName) then
+		child:Destroy()
+	end
+end
+
+-- BEGIN POPULAR CATALOG
+-- Roblox chart snapshot 2026-11-26; supplemental titles are marked in provenance.
+local profiles = {
+	{ id = "10563114921", universeId = 10563114921, placeId = 107778070777162, name = "Steal An Egg", genre = "Simulation", players = 582338, color = "#384E83" },
+	{ id = "994732206", universeId = 994732206, placeId = 2753915549, name = "Blox Fruits", genre = "RPG", players = 189324, color = "#4E3B7F" },
+	{ id = "1686885941", universeId = 1686885941, placeId = 4924922222, name = "Brookhaven RP", genre = "Roleplay", players = 169696, color = "#286176" },
+	{ id = "383310974", universeId = 383310974, placeId = 920587237, name = "[] Adopt Me!", genre = "Roleplay", players = 159348, color = "#3A536F" },
+	{ id = "10766972131", universeId = 10766972131, placeId = 120219252362013, name = "Throw Food For Animals", genre = "Simulation", players = 140472, color = "#384E83" },
+	{ id = "7326934954", universeId = 7326934954, placeId = 79546208627805, name = "99 Nights in the Forest", genre = "Survival", players = 131679, color = "#4E3B7F" },
+	{ id = "7660436108", universeId = 7660436108, placeId = 107573139811370, name = "[ANNI P2] Anime Crusaders X", genre = "Strategy", players = 101963, color = "#286176" },
+	{ id = "6035872082", universeId = 6035872082, placeId = 17625359962, name = "[] RIVALS", genre = "Shooter", players = 95175, color = "#3A536F" },
+	{ id = "3317771874", universeId = 3317771874, placeId = 8737899170, name = "[TURKEY] Pet Simulator 99!", genre = "Simulation", players = 94551, color = "#384E83" },
+	{ id = "6701277882", universeId = 6701277882, placeId = 121864768012064, name = "[UPD] Fish It!", genre = "Simulation", players = 68139, color = "#4E3B7F" },
+	{ id = "3183403065", universeId = 3183403065, placeId = 8304191830, name = "[UPD 21.5] Anime Adventures", genre = "Strategy", players = 66043, color = "#286176" },
+	{ id = "66654135", universeId = 66654135, placeId = 142823291, name = "Murder Mystery 2", genre = "Survival", players = 62926, color = "#3A536F" },
+	{ id = "5569032992", universeId = 5569032992, placeId = 16116270224, name = "Dandy's World [1.0]", genre = "Survival", players = 58181, color = "#384E83" },
+	{ id = "5750914919", universeId = 5750914919, placeId = 16732694052, name = "Fisch [FISCHGIVING]", genre = "Simulation", players = 52971, color = "#4E3B7F" },
+	{ id = "10765288803", universeId = 10765288803, placeId = 114326934417838, name = "Break and Steal an Egg", genre = "Simulation", players = 52573, color = "#286176" },
+	{ id = "10773618503", universeId = 10773618503, placeId = 101277003916102, name = "Hyper Realistic Ragdoll", genre = "Simulation", players = 46902, color = "#3A536F" },
+	{ id = "10778869268", universeId = 10778869268, placeId = 98487757108234, name = "The Great Build", genre = "Entertainment", players = 46304, color = "#384E83" },
+	{ id = "10629695169", universeId = 10629695169, placeId = 72858262610964, name = "Tap Simulator REBORN", genre = "Simulation", players = 45863, color = "#4E3B7F" },
+	{ id = "601130232", universeId = 601130232, placeId = 1537690962, name = "Bee Swarm Simulator", genre = "Simulation", players = 44598, color = "#286176" },
+	{ id = "3508322461", universeId = 3508322461, placeId = 9391468976, name = "[] Jujutsu Shenanigans", genre = "Action", players = 44499, color = "#3A536F" },
+	{ id = "2711375305", universeId = 2711375305, placeId = 7041939546, name = "Catalog Avatar Creator", genre = "Shopping", players = 38596, color = "#384E83" },
+	{ id = "5361032378", universeId = 5361032378, placeId = 15532962292, name = "Sol's RNG [ Part 2 ]", genre = "Simulation", players = 37746, color = "#4E3B7F" },
+	{ id = "4658598196", universeId = 4658598196, placeId = 13379208636, name = "Attack on Titan Revolution", genre = "RPG", players = 35071, color = "#286176" },
+	{ id = "6739698191", universeId = 6739698191, placeId = 93978595733734, name = "[WEEK 4 x BUTCHER] Violence District", genre = "Survival", players = 34556, color = "#3A536F" },
+	{ id = "5203828273", universeId = 5203828273, placeId = 15101393044, name = "[SALE] Dress To Impress", genre = "Roleplay", players = 33408, color = "#384E83" },
+	{ id = "10775182046", universeId = 10775182046, placeId = 129081220403721, name = "Throw a Seed", genre = "Simulation", players = 30051, color = "#4E3B7F" },
+	{ id = "3647333358", universeId = 3647333358, placeId = 9872472334, name = "[] Evade", genre = "Survival", players = 29632, color = "#286176" },
+	{ id = "3808081382", universeId = 3808081382, placeId = 10449761463, name = "[HALLOWEEN] The Strongest Battlegrounds", genre = "Action", players = 28366, color = "#3A536F" },
+	{ id = "1451439645", universeId = 1451439645, placeId = 4520749081, name = "[UPD 11 PART 1] King Legacy", genre = "RPG", players = 28347, color = "#384E83" },
+	{ id = "7529591378", universeId = 7529591378, placeId = 80681221431821, name = "[THANKSGIVING] Practical Basketball", genre = "Sports & Racing", players = 27221, color = "#4E3B7F" },
+	{ id = "6331902150", universeId = 6331902150, placeId = 18687417158, name = "Forsaken", genre = "Survival", players = 25190, color = "#286176" },
+	{ id = "10774784939", universeId = 10774784939, placeId = 128749725449995, name = "[] Shoot Arrows For Animals!", genre = "Simulation", players = 24707, color = "#3A536F" },
+	{ id = "10772066587", universeId = 10772066587, placeId = 91246277860636, name = "NIGHT WITH OPAH", genre = "Survival", players = 24126, color = "#384E83" },
+	{ id = "4778845442", universeId = 4778845442, placeId = 13775256536, name = "[UTS 3.0] Toilet Tower Defense", genre = "Strategy", players = 23907, color = "#4E3B7F" },
+	{ id = "10774071683", universeId = 10774071683, placeId = 90296841634441, name = "[] Fish For Sea Animals", genre = "Simulation", players = 23520, color = "#286176" },
+	{ id = "10770526777", universeId = 10770526777, placeId = 95105291546154, name = "100 Miles Down the River", genre = "Survival", players = 23427, color = "#3A536F" },
+	{ id = "6931042565", universeId = 6931042565, placeId = 73956553001240, name = "[UPD] Volleyball Legends", genre = "Sports & Racing", players = 22589, color = "#384E83" },
+	{ id = "2668101271", universeId = 2668101271, placeId = 6961824067, name = "Fling Things and People", genre = "Simulation", players = 21775, color = "#4E3B7F" },
+	{ id = "7709344486", universeId = 7709344486, placeId = 109983668079237, name = "[] Steal a Brainrot", genre = "Simulation", players = 21695, color = "#286176" },
+	{ id = "10770604649", universeId = 10770604649, placeId = 83784149502814, name = "BloxNG [CRASH PHYSICS]", genre = "Simulation", players = 19851, color = "#3A536F" },
+	{ id = "10770730129", universeId = 10770730129, placeId = 106931373443671, name = "Ragdoll Soccer", genre = "Sports & Racing", players = 19091, color = "#384E83" },
+	{ id = "4839802560", universeId = 4839802560, placeId = 13967668166, name = "LifeTogether RP [ STEPS]", genre = "Roleplay", players = 18837, color = "#4E3B7F" },
+	{ id = "1202096104", universeId = 1202096104, placeId = 3351674303, name = "Driving Empire [NEW LIMITED ]", genre = "Simulation", players = 18605, color = "#286176" },
+	{ id = "8172250815", universeId = 8172250815, placeId = 128828638194450, name = "[UPD 1] STAND OUT", genre = "RPG", players = 18381, color = "#3A536F" },
+	{ id = "10773416193", universeId = 10773416193, placeId = 78884249003161, name = "Voxel Wars", genre = "Shooter", players = 18369, color = "#384E83" },
+	{ id = "10768905764", universeId = 10768905764, placeId = 80392427444524, name = "Build Your World!", genre = "Simulation", players = 18325, color = "#4E3B7F" },
+	{ id = "10155360168", universeId = 10155360168, placeId = 126987974021910, name = "Illegal Soccer", genre = "Sports & Racing", players = 17067, color = "#286176" },
+	{ id = "10701622575", universeId = 10701622575, placeId = 133151378618377, name = "Steal an Anime Pack", genre = "Simulation", players = 17008, color = "#3A536F" },
+	{ id = "10774051115", universeId = 10774051115, placeId = 126221718321318, name = "Clean The Ballpit!", genre = "Simulation", players = 16215, color = "#384E83" },
+	{ id = "8178086002", universeId = 8178086002, placeId = 117713779364528, name = "[UPD] Lethal Ape Experience", genre = "Survival", players = 15932, color = "#4E3B7F" },
+	{ id = "10774303559", universeId = 10774303559, placeId = 107192230357786, name = "Fish for Secret Animals!", genre = "Simulation", players = 15746, color = "#286176" },
+	{ id = "10762636904", universeId = 10762636904, placeId = 132929771812494, name = "[UPD] Cameraman Tower Defense", genre = "Strategy", players = 15720, color = "#3A536F" },
+	{ id = "3240075297", universeId = 3240075297, placeId = 8481844229, name = "Berry Avenue RP", genre = "Roleplay", players = 15364, color = "#384E83" },
+	{ id = "703124385", universeId = 703124385, placeId = 1962086868, name = "Tower of Hell", genre = "Obby & Platformer", players = 15204, color = "#4E3B7F" },
+	{ id = "7436755782", universeId = 7436755782, placeId = 126884695634066, name = "[] Grow a Garden", genre = "Simulation", players = 14383, color = "#286176" },
+	{ id = "9167377564", universeId = 9167377564, placeId = 70411440483149, name = "100 Days at Sea", genre = "Survival", players = 14242, color = "#3A536F" },
+	{ id = "2619619496", universeId = 2619619496, placeId = 6872265039, name = "[Cornucopia] BedWars", genre = "Action", players = 13972, color = "#384E83" },
+	{ id = "1831550657", universeId = 1831550657, placeId = 5233782396, name = "Creatures of Sonaria Survive Kaiju Animals", genre = "Roleplay", players = 13955, color = "#4E3B7F" },
+	{ id = "7671049560", universeId = 7671049560, placeId = 76558904092080, name = "The Forge [x]", genre = "RPG", players = 13856, color = "#286176" },
+	{ id = "5995470825", universeId = 5995470825, placeId = 17516596118, name = "[THANKSGIVING] Hypershot", genre = "Shooter", players = 13728, color = "#3A536F" },
+	{ id = "10769851460", universeId = 10769851460, placeId = 83048653078891, name = "[HEISTS] Criminal Simulator", genre = "Simulation", players = 13717, color = "#384E83" },
+	{ id = "10769671316", universeId = 10769671316, placeId = 77900175935766, name = "[ BOSS] Survive Your Ideas", genre = "Survival", players = 13491, color = "#4E3B7F" },
+	{ id = "10773149360", universeId = 10773149360, placeId = 73547227876007, name = "Half Punch", genre = "Action", players = 13401, color = "#286176" },
+	{ id = "10772281976", universeId = 10772281976, placeId = 76870565041704, name = "[THROWING DISC!] Unstable SMP FFA", genre = "Action", players = 13317, color = "#3A536F" },
+	{ id = "10764627709", universeId = 10764627709, placeId = 107535308163741, name = "[] Huss Valley", genre = "Action", players = 13165, color = "#384E83" },
+	{ id = "10771421858", universeId = 10771421858, placeId = 119958473240233, name = "DONT SPLASH", genre = "Obby & Platformer", players = 12513, color = "#4E3B7F" },
+	{ id = "7089588429", universeId = 7089588429, placeId = 131378148336503, name = "(TOWING x LIMITED UPDATE ) Drag Drive Simulator", genre = "Simulation", players = 12316, color = "#286176" },
+	{ id = "10775759810", universeId = 10775759810, placeId = 131424283721618, name = "Cast For Fish!", genre = "Simulation", players = 11919, color = "#3A536F" },
+	{ id = "10774759040", universeId = 10774759040, placeId = 106267220422944, name = "Warnetopia: Internet Cafe", genre = "Simulation", players = 11899, color = "#384E83" },
+	{ id = "10740316645", universeId = 10740316645, placeId = 79389059854988, name = "My Anime Mine", genre = "Simulation", players = 11575, color = "#4E3B7F" },
+	{ id = "10773487349", universeId = 10773487349, placeId = 123969755970816, name = "[] Ant Evolution", genre = "Survival", players = 11571, color = "#286176" },
+	{ id = "10773971368", universeId = 10773971368, placeId = 129516203408961, name = "[] Barber Empire", genre = "Simulation", players = 11419, color = "#3A536F" },
+	{ id = "10771053183", universeId = 10771053183, placeId = 93898234979111, name = "[] Net a Fish!", genre = "Simulation", players = 11398, color = "#384E83" },
+	{ id = "4777817887", universeId = 4777817887, placeId = 13772394625, name = "Blade Ball", genre = "Action", players = 11031, color = "#4E3B7F" },
+	{ id = "9469309118", universeId = 9469309118, placeId = 113450637321433, name = "Build a Bakery", genre = "Simulation", players = 10769, color = "#286176" },
+	{ id = "574085635", universeId = 574085635, placeId = 1445389341, name = "Escape Da Cave!", genre = "Obby & Platformer", players = 10702, color = "#3A536F" },
+	{ id = "9978329815", universeId = 9978329815, placeId = 74188431054457, name = "Mukbang Game [Testing]!", genre = "Roleplay", players = 10544, color = "#384E83" },
+	{ id = "5595353122", universeId = 5595353122, placeId = 16205713724, name = "[UPD + ] Project Slayers 2", genre = "RPG", players = 10307, color = "#4E3B7F" },
+	{ id = "10775016983", universeId = 10775016983, placeId = 137036044759831, name = "Mechs vs Kaiju's Ragdoll | [MAJOR UPDATE]", genre = "Action", players = 10251, color = "#286176" },
+	{ id = "10774810800", universeId = 10774810800, placeId = 124780003623150, name = "Realistic Ragdoll MMA", genre = "Action", players = 10179, color = "#3A536F" },
+	{ id = "2936053166", universeId = 2936053166, placeId = 7554888362, name = "[] Squid Game X", genre = "Party & Casual", players = 10096, color = "#384E83" },
+	{ id = "10771533429", universeId = 10771533429, placeId = 93349291960708, name = "Stay the Night", genre = "Survival", players = 9992, color = "#4E3B7F" },
+	{ id = "10769941703", universeId = 10769941703, placeId = 134117451433332, name = "13 Days to Escape [ALPHA]", genre = "Survival", players = 9951, color = "#286176" },
+	{ id = "7018190066", universeId = 7018190066, placeId = 116495829188952, name = "Dead Rails", genre = "Adventure", players = 9887, color = "#3A536F" },
+	{ id = "10771881861", universeId = 10771881861, placeId = 108901361810209, name = "FERAL Animal Survival", genre = "Roleplay", players = 9650, color = "#384E83" },
+	{ id = "9584852943", universeId = 9584852943, placeId = 95082159892680, name = "+1 Speed Keyboard Escape | Candy & Chocolate", genre = "Simulation", players = 9576, color = "#4E3B7F" },
+	{ id = "4342047058", universeId = 4342047058, placeId = 12334109280, name = "[UPDATE] Guts & Blackpowder", genre = "Shooter", players = 9472, color = "#286176" },
+	{ id = "10775160561", universeId = 10775160561, placeId = 76275796126573, name = "My Little Pony Card Opening", genre = "Simulation", players = 9468, color = "#3A536F" },
+	{ id = "1176784616", universeId = 1176784616, placeId = 3260590327, name = "Tower Defense Simulator", genre = "Strategy", players = 9303, color = "#384E83" },
+	{ id = "10222476236", universeId = 10222476236, placeId = 97577741629233, name = "Catalog Avatar Runway", genre = "Roleplay", players = 9269, color = "#4E3B7F" },
+	{ id = "10733617110", universeId = 10733617110, placeId = 93660722909304, name = "[BE THE MONSTER] Fatal Baboons", genre = "Survival", players = 9212, color = "#286176" },
+	{ id = "7554119808", universeId = 7554119808, placeId = 75387700043737, name = "My Avatar!", genre = "Shopping", players = 9208, color = "#3A536F" },
+	{ id = "10774497765", universeId = 10774497765, placeId = 135753683017288, name = "[] Throw a Friend for Monsters", genre = "Simulation", players = 9059, color = "#384E83" },
+	{ id = "10638886777", universeId = 10638886777, placeId = 80959592833753, name = "[] Stack A Butter Squishy [ASMR]", genre = "Simulation", players = 8995, color = "#4E3B7F" },
+	{ id = "10004244222", universeId = 10004244222, placeId = 89469502395769, name = "[] Kick a Lucky Block", genre = "Simulation", players = 8873, color = "#286176" },
+	{ id = "6765805766", universeId = 6765805766, placeId = 104715542330896, name = "BlockSpin", genre = "Action", players = 8854, color = "#3A536F" },
+	{ id = "9796898051", universeId = 9796898051, placeId = 101906032112547, name = "[] Drill to Earths Core", genre = "Adventure", players = 8824, color = "#384E83" },
+	{ id = "3310460039", universeId = 3310460039, placeId = 8712817601, name = "BARRY'S PRISON RUN! (OBBY)", genre = "Obby & Platformer", players = 8718, color = "#4E3B7F" },
+	{ id = "88070565", universeId = 88070565, placeId = 185655149, name = "[] Welcome to Bloxburg", genre = "Town and City", players = 8727, color = "#286176" },
+	{ id = "65241", universeId = 65241, placeId = 189707, name = "Natural Disaster Survival", genre = "Other", players = 4655, color = "#3A536F" },
+}
+-- END POPULAR CATALOG
+
+local catalogCount = #profiles
+local miningProfile = {
+	id = "10776342404", universeId = 10776342404, placeId = 132307073778878,
+	name = "Eternal Mining Incremental", genre = "Simulation", players = 1531, color = "#3E5970",
+}
+local miningGameUrl = "https://www.roblox.com/games/" .. miningProfile.placeId .. "/Eternal-Mining-Incremental"
+-- These are verified game profiles. Saved files do not supply code to the hub.
+local verifiedProfiles = {
+	{ id = "10773229738", universeId = 10773229738, placeId = 134954408729617, name = "Basketball Duels", genre = "Sports & Racing", players = 0, color = "#55405D" },
+	{ id = "10765771014", universeId = 10765771014, placeId = 140004623583233, name = "Magic Ascension", genre = "RPG", players = 4, color = "#4E3B7F" },
+	{ id = "10626746750", universeId = 10626746750, placeId = 110434609045277, name = "The Creator-God Sim", genre = "Simulation", players = 21, color = "#286176" },
+	{ id = "10495391267", universeId = 10495391267, placeId = 110527353762049, name = "Roblox Stock Exchange 2", genre = "Simulation", players = 238, color = "#3A536F" },
+	{ id = "10741302505", universeId = 10741302505, placeId = 133363783004873, name = "Collect And Flex!", genre = "Simulation", players = 59, color = "#4E3B7F" },
+	{ id = "10268960646", universeId = 10268960646, placeId = 93844268955707, name = "Untitled Wheelie Game", genre = "Simulation", players = 555, color = "#384E83" },
+}
+local catalogUniverses = {}
+-- Supported means the audit verified a matching saved file for this universe.
+local supportByUniverse = {}
+for _, profile in ipairs(profiles) do
+	catalogUniverses[profile.universeId] = true
+end
+for _, profile in ipairs(verifiedProfiles) do
+	supportByUniverse[profile.universeId] = "Supported"
+	if not catalogUniverses[profile.universeId] then
+		table.insert(profiles, profile)
+		catalogUniverses[profile.universeId] = true
+	end
+end
+for index, profile in ipairs(profiles) do
+	if profile.universeId == miningProfile.universeId then
+		miningProfile.players = profile.players
+		profiles[index] = miningProfile
+		break
+	end
+end
+if not catalogUniverses[miningProfile.universeId] then
+	table.insert(profiles, miningProfile)
+end
+supportByUniverse[miningProfile.universeId] = "Companion"
+local supportStyles = {
+	Companion = { detail = "Mining companion available", ink = "#AFF1CF", fill = "#23443D" },
+	Unsupported = { detail = "Game unsupported", ink = "#F5B7B8", fill = "#432D3A" },
+	Supported = { detail = "Game supported", ink = "#AFF1CF", fill = "#23443D" },
+	["Coming soon"] = { detail = "Game support coming soon", ink = "#FFDA9F", fill = "#493B31" },
+}
+
+local function supportStatus(profile)
+	return supportByUniverse[profile.universeId] or "Unsupported"
+end
+
+local scriptLaunchers = {}
+scriptLaunchers[10773229738] = function()
+	-- ZeroH Hub - Basketball Duels, verified against place version 452.
+	-- Interface follows the ZeroH universal hub's sunset-glass design system.
+	local env = getgenv()
+	local STATE = getfenv().STATE
+	local saved={}
+	if env.ZeroHAutoGreen then
+	    for _,key in ipairs({"enabled","usePercentage","percentage","autoBlock","autoSteal","stealInterval","defenseRange","preserveFakes","jumpersOnly","showHUD","timingOffset","autoDribble","dribbleInterval"}) do
+	        saved[key]=env.ZeroHAutoGreen[key]
+	    end
+	end
+	if env.ZeroHAutoGreen and env.ZeroHAutoGreen.cleanup then env.ZeroHAutoGreen.cleanup() end
+	assert(game.PlaceId == 134954408729617, "ZeroH Hub: join Basketball Duels")
+	local control = {
+	    enabled=false, usePercentage=false, percentage=100, assisted=0, shots=0,
+	    autoBlock=false, autoSteal=false, stealInterval=0.85, defenseRange=6,
+	    preserveFakes=true, jumpersOnly=false, showHUD=true, timingOffset=0,
+	    autoDribble=false, dribbleInterval=0.65,
+	    blocks=0, steals=0, graded=0, greens=0, history={},
+	}
+	for key,value in pairs(saved) do control[key]=value end
+	env.ZeroHAutoGreen = control
+	local connections, overrides = {}, {}
+	local alive, gui = true, nil
+	local pending, latest = nil, nil
+	local lastPollAt=nil
+	local pollStep=1/60
+	local function connect(signal, fn)
+	    local c=signal:Connect(fn)
+	    table.insert(connections,c)
+	    return c
+	end
+	local function override(object,key,fn)
+	    local original=object[key]
+	    if STATE and STATE.override then STATE.override(object,key,fn) else object[key]=fn end
+	    table.insert(overrides,function() if object[key]==fn then object[key]=original end end)
+	end
+	function control.cleanup()
+	    if not alive then return end
+	    alive=false
+	    control.enabled=false
+	    for _,c in ipairs(connections) do c:Disconnect() end
+	    for i=#overrides,1,-1 do overrides[i]() end
+	    if gui then gui:Destroy() end
+	    if env.ZeroHAutoGreen==control then env.ZeroHAutoGreen=nil end
+	end
+	if STATE and STATE.onCleanup then STATE.onCleanup(control.cleanup) end
+	local Iso=game:GetService("ReplicatedStorage"):WaitForChild("Iso",10)
+	assert(Iso,"Basketball Duels modules unavailable")
+	local Input=require(Iso:FindFirstChild("Input") :: any)
+	local FX=require(Iso:FindFirstChild("FX") :: any)
+	local Sim=require(Iso:FindFirstChild("Sim") :: any)
+	local Config=require(Iso:FindFirstChild("Config") :: any)
+	local rng=Random.new()
+	-- The live offense closure holds state at upvalue 1 and the local player index at 3.
+	-- Validate the layout on each read; an update disables dependent features instead of guessing.
+	local function context()
+	    local ok,s,p,idx=pcall(function()
+	        local offense=debug.getupvalue(Input.verbs.shootDown,1)
+	        if type(offense)~="function" then return nil end
+	        local state=debug.getupvalue(offense,1)
+	        local index=debug.getupvalue(offense,3)
+	        if type(state)~="table" or type(state.players)~="table" or type(index)~="number" then return nil end
+	        return state,state.players[index],index
+	    end)
+	    if ok and s and p and type(p.x)=="number" and type(p.y)=="number" then return s,p,idx end
+	    return nil
+	end
+	control.context=context
+	local lastBlock,lastSteal=-math.huge,-math.huge
+	local function defend(packet,s,p,now)
+	    if not s or s.phase~="live" or p.out or p.fall or (p.stumble or 0)>0.2 then return end
+	    if (p.z or 0)>0.1 or (p.jumpT or -1)>=0 then return end
+	    local b=s.ball
+	    local opponent=b and b.state=="held" and s.players[b.owner]
+	    if not opponent or opponent.team==p.team or opponent.out then return end
+	    local dx,dy=opponent.x-p.x,opponent.y-p.y
+	    local distance=math.sqrt(dx*dx+dy*dy)
+	    if distance>control.defenseRange then return end
+	    local g=opponent.gather
+	    local hasJump,hasTap=false,false
+	    for _,a in ipairs(packet.actions) do
+	        hasJump=hasJump or a.t=="jump"
+	        hasTap=hasTap or a.t=="tap"
+	    end
+	    if control.autoBlock and g and type(g.fill)=="number" and g.fill>0
+	        and (g.t or 0)/g.fill>=0.45 and now-lastBlock>=0.75
+	        and s.time-(p.landT or -9)>=0.4 and not hasJump then
+	        table.insert(packet.actions,{t="jump"})
+	        lastBlock=now
+	        control.blocks=control.blocks+1
+	    elseif control.autoSteal and not g and (p.reachCd or 0)<=0 and not hasTap
+	        and (b.secure or 0)<=0 and now-lastSteal>=control.stealInterval then
+	        table.insert(packet.actions,{t="tap"})
+	        lastSteal=now
+	        control.steals=control.steals+1
+	    end
+	end
+	control.defend=defend
+	local lastDribble=-math.huge
+	local function dribble(packet,s,p,now)
+	    if not control.autoDribble or not s or not p or s.phase~="live" then return end
+	    if not s.ball or s.ball.state~="held" or s.ball.owner~=p.idx then return end
+	    if p.out or p.fall or p.gather or p.move or (p.stumble or 0)>0
+	        or (p.z or 0)>0.1 or (p.jumpT or -1)>=0 or (p.moveCd or 0)>0 then return end
+	    if Input.holding() or now-lastDribble<control.dribbleInterval then return end
+	    -- Manual actions, especially shot starts and passes, take priority this frame.
+	    if #packet.actions>0 then return end
+	    table.insert(packet.actions,{t="cross",b=1,gap=now-lastDribble<=1 and now-lastDribble or nil})
+	    lastDribble=now
+	end
+	control.dribble=dribble
+	local originalPreview=Sim.previewGather
+	override(Sim,"previewGather",function(s,p,...)
+	    local g=originalPreview(s,p,...)
+	    if pending and g and type(g.fill)=="number" then
+	        pending.fill=g.fill
+	        pending.team=p.team
+	        pending.gather=g
+	    end
+	    return g
+	end)
+	local originalMeter=FX.meter
+	override(FX,"meter",function(p,s,visible,...)
+	    local _,own,idx=context()
+	    if visible and p and p.gather and own and (p.idx or p.team)==idx then
+	        latest={p=p,at=os.clock()}
+	    end
+	    return originalMeter(p,s,visible,...)
+	end)
+	local originalFlash=FX.flash
+	override(FX,"flash",function(event,...)
+	    local _,_,idx=context()
+	    if event and idx and (event.pi or event.team)==idx then
+	        local now=os.clock()
+	        local previous=control.history[1]
+	        -- The network client flashes a prediction before the authoritative result.
+	        -- A correction within 650 ms replaces that grade instead of counting another shot.
+	        local correction=previous and now-previous.at<0.65
+	        if correction then
+	            if previous.grade=="GREEN" then control.greens=control.greens-1 end
+	        else control.graded=control.graded+1 end
+	        if event.grade=="GREEN" then control.greens=control.greens+1 end
+	        local result={grade=tostring(event.grade or "?"),ms=event.ms,at=correction and previous.at or now}
+	        if correction then control.history[1]=result else table.insert(control.history,1,result) end
+	        if #control.history>6 then table.remove(control.history) end
+	        control.lastResult=result
+	    end
+	    return originalFlash(event,...)
+	end)
+	local originalPoll=Input.poll
+	override(Input,"poll",function(...)
+	    local packet=originalPoll(...)
+	    if not alive then return packet end
+	    local now=os.clock()
+	    if lastPollAt then pollStep=math.clamp(now-lastPollAt,1/240,0.1) end
+	    lastPollAt=now
+	    local s,own,localIndex=context()
+	    defend(packet,s,own,now)
+	    dribble(packet,s,own,now)
+	    local ended=nil
+	    for _,a in ipairs(packet.actions) do
+	        if a.t=="holdStart" then
+	            latest=nil
+	            control.shots=control.shots+1
+	            pending={
+	                at=a.at or now,
+	                selected=control.enabled and (not control.usePercentage or rng:NextNumber(0,100)<control.percentage),
+	                released=false,
+	            }
+	        elseif a.t=="holdEnd" then ended=a end
+	    end
+	    local shot=pending
+	    if not shot then return packet end
+	    if not control.enabled or (s and s.phase~="live") then shot.selected=false end
+	    if shot.released then
+	        for i=#packet.actions,1,-1 do if packet.actions[i].t=="holdEnd" then table.remove(packet.actions,i) end end
+	        if now-shot.at>2 then pending=nil end
+	        return packet
+	    end
+	    if not shot.selected then
+	        if ended then pending=nil end
+	        return packet
+	    end
+	    local meter=latest and now-latest.at<0.15 and latest.p
+	    local g=(own and own.gather) or (meter and meter.gather) or shot.gather
+	    if control.jumpersOnly and g and (g.layup or (g.fin and g.fin~="jumper")) then
+	        shot.selected=false
+	        if ended then pending=nil end
+	        return packet
+	    end
+	    if g and g.oop then shot.selected=false; return packet end
+	    if control.preserveFakes and ended and (tonumber(ended.held) or now-shot.at)<0.16 then
+	        pending=nil
+	        return packet
+	    end
+	    -- Use current state for shot type, but the shot-start preview for its exact duration.
+	    local fillTime=shot.fill or (g and g.fill)
+	    local target=type(fillTime)=="number" and math.clamp(fillTime*Config.FE+control.timingOffset/1000,0,fillTime*1.3)
+	    if not target then
+	        if ended or now-shot.at>1.8 then pending=nil end
+	        return packet
+	    end
+	    for i=#packet.actions,1,-1 do if packet.actions[i].t=="holdEnd" then table.remove(packet.actions,i) end end
+	    local elapsed=now-shot.at
+	    -- Release on the nearest input frame rather than waiting for a delayed meter tick.
+	    local frameLead=math.min(pollStep*0.5,0.012)
+	    if elapsed+frameLead>=target or elapsed>1.8 then
+	        Input.verbs.shootUp()
+	        shot.released=true
+	        control.assisted=control.assisted+1
+	        control.lastRelease={held=target,fill=fillTime,at=now,elapsed=elapsed,previewFill=shot.fill}
+	        local team=localIndex or (own and own.team) or shot.team
+	        if team then FX.shown={team=team,t=target,at=now} end
+	        shot.releaseAction={t="holdEnd",held=target}
+	        shot.target=target
+	        table.insert(packet.actions,shot.releaseAction)
+	    end
+	    return packet
+	end)
+	
+	-- Keep the exact per-shot duration through the controller's final packet processing.
+	-- Installation is optional so solo/practice modes keep working without DuelIn.
+	local networkOK,network=pcall(function()
+	    local packages=game:GetService("ReplicatedStorage"):FindFirstChild("Packages")
+	    assert(packages,"Game packages unavailable")
+	    local Core=require(packages:FindFirstChild("Core") :: any)
+	    return Core.GetService("S_DuelGame").DuelIn
+	end)
+	if networkOK and type(network)=="table" and type(network.Fire)=="function" then
+	    local send=network.Fire
+	    override(network,"Fire",function(self,mx,my,actions,...)
+	        if alive and pending and pending.released and pending.releaseAction then
+	            for _,action in ipairs(actions or {}) do
+	                if action==pending.releaseAction and action.t=="holdEnd" then
+	                    action.held=pending.target
+	                    control.lastRelease.sentHeld=action.held
+	                    control.lastRelease.sentAt=os.clock()
+	                end
+	            end
+	        end
+	        return send(self,mx,my,actions,...)
+	    end)
+	end
+	
+	--// Services
+	local Players          = game:GetService("Players")
+	local TweenService     = game:GetService("TweenService")
+	local UserInputService = game:GetService("UserInputService")
+	local LocalPlayer      = Players.LocalPlayer
+	
+	--// GUI Root
+	local ScreenGui = Instance.new("ScreenGui")
+	ScreenGui.Name = "ZeroHAutoGreen"
+	gui = ScreenGui
+	ScreenGui.ResetOnSpawn = false
+	ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	ScreenGui.IgnoreGuiInset = true
+	ScreenGui.Parent = (gethui and gethui()) or LocalPlayer:WaitForChild("PlayerGui")
+	
+	--// Palette
+	local C = {
+		BG      = Color3.fromRGB(21, 23, 39),
+		Panel   = Color3.fromRGB(37, 34, 56),
+		Card    = Color3.fromRGB(38, 38, 56),
+		Border  = Color3.fromRGB(70, 66, 88),
+		Accent  = Color3.fromRGB(255, 194, 178),
+		AccDim  = Color3.fromRGB(85, 64, 93),
+		Text    = Color3.fromRGB(241, 243, 255),
+		Sub     = Color3.fromRGB(156, 169, 200),
+		Green   = Color3.fromRGB(175, 241, 207),
+		Red     = Color3.fromRGB(245, 183, 184),
+		TrackOff= Color3.fromRGB(57, 55, 76),
+	}
+	
+	--// Helpers
+	local function mkCorner(p, r)
+		local o = Instance.new("UICorner")
+		o.CornerRadius = UDim.new(0, r or 8)
+		o.Parent = p
+	end
+	
+	local function mkStroke(p, col, thick)
+		local o = Instance.new("UIStroke")
+		o.Color = col or C.Border
+		o.Thickness = thick or 1
+		o.Parent = p
+	end
+	
+	local function mkFrame(parent, size, pos, color)
+		local f = Instance.new("Frame")
+		f.Size = size
+		f.Position = pos or UDim2.new(0,0,0,0)
+		f.BackgroundColor3 = color or C.Panel
+		f.BorderSizePixel = 0
+		f.Parent = parent
+		return f
+	end
+	
+	local function mkLabel(parent, text, size, color, font, xalign)
+		local l = Instance.new("TextLabel")
+		l.Text = text
+		l.TextSize = size or 14
+		l.TextColor3 = color or C.Text
+		l.Font = font or Enum.Font.GothamBold
+		l.BackgroundTransparency = 1
+		l.TextXAlignment = xalign or Enum.TextXAlignment.Left
+		l.Size = UDim2.new(1,0,1,0)
+		l.Parent = parent
+		return l
+	end
+	
+	-- ══════════════════════════════════════════
+	--  MAIN WINDOW  (380 × 480)
+	-- ══════════════════════════════════════════
+	local WIN_W, WIN_H = 470, 620
+	
+	local MainFrame = mkFrame(ScreenGui,
+		UDim2.new(0, WIN_W, 0, WIN_H),
+		UDim2.new(0.5, -WIN_W/2, 0.5, -WIN_H/2),
+		C.BG
+	)
+	MainFrame.ClipsDescendants = true
+	mkCorner(MainFrame, 14)
+	mkStroke(MainFrame, C.Border, 1.5)
+	local windowGradient = Instance.new("UIGradient")
+	windowGradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(43, 36, 62)),
+		ColorSequenceKeypoint.new(0.45, C.BG),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 28, 48)),
+	})
+	windowGradient.Rotation = 125
+	windowGradient.Parent = MainFrame
+	
+	-- ── Title Bar ──────────────────────────────
+	local TitleBar = mkFrame(MainFrame, UDim2.new(1,0,0,72), UDim2.new(0,0,0,0), C.Panel)
+	-- square off bottom of title bar
+	local titleSquare = mkFrame(MainFrame, UDim2.new(1,0,0,14), UDim2.new(0,0,0,58), C.Panel)
+	
+	-- accent rule
+	local rule = mkFrame(MainFrame, UDim2.new(1,-28,0,2), UDim2.new(0,14,0,71), C.Accent)
+	mkCorner(rule, 2)
+	
+	-- lemon badge
+	local badge = mkFrame(TitleBar, UDim2.new(0,44,0,44), UDim2.new(0,14,0.5,-22), C.AccDim)
+	mkCorner(badge, 10)
+	mkStroke(badge, C.AccDim, 1)
+	local badgeLbl = mkLabel(badge, "Z", 22, C.Accent, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+	badgeLbl.TextYAlignment = Enum.TextYAlignment.Center
+	
+	-- title + sub
+	local tTitle = mkLabel(TitleBar, "ZeroH Script Hub", 18, C.Text, Enum.Font.GothamBold)
+	tTitle.Size = UDim2.new(1,-84,0,24)
+	tTitle.Position = UDim2.new(0,72,0,12)
+	
+	local tSub = mkLabel(TitleBar, "BASKETBALL DUELS  /  GAME TOOLS  /  RIGHTSHIFT TO HIDE", 10, C.Sub, Enum.Font.Gotham)
+	tSub.Size = UDim2.new(1,-84,0,16)
+	tSub.Position = UDim2.new(0,72,0,39)
+	
+	-- ── Scroll / Content ───────────────────────
+	local ScrollFrame = Instance.new("ScrollingFrame")
+	ScrollFrame.Size = UDim2.new(1,-28,1,-96)
+	ScrollFrame.Position = UDim2.new(0,14,0,84)
+	ScrollFrame.BackgroundTransparency = 1
+	ScrollFrame.BorderSizePixel = 0
+	ScrollFrame.ScrollBarThickness = 3
+	ScrollFrame.ScrollBarImageColor3 = C.AccDim
+	ScrollFrame.CanvasSize = UDim2.new(0,0,0,0)   -- auto via layout
+	ScrollFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	ScrollFrame.Parent = MainFrame
+	
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Padding = UDim.new(0,10)
+	listLayout.Parent = ScrollFrame
+	
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingTop    = UDim.new(0,6)
+	listPad.PaddingBottom = UDim.new(0,10)
+	listPad.Parent = ScrollFrame
+	
+	-- ── Toggle card  (switch only, no pill) ────
+	local function createToggle(name, desc, callback)
+		local card = mkFrame(ScrollFrame, UDim2.new(1,0,0,76), nil, C.Card)
+		mkCorner(card, 10)
+		mkStroke(card, C.Border)
+	
+		local nameLbl = mkLabel(card, name, 14, C.Text, Enum.Font.GothamBold)
+		nameLbl.Size = UDim2.new(1,-70,0,20)
+		nameLbl.Position = UDim2.new(0,14,0,14)
+	
+		local descLbl = mkLabel(card, desc, 11, C.Sub, Enum.Font.Gotham)
+		descLbl.Size = UDim2.new(1,-80,0,30)
+		descLbl.Position = UDim2.new(0,14,0,36)
+		descLbl.TextWrapped = true
+	
+		-- Switch track
+		local track = mkFrame(card, UDim2.new(0,48,0,26), UDim2.new(1,-62,0.5,-13), C.TrackOff)
+		mkCorner(track, 13)
+	
+		-- Switch knob
+		local knob = mkFrame(track, UDim2.new(0,20,0,20), UDim2.new(0,3,0.5,-10), Color3.new(1,1,1))
+		mkCorner(knob, 10)
+	
+		local state = false
+	
+		local function applyState(val)
+			state = val
+			local knobTarget  = val and UDim2.new(1,-23,0.5,-10) or UDim2.new(0,3,0.5,-10)
+			local trackTarget = val and C.Accent or C.TrackOff
+			TweenService:Create(knob,  TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Position = knobTarget}):Play()
+			TweenService:Create(track, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = trackTarget}):Play()
+			if callback then callback(val) end
+		end
+	
+		-- Invisible click button over whole card
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1,0,1,0)
+		btn.BackgroundTransparency = 1
+		btn.Text = ""
+		btn.ZIndex = 10
+		btn.Parent = card
+	
+		connect(btn.Activated, function()
+			applyState(not state)
+		end)
+	
+		connect(btn.MouseEnter, function()
+			TweenService:Create(card, TweenInfo.new(0.14), {BackgroundColor3 = Color3.fromRGB(48,45,68)}):Play()
+		end)
+		connect(btn.MouseLeave, function()
+			TweenService:Create(card, TweenInfo.new(0.14), {BackgroundColor3 = C.Card}):Play()
+		end)
+	
+		return applyState
+	end
+	
+	-- Controls keep setters so emergency disable updates both behavior and switches.
+	local setters={}
+	local function toggle(key,name,desc,_initial)
+	    local set=createToggle(name,desc,function(value) control[key]=value end)
+	    setters[key]=set
+	    set(control[key]==true)
+	end
+	local function section(text)
+	    local label=mkLabel(ScrollFrame,text,10,C.Accent)
+	    label.Size=UDim2.new(1,0,0,24)
+	end
+	local function button(name,callback)
+	    local b=Instance.new("TextButton")
+	    b.Name=name
+	    b.Size=UDim2.new(1,0,0,36)
+	    b.BackgroundColor3=C.Card
+	    b.TextColor3=C.Text
+	    b.Font=Enum.Font.GothamBold
+	    b.TextSize=12
+	    b.Text=name
+	    b.Parent=ScrollFrame
+	    mkCorner(b,8)
+	    mkStroke(b,C.Border)
+	    connect(b.Activated,callback)
+	end
+	local function slider(key,name,low,high,step,suffix)
+	    local card=mkFrame(ScrollFrame,UDim2.new(1,0,0,86),nil,C.Card)
+	    card.Name=key
+	    mkCorner(card,10)
+	    mkStroke(card,C.Border)
+	    local title=mkLabel(card,name,13)
+	    title.Size=UDim2.new(1,-100,0,24)
+	    title.Position=UDim2.fromOffset(14,8)
+	    local valueBox=Instance.new("TextBox")
+	    valueBox.Name="Value"
+	    valueBox.Size=UDim2.fromOffset(72,26)
+	    valueBox.Position=UDim2.new(1,-86,0,8)
+	    valueBox.BackgroundColor3=C.Panel
+	    valueBox.TextColor3=C.Accent
+	    valueBox.Font=Enum.Font.GothamBold
+	    valueBox.TextSize=12
+	    valueBox.ClearTextOnFocus=true
+	    valueBox.Parent=card
+	    mkCorner(valueBox,6)
+	    local rail=mkFrame(card,UDim2.new(1,-40,0,6),UDim2.fromOffset(20,51),C.TrackOff)
+	    local fill=mkFrame(rail,UDim2.fromScale(1,1),nil,C.Accent)
+	    mkCorner(rail,3);mkCorner(fill,3)
+	    local knob=mkFrame(rail,UDim2.fromOffset(16,16),UDim2.fromScale(1,0.5),C.Text)
+	    knob.AnchorPoint=Vector2.new(0.5,0.5);mkCorner(knob,8)
+	    local hit=Instance.new("TextButton")
+	    hit.Name="Slider"
+	    hit.Size=UDim2.new(1,20,0,30)
+	    hit.Position=UDim2.fromOffset(-10,-12)
+	    hit.Text="";hit.BackgroundTransparency=1;hit.Parent=rail
+	    local labels=mkLabel(card,tostring(low)..suffix.."  —  "..tostring(high)..suffix,10,C.Sub,Enum.Font.Gotham)
+	    labels.Position=UDim2.fromOffset(20,65);labels.Size=UDim2.new(1,-40,0,14)
+	    local function set(value)
+	        value=math.clamp(math.floor(value/step+0.5)*step,low,high)
+	        control[key]=value
+	        local ratio=(value-low)/(high-low)
+	        fill.Size=UDim2.fromScale(ratio,1)
+	        knob.Position=UDim2.fromScale(ratio,0.5)
+	        valueBox.Text=(step<1 and string.format("%.2f",value) or tostring(value))..suffix
+	    end
+	    setters[key]=set
+	    set(control[key])
+	    local dragging=nil
+	    local function move(x)
+	        if rail.AbsoluteSize.X>0 then set(low+(x-rail.AbsolutePosition.X)/rail.AbsoluteSize.X*(high-low)) end
+	    end
+	    connect(hit.InputBegan,function(input)
+	        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+	            dragging=input;move(input.Position.X)
+	        end
+	    end)
+	    connect(UserInputService.InputChanged,function(input)
+	        if dragging and (input==dragging or input.UserInputType==Enum.UserInputType.MouseMovement) then move(input.Position.X) end
+	    end)
+	    connect(UserInputService.InputEnded,function(input)
+	        if input==dragging or input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=nil end
+	    end)
+	    connect(valueBox.FocusLost,function()
+	        local number=tonumber((valueBox.Text:gsub("[^%d%.%-]","")))
+	        set(number or control[key])
+	    end)
+	end
+	section("SHOOTING")
+	toggle("enabled","Auto Green","Hold shoot; releases at the green target")
+	toggle("usePercentage","Use Percentage","Off: assist every shot. On: use the chance below")
+	slider("percentage","Green Chance",0,100,1,"%")
+	slider("timingOffset","Release Adjustment (- = earlier)",-100,100,5," ms")
+	toggle("preserveFakes","Preserve Pump Fakes","Quick taps under 160 ms stay manual",true)
+	toggle("jumpersOnly","Jump Shots Only","Leave layups and dunks under manual control")
+	section("BALL HANDLING")
+	toggle("autoDribble","Auto Dribble","Repeat crossovers while you have the ball; pauses for shots")
+	slider("dribbleInterval","Dribble Interval",0.35,1.5,0.05," s")
+	section("DEFENSE")
+	toggle("autoBlock","Auto Block","Block nearby shot gathers; normal game limits apply")
+	toggle("autoSteal","Auto Steal","Attempt steals near an opposing ball handler")
+	slider("defenseRange","Defense Distance",2,8,0.5," ft")
+	slider("stealInterval","Steal Interval",0.75,2,0.05," s")
+	section("FEEDBACK")
+	toggle("showHUD","Shot HUD","Timing window, contest, range and recent releases",true)
+	button("Reset Session Stats",function()
+	    control.assisted=0;control.shots=0;control.blocks=0;control.steals=0
+	    control.greens=0;control.graded=0;control.history={};control.lastResult=nil
+	end)
+	button("Disable All Automation",function()
+	    setters.enabled(false);setters.autoBlock(false);setters.autoSteal(false);setters.autoDribble(false)
+	    if pending then pending.selected=false end
+	end)
+	button("Unload Hub",control.cleanup)
+	control.setters=setters
+	
+	local hud=mkFrame(ScreenGui,UDim2.fromOffset(310,220),UDim2.new(1,-326,0,90),C.Panel)
+	hud.Name="ShotHUD"
+	mkCorner(hud,10);mkStroke(hud,C.Border)
+	local hudTitle=mkLabel(hud,"ZEROH · SHOT INFO",12,C.Accent)
+	hudTitle.Position=UDim2.fromOffset(14,10);hudTitle.Size=UDim2.new(1,-28,0,20)
+	local hudText=mkLabel(hud,"Waiting for game state",12,C.Text,Enum.Font.Gotham)
+	hudText.Position=UDim2.fromOffset(14,36);hudText.Size=UDim2.new(1,-28,1,-46)
+	hudText.TextYAlignment=Enum.TextYAlignment.Top
+	hudText.TextWrapped=true
+	local elapsedHUD=0
+	connect(game:GetService("RunService").Heartbeat,function(dt)
+	    elapsedHUD=elapsedHUD+dt
+	    if elapsedHUD<0.12 then return end
+	    elapsedHUD=0
+	    hud.Visible=control.showHUD
+	    if not hud.Visible then return end
+	    local s,p=context()
+	    local lines={}
+	    if s and p and s.phase=="live" then
+	        local ok,window,contest,distance,out=pcall(Sim.greenWindow,s,p)
+	        if ok and type(window)=="number" and type(contest)=="number" and type(distance)=="number" then
+	            table.insert(lines,string.format("Range: %.1f ft  |  Contest: %.0f%%",distance,contest*100))
+	            local g=p.gather
+	            if g and type(g.fill)=="number" then
+	                local target=math.clamp(g.fill*Config.FE+control.timingOffset/1000,0,g.fill*1.3)
+	                table.insert(lines,string.format("Target: %d ms  |  Window: ±%d ms",target*1000,window*g.fill*1000))
+	            else table.insert(lines,"Hold shoot to see the timing window") end
+	            if out then table.insert(lines,"OUT OF RANGE") end
+	        else table.insert(lines,"Shot info unavailable for this state") end
+	    else table.insert(lines,"Waiting for a live game") end
+	    local mode=control.enabled and (control.usePercentage and tostring(control.percentage).."%" or "Every shot") or "Off"
+	    table.insert(lines,"Auto Green: "..mode.."  |  Assists: "..control.assisted)
+	    table.insert(lines,string.format("Greens: %d / %d graded releases",control.greens,control.graded))
+	    table.insert(lines,string.format("Defense attempts: %d blocks / %d steals",control.blocks,control.steals))
+	    local recent={}
+	    for i=1,math.min(3,#control.history) do
+	        local result=control.history[i]
+	        table.insert(recent,result.grade..(type(result.ms)=="number" and string.format(" (%d ms)",result.ms) or ""))
+	    end
+	    table.insert(lines,#recent>0 and table.concat(recent," / ") or "No release feedback yet")
+	    hudText.Text=table.concat(lines,"\n")
+	end)
+	local draggingWindow, dragAt, windowAt
+	connect(TitleBar.InputBegan, function(input)
+	    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	        draggingWindow = input
+	        dragAt = input.Position
+	        windowAt = MainFrame.Position
+	    end
+	end)
+	connect(UserInputService.InputChanged, function(input)
+	    if draggingWindow and (input == draggingWindow or input.UserInputType == Enum.UserInputType.MouseMovement) then
+	        local delta = input.Position - dragAt
+	        MainFrame.Position = windowAt + UDim2.fromOffset(delta.X,delta.Y)
+	    end
+	end)
+	connect(UserInputService.InputEnded, function(input)
+	    if input == draggingWindow or input.UserInputType == Enum.UserInputType.MouseButton1 then draggingWindow = nil end
+	end)
+	connect(UserInputService.InputBegan, function(input, processed)
+	    if not processed and not UserInputService:GetFocusedTextBox() and input.KeyCode == Enum.KeyCode.RightShift then
+	        MainFrame.Visible = not MainFrame.Visible
+	    end
+	end)
+	print("ZeroH Auto Green loaded. RightShift shows/hides the menu.")
+	
+	
+	
+	
+	
+end
+
+local function findCurrentProfile()
+	if game.GameId > 0 then
+		for _, profile in ipairs(profiles) do
+			if profile.universeId == game.GameId then
+				return profile
+			end
+		end
+	end
+	if game.PlaceId > 0 then
+		for _, profile in ipairs(profiles) do
+			if profile.placeId == game.PlaceId then
+				return profile
+			end
+		end
+	end
+end
+
+local currentProfile = findCurrentProfile()
+local currentOutsideCatalog = not currentProfile and game.PlaceId > 0
+if currentOutsideCatalog then
+	currentProfile = {
+		id = game.GameId > 0 and tostring(game.GameId) or ("place:" .. tostring(game.PlaceId)),
+		universeId = game.GameId > 0 and game.GameId or nil,
+		placeId = game.PlaceId,
+		name = "Current game",
+		genre = "Other",
+		color = "#4E3B7F",
+	}
+	table.insert(profiles, currentProfile)
+end
+
+local genres = { "All genres" }
+local seenGenres = {}
+for _, profile in ipairs(profiles) do
+	profile.name = profile.name:gsub("^%[%s*%]%s*", ""):gsub("%s*%[%s*%]$", "")
+	if not seenGenres[profile.genre] then
+		seenGenres[profile.genre] = true
+		table.insert(genres, profile.genre)
+	end
+end
+table.sort(genres, function(a, b)
+	if a == "All genres" then return true end
+	if b == "All genres" then return false end
+	return a < b
+end)
+
+local function color(hex)
+	return Color3.fromHex(hex)
+end
+
+local theme = {
+	panel = color("#252238"),
+	deep = color("#151727"),
+	surface = color("#262638"),
+	border = color("#464258"),
+	ink = color("#F1F3FF"),
+	muted = color("#9CA9C8"),
+	accent = color("#FFC2B2"),
+	selected = color("#55405D"),
+	sidebar = color("#171624"),
+}
+
+local state = {
+	page = "Game library",
+	genre = "All genres",
+	sort = "Popular",
+	query = "",
+	favorites = {},
+	appearance = "Glass",
+	reopen = "Last page",
+	universal = {
+		antiAfk = true,
+		walkSpeed = "16",
+		jumpPower = "50",
+		infiniteJump = false,
+	},
+	draft = {
+		text = "",
+		saved = nil,
+	},
+}
+
+local function make(className, parent, properties)
+	local object = Instance.new(className)
+	for property, value in pairs(properties) do
+		object[property] = value
+	end
+	object.Parent = parent
+	return object
+end
+
+local function tween(object, duration, properties, style)
+	local motion = TweenService:Create(object, TweenInfo.new(duration, style or Enum.EasingStyle.Quint, Enum.EasingDirection.Out), properties)
+	motion:Play()
+	return motion
+end
+
+local function decorate(object, radius, border)
+	make("UICorner", object, { CornerRadius = UDim.new(0, radius) })
+	if border then
+		make("UIStroke", object, { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = border })
+	end
+	return object
+end
+
+local function gradient(object, from, to, rotation)
+	make("UIGradient", object, { Color = ColorSequence.new(from, to), Rotation = rotation })
+end
+
+local function frame(parent, name, background)
+	return make("Frame", parent, {
+		Name = name,
+		BorderSizePixel = 0,
+		BackgroundColor3 = background or Color3.new(1, 1, 1),
+		BackgroundTransparency = background and 0 or 1,
+	})
+end
+
+local function label(parent, text, size, weight, ink)
+	return make("TextLabel", parent, {
+		Name = text,
+		BackgroundTransparency = 1,
+		Text = text,
+		TextColor3 = ink or theme.ink,
+		FontFace = Font.fromEnum(weight or Enum.Font.GothamMedium),
+		TextSize = size,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+end
+
+local function button(parent, name, text, callback, selected, quiet)
+	local control = decorate(make("TextButton", parent, {
+		Name = name,
+		Text = text,
+		TextColor3 = selected and theme.accent or theme.ink,
+		FontFace = Font.fromEnum(Enum.Font.GothamMedium),
+		TextSize = 13,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		AutoButtonColor = true,
+		BackgroundColor3 = selected and theme.selected or theme.surface,
+		BorderSizePixel = 0,
+	}), 9, not quiet and theme.border or nil)
+	control.Activated:Connect(callback)
+	local rest = quiet and 1 or 0.14
+	control.BackgroundTransparency = rest
+	control.AutoButtonColor = not quiet
+	control.MouseEnter:Connect(function()
+		tween(control, 0.18, { BackgroundTransparency = quiet and 0.65 or 0 })
+	end)
+	control.MouseLeave:Connect(function()
+		tween(control, 0.22, { BackgroundTransparency = rest })
+	end)
+	return control
+end
+
+local function position(object, x, y, width, height)
+	object.Position = UDim2.fromOffset(x, y)
+	object.Size = UDim2.fromOffset(width, height)
+	return object
+end
+
+local iconPaths = {
+	studio = { { 3, 6, 10, 2, 17, 6, 17, 14, 10, 18, 3, 14, 3, 6, 10, 10, 17, 6 }, { 10, 10, 10, 18 } },
+	arena = { { 10, 2, 18, 10, 10, 18, 2, 10, 10, 2 }, { 10, 7, 13, 10, 10, 13, 7, 10, 10, 7 } },
+	speedway = { { 3, 15, 12, 5 }, { 8, 16, 17, 6 }, { 2, 10, 6, 6 } },
+	harbor = { { 2, 8, 6, 10, 10, 8, 14, 10, 18, 8 }, { 2, 13, 6, 15, 10, 13, 14, 15, 18, 13 } },
+	up = { { 6, 12, 10, 8, 14, 12 } },
+	down = { { 6, 8, 10, 12, 14, 8 } },
+	check = { { 4, 10, 8, 14, 16, 6 } },
+	play = { { 6, 4, 15, 10, 6, 16, 6, 4 } },
+	search = { { 11, 12, 16, 17 } },
+	home = { { 2, 9, 10, 2, 18, 9 }, { 4, 8, 4, 17, 16, 17, 16, 8 }, { 8, 17, 8, 12, 12, 12, 12, 17 } },
+	library = { { 3, 4, 8, 4, 8, 9, 3, 9, 3, 4 }, { 12, 4, 17, 4, 17, 9, 12, 9, 12, 4 }, { 3, 12, 8, 12, 8, 17, 3, 17, 3, 12 }, { 12, 12, 17, 12, 17, 17, 12, 17, 12, 12 } },
+	sliders = { { 4, 3, 4, 8 }, { 4, 11, 4, 17 }, { 1, 9, 7, 9 }, { 10, 3, 10, 11 }, { 10, 14, 10, 17 }, { 7, 12, 13, 12 }, { 16, 3, 16, 6 }, { 16, 9, 16, 17 }, { 13, 7, 19, 7 } },
+	editor = { { 6, 5, 2, 10, 6, 15 }, { 14, 5, 18, 10, 14, 15 }, { 12, 3, 8, 17 } },
+	settings = { { 10, 2, 17, 6, 17, 14, 10, 18, 3, 14, 3, 6, 10, 2 }, { 10, 7, 13, 10, 10, 13, 7, 10, 10, 7 } },
+	menu = { { 3, 5, 17, 5 }, { 3, 10, 17, 10 }, { 3, 15, 17, 15 } },
+	back = { { 13, 4, 7, 10, 13, 16 } },
+	hide = { { 4, 10, 16, 10 } },
+	star = { { 10, 2, 12.5, 7, 18, 8, 14, 12, 15, 18, 10, 15, 5, 18, 6, 12, 2, 8, 7.5, 7, 10, 2 } },
+	key = { { 3, 7, 6, 4, 10, 4, 13, 7, 13, 10, 10, 13, 6, 13, 3, 10, 3, 7 }, { 12, 12, 18, 18, 18, 15 }, { 16, 16, 16, 13 } },
+}
+
+local function icon(parent, key, x, y, ink)
+	local mark = position(frame(parent, key .. " icon"), x, y, 20, 20)
+	for _, path in ipairs(iconPaths[key]) do
+		for index = 1, #path - 2, 2 do
+			local x1, y1, x2, y2 = path[index], path[index + 1], path[index + 2], path[index + 3]
+			local distance = Vector2.new(x2 - x1, y2 - y1).Magnitude
+			local stroke = frame(mark, "Stroke", ink or theme.accent)
+			stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+			position(stroke, (x1 + x2) / 2, (y1 + y2) / 2, distance + 1, 1.5)
+			stroke.Rotation = math.deg(math.atan2(y2 - y1, x2 - x1))
+		end
+	end
+	if key == "search" then
+		decorate(position(frame(mark, "Lens"), 3, 3, 10, 10), 5, theme.accent)
+	end
+	return mark
+end
+
+local function playCount(count)
+	if count >= 1e6 then
+		return ("%.1fM playing"):format(count / 1e6)
+	elseif count >= 1e3 then
+		return ("%.1fK playing"):format(count / 1e3)
+	end
+	return ("%d playing"):format(count)
+end
+
+local function profileIcon(parent, profile, x, y)
+	local mark = decorate(frame(parent, "Profile icon", Color3.new(1, 1, 1)), 10)
+	position(mark, x, y, 42, 42)
+	gradient(mark, color(profile.color), theme.selected, 45)
+	icon(mark, iconPaths[profile.id] and profile.id or "studio", 11, 11)
+	if profile.universeId or profile.iconAssetId then
+		decorate(make("ImageLabel", mark, {
+			Name = "Game artwork",
+			BackgroundTransparency = 1,
+			Image = profile.universeId and ("rbxthumb://type=GameIcon&id=" .. tostring(profile.universeId) .. "&w=150&h=150") or ("rbxassetid://" .. tostring(profile.iconAssetId)),
+			Size = UDim2.fromScale(1, 1),
+			ScaleType = Enum.ScaleType.Crop,
+		}), 10)
+	end
+	return mark
+end
+
+local function vertical(parent, gap)
+	return make("UIListLayout", parent, {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, gap),
+	})
+end
+
+local function pad(parent, inset)
+	make("UIPadding", parent, {
+		PaddingTop = UDim.new(0, inset),
+		PaddingBottom = UDim.new(0, inset),
+		PaddingLeft = UDim.new(0, inset),
+		PaddingRight = UDim.new(0, inset),
+	})
+end
+
+local function scroll(parent, name)
+	return make("ScrollingFrame", parent, {
+		Name = name,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.fromOffset(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		VerticalScrollBarInset = Enum.ScrollBarInset.Always,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = color("#586B9A"),
+	})
+end
+
+local screen = make("ScreenGui", playerGui, {
+	Name = hubName,
+	ResetOnSpawn = false,
+	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+	SafeAreaCompatibility = Enum.SafeAreaCompatibility.None,
+	DisplayOrder = 10,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+})
+
+screen:SetAttribute("CatalogCount", catalogCount)
+local function isCurrent()
+	return screen.Parent == playerGui
+end
+
+local viewport = frame(screen, "Safe area")
+viewport.Size = UDim2.fromScale(1, 1)
+
+local panel = decorate(frame(viewport, "Glass hub", Color3.new(1, 1, 1)), 20, color("#55658F"))
+panel.Active = true
+panel.Visible = false
+panel.ClipsDescendants = true
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+gradient(panel, theme.panel, theme.deep, 55)
+
+local windowOffset = Vector2.zero
+local dragInput, dragStart, dragOrigin
+local function placeWindow(offset)
+	local available = viewport.AbsoluteSize
+	local edge = 6
+	local limitX = math.max(0, (available.X - panel.Size.X.Offset) * 0.5 - edge)
+	local limitY = math.max(0, (available.Y - panel.Size.Y.Offset) * 0.5 - edge)
+	windowOffset = Vector2.new(math.clamp(offset.X, -limitX, limitX), math.clamp(offset.Y, -limitY, limitY))
+	panel.Position = UDim2.new(0.5, windowOffset.X, 0.5, windowOffset.Y)
+end
+
+local header = frame(panel, "Header")
+header.ZIndex = 2
+local dragHandle = frame(header, "Window drag area")
+dragHandle.Active = true
+local drawerShade = decorate(make("TextButton", panel, {
+	Name = "Dismiss navigation", Text = "", AutoButtonColor = false, Selectable = false,
+	BackgroundColor3 = color("#080910"), BackgroundTransparency = 0.42, BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1), ZIndex = 3, Visible = false,
+}), 20)
+local sidebar = decorate(frame(panel, "Sidebar", theme.sidebar), 20)
+sidebar.ZIndex = 4
+sidebar.Active = true
+local sidebarFill = frame(sidebar, "Square inner edge", theme.sidebar)
+sidebarFill.Position = UDim2.fromOffset(20, 0)
+sidebarFill.Size = UDim2.new(1, -20, 1, 0)
+local navigation = scroll(sidebar, "Navigation")
+navigation.ScrollBarThickness = 2
+navigation.AutomaticCanvasSize = Enum.AutomaticSize.None
+local content = scroll(panel, "Page content")
+local pageMotion = make("CanvasGroup", panel, { Name = "Page transition", BackgroundTransparency = 1, BorderSizePixel = 0 })
+content.Parent = pageMotion
+local hubScale = make("UIScale", panel, { Scale = 1 })
+local brand = decorate(label(sidebar, "Z", 22, Enum.Font.GothamBold, color("#181B3B")), 10)
+brand.BackgroundTransparency = 0
+brand.BackgroundColor3 = Color3.new(1, 1, 1)
+brand.TextXAlignment = Enum.TextXAlignment.Center
+gradient(brand, color("#FFD0B5"), color("#BAA5F5"), 45)
+local brandTitle = label(sidebar, "Zeroh Script Hub", 14, Enum.Font.GothamBold)
+local title = label(dragHandle, "Game library", 24, Enum.Font.GothamBold)
+local headerLine = frame(panel, "Header divider", theme.border)
+headerLine.ZIndex = 2
+local navLine = frame(sidebar, "Navigation divider", theme.border)
+
+local overlay = frame(panel, "Dialog layer", color("#080B16"))
+overlay.Size = UDim2.fromScale(1, 1)
+overlay.ZIndex = 5
+overlay.BackgroundTransparency = 0.26
+overlay.Active = true
+overlay.Visible = false
+
+local function closeDialog()
+	overlay.Visible = false
+	overlay:ClearAllChildren()
+end
+
+local function dialog(name, description, details, options)
+	closeDialog()
+	local body = decorate(scroll(overlay, "Dialog"), 14, theme.border)
+	body.BackgroundTransparency = 0
+	body.BackgroundColor3 = theme.surface
+	body.AnchorPoint = Vector2.new(0.5, 0.5)
+	body.Position = UDim2.fromScale(0.5, 0.5)
+	local link = options and options.link
+	local action = options and options.action
+	local secondaryAction = options and options.secondaryAction
+	local dialogWidth = math.min(376, panel.AbsoluteSize.X - 24)
+	local stacked = (link or action) and dialogWidth < 260
+	local height = stacked and 260 or ((link or action) and 218 or (details and 216 or 176))
+	if secondaryAction then
+		height += 56
+	end
+	body.Size = UDim2.fromOffset(dialogWidth, math.min(height, panel.AbsoluteSize.Y - 24))
+	pad(body, 16)
+	vertical(body, 12)
+	local heading = label(body, name, 19, Enum.Font.GothamBold)
+	heading.Size = UDim2.new(1, 0, 0, 24)
+	if details then
+		local metadata = label(body, details, 13, Enum.Font.GothamMedium, theme.accent)
+		metadata.Size = UDim2.new(1, 0, 0, 18)
+		metadata.LayoutOrder = 1
+	end
+	local message = label(body, description, 14, Enum.Font.GothamMedium, theme.muted)
+	message.Size = UDim2.new(1, 0, 0, 20)
+	message.AutomaticSize = Enum.AutomaticSize.Y
+	message.TextWrapped = true
+	message.TextTruncate = Enum.TextTruncate.None
+	message.LayoutOrder = 2
+	local actions = frame(body, "Dialog actions")
+	actions.Size = UDim2.new(1, 0, 0, stacked and 96 or 44)
+	actions.LayoutOrder = 4
+	local primary
+	if link then
+		local url = decorate(make("TextBox", body, {
+			Name = "Channel URL",
+			Text = link,
+			TextEditable = false,
+			ClearTextOnFocus = false,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextSize = 13,
+			FontFace = Font.fromEnum(Enum.Font.GothamMedium),
+			TextColor3 = theme.ink,
+			BackgroundColor3 = theme.deep,
+			Size = UDim2.new(1, 0, 0, 42),
+			LayoutOrder = 3,
+		}), 8, theme.border)
+		make("UIPadding", url, { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
+		primary = button(actions, "Select link", "Select link", function()
+			url:CaptureFocus()
+			url.CursorPosition = #link + 1
+			url.SelectionStart = 1
+		end, true)
+	elseif action then
+		primary = button(actions, action.label, action.label, function()
+			action.activate(primary, message)
+		end, true)
+	end
+	if primary then
+		primary.Size = UDim2.new(1, stacked and 0 or -74, 0, 44)
+		primary.TextSize = 12
+	end
+	local done = button(actions, "Close dialog", "Close", closeDialog, not primary)
+	done.Size = primary and not stacked and UDim2.fromOffset(66, 44) or UDim2.new(1, 0, 0, 44)
+	done.AnchorPoint = Vector2.new(1, 0)
+	done.Position = UDim2.new(1, 0, 0, stacked and 52 or 0)
+	if secondaryAction then
+		local secondary
+		secondary = button(body, secondaryAction.label, secondaryAction.label, function()
+			secondaryAction.activate(secondary, message)
+		end)
+		secondary.Size = UDim2.new(1, 0, 0, 44)
+		secondary.LayoutOrder = 5
+	end
+	overlay.Visible = true
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = primary or done
+	end
+end
+
+local openMiningTools
+local openFoodMock
+local joinPromptOpen = false
+local function teleportAction(profile)
+	return {
+		label = "Teleport to game",
+		activate = function(control, message)
+			if joinPromptOpen then
+				return
+			end
+			joinPromptOpen = true
+			control.Text = "Opening Roblox..."
+			local ok = pcall(function()
+				TeleportService:PromptExperienceDetailsAsync(player, profile.universeId)
+			end)
+			joinPromptOpen = false
+			if isCurrent() and control:IsDescendantOf(screen) then
+				control.Text = "Teleport to game"
+				if not ok then
+					message.Text = "Roblox couldn't open the join prompt. Try again."
+					message.TextColor3 = theme.accent
+				end
+			end
+		end,
+	}
+end
+
+local function showProfile(profile)
+	if profile.id == "10766972131" then
+		dialog(profile.name, "Open game-specific controls in this experience.", "Live tools", {
+			action = { label = "Open game tools", activate = openFoodMock },
+			secondaryAction = profile ~= currentProfile and teleportAction(profile) or nil,
+		})
+		return
+	end
+	if profile == miningProfile then
+		dialog(profile.name, "Track ore, check upgrade costs, and set a sell threshold.", "Mining companion", {
+			action = { label = "Open mining tools", activate = openMiningTools },
+		})
+		return
+	end
+	local status = supportStatus(profile)
+	local savedMatch = status == "Supported" and "\nSaved script match. Hub launch unavailable." or ""
+	if profile == currentProfile then
+		dialog(profile.name, "You're in this game." .. savedMatch, supportStyles[status].detail)
+		return
+	end
+
+	local description = profile.genre .. " / " .. playCount(profile.players) .. savedMatch
+	dialog(profile.name, description, supportStyles[status].detail, {
+		action = teleportAction(profile),
+	})
+end
+
+local channelUrl = "https://www.youtube.com/@zeroh.scripts"
+local youtubeIconImage = "rbxasset://textures/ui/LuaApp/ExternalSite/youtube.png"
+local channel = button(navigation, "YouTube channel", "", function()
+	dialog("Zeroh Scripts on YouTube", "Copy the link and open it in your browser.", nil, { link = channelUrl })
+end, false, true)
+local channelIcon = position(frame(channel, "YouTube icon"), 11, 11, 22, 22)
+local fallback = decorate(position(frame(channelIcon, "Play fallback", color("#FF0033")), 0, 3, 22, 16), 5)
+icon(fallback, "play", 1, -2, color("#FFFFFF"))
+make("ImageLabel", channelIcon, {
+	Name = "YouTube logo",
+	Image = youtubeIconImage,
+	BackgroundTransparency = 1,
+	Size = UDim2.fromScale(1, 1),
+	ScaleType = Enum.ScaleType.Fit,
+})
+position(label(channel, "YouTube", 13, nil, theme.ink), 42, 0, 105, 44)
+local setVisible
+local hide = button(header, "Hide hub", "", function()
+	setVisible(false)
+end)
+icon(hide, "hide", 12, 12)
+local open = button(viewport, "Open hub", "Open Zeroh Hub", function()
+	setVisible(true)
+end, true)
+open.AnchorPoint = Vector2.new(1, 0)
+open.Position = UDim2.new(1, -12, 0, 10)
+open.Size = UDim2.fromOffset(138, 44)
+open.Visible = false
+
+local render
+local menu
+local compactNavigation = false
+local drawerOpen = false
+local buttons = {}
+local menuButton
+local function setDrawer(visible)
+	local wasOpen = drawerOpen
+	drawerOpen = compactNavigation and visible
+	drawerShade.Visible = drawerOpen
+	sidebar.Visible = not compactNavigation or drawerOpen
+	if wasOpen ~= drawerOpen and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = drawerOpen and buttons[state.page] or (compactNavigation and menuButton or buttons[state.page])
+	end
+end
+menuButton = button(header, "Open navigation", "", function()
+	navigation.CanvasPosition = Vector2.zero
+	setDrawer(true)
+end)
+icon(menuButton, "menu", 12, 12)
+local drawerClose = button(sidebar, "Close navigation", "", function()
+	setDrawer(false)
+end, false, true)
+icon(drawerClose, "back", 12, 12)
+drawerShade.Activated:Connect(function()
+	setDrawer(false)
+end)
+
+local navItems = {
+	{ "Overview", "home" },
+	{ "Game library", "library" },
+	{ "Favorites", "star" },
+	{ "Universal", "sliders" },
+	{ "Editor", "editor" },
+	{ "Settings", "settings" },
+}
+local browseHeading = label(navigation, "BROWSE", 10, Enum.Font.GothamBold, theme.muted)
+local toolsHeading = label(navigation, "TOOLS", 10, Enum.Font.GothamBold, theme.muted)
+local shortcut = label(sidebar, "Right Shift to hide", 11, nil, theme.muted)
+for _, item in ipairs(navItems) do
+	local page = item[1]
+	local control = button(navigation, page, "", function()
+		setDrawer(false)
+		if state.page == page then
+			return
+		end
+		state.page = page
+		menu = nil
+		render(true)
+	end, false, true)
+	buttons[page] = control
+	local selection = decorate(frame(control, "Selection", theme.selected), 9)
+	selection.Size = UDim2.fromScale(1, 1)
+	selection.BackgroundTransparency = 0.12
+	decorate(position(frame(selection, "Accent", theme.accent), 0, 12, 3, 20), 2)
+	icon(control, item[2], 12, 12, theme.muted)
+	position(label(control, page, 13, Enum.Font.GothamBold), 40, 0, 112, 44)
+end
+
+local function appearance()
+	panel.BackgroundTransparency = state.appearance == "Glass" and 0.18 or 0
+end
+
+local function addRow(parent, name, height, order)
+	local row = frame(parent, name)
+	row.Size = UDim2.new(1, 0, 0, height)
+	row.LayoutOrder = order
+	return row
+end
+
+local function matchProfiles(onlyFavorites)
+	local results = {}
+	local query = string.lower(state.query:match("^%s*(.-)%s*$"))
+	for _, profile in ipairs(profiles) do
+		local searchable = string.lower(profile.name .. " " .. profile.genre)
+		local include
+		if onlyFavorites then
+			include = state.favorites[profile.id]
+		else
+			include = (state.genre == "All genres" or state.genre == profile.genre)
+				and string.find(searchable, query, 1, true) ~= nil
+		end
+		if include then
+			table.insert(results, profile)
+		end
+	end
+	if onlyFavorites then
+		return results
+	end
+	if state.sort == "Name A-Z" then
+		table.sort(results, function(a, b)
+			return a.name < b.name
+		end)
+	elseif state.sort == "Favorites first" then
+		table.sort(results, function(a, b)
+			local aFavorite = state.favorites[a.id] == true
+			local bFavorite = state.favorites[b.id] == true
+			if aFavorite ~= bFavorite then
+				return aFavorite
+			end
+			return a.name < b.name
+		end)
+	end
+	-- Keep the current game pinned, then preserve the selected sort in each group.
+	local ordered, remaining = {}, {}
+	if currentProfile and table.find(results, currentProfile) then
+		table.insert(ordered, currentProfile)
+	end
+	for _, profile in ipairs(results) do
+		if profile ~= currentProfile then
+			local group = (profile == miningProfile or supportStatus(profile) == "Supported") and ordered or remaining
+			table.insert(group, profile)
+		end
+	end
+	table.move(remaining, 1, #remaining, #ordered + 1, ordered)
+	return ordered
+end
+
+local function cards(container, width, columns, onlyFavorites)
+	container:ClearAllChildren()
+	vertical(container, 9)
+	local results = matchProfiles(onlyFavorites)
+	local heading = addRow(container, "Results heading", 22, 1)
+	local count = label(heading, ("%d %s"):format(#results, #results == 1 and "game" or "games"), 12, Enum.Font.GothamBold, theme.muted)
+	position(count, 0, 0, width, 22)
+	if #results == 0 then
+		local row = addRow(container, "Empty results", 55, 2)
+		local message = label(row, onlyFavorites and "Star a game profile to save it here." or "No profiles match your filters.", 13, nil, theme.muted)
+		position(message, 0, 0, width, 44)
+		return
+	end
+
+	local cardWidth = math.floor((width - 10 * (columns - 1)) / columns)
+	local row
+	local cardHeight = 90
+	for index, profile in ipairs(results) do
+		local column = (index - 1) % columns
+		local activeGame = profile == currentProfile
+		local status = supportStatus(profile)
+		local style = supportStyles[status]
+		if column == 0 then
+			row = addRow(container, "Profile row", cardHeight, math.ceil(index / columns) + 1)
+		end
+		local card = decorate(frame(row, profile.name, theme.surface), 12, activeGame and theme.accent or theme.border)
+		card:SetAttribute("SupportStatus", status)
+		card:SetAttribute("CurrentGame", activeGame)
+		position(card, column * (cardWidth + 10), 0, cardWidth, cardHeight)
+		local details = make("TextButton", card, {
+			Name = "View " .. profile.name,
+			Text = "",
+			BackgroundTransparency = 1,
+		})
+		position(details, 0, 0, cardWidth - 50, cardHeight)
+		details.Activated:Connect(function()
+			showProfile(profile)
+		end)
+		profileIcon(details, profile, 11, 24)
+		local textWidth = cardWidth - 118
+		local meta = activeGame and "Current game" or (playCount(profile.players) .. "  /  " .. profile.genre)
+		position(label(details, profile.name, 14, Enum.Font.GothamBold), 64, 10, textWidth, 22)
+		position(label(details, meta, 11, nil, activeGame and theme.accent or theme.muted), 64, 33, textWidth, 16)
+		local badge = decorate(label(details, status, 10, Enum.Font.GothamBold, color(style.ink)), 8)
+		badge.BackgroundColor3 = color(style.fill)
+		badge.BackgroundTransparency = 0
+		badge.TextXAlignment = Enum.TextXAlignment.Center
+		position(badge, 64, 56, math.min(textWidth, 86), 21)
+
+		if activeGame and profile ~= miningProfile then
+			local launcher = scriptLaunchers[profile.universeId]
+			local run = decorate(make("TextButton", card, {
+				Name = "Execute script",
+				Text = "Execute",
+				Font = Enum.Font.GothamMedium,
+				TextSize = 11,
+				TextColor3 = launcher and theme.deep or theme.muted,
+				BackgroundColor3 = launcher and theme.accent or theme.deep,
+				AutoButtonColor = launcher ~= nil,
+				Active = launcher ~= nil,
+				Selectable = launcher ~= nil,
+				Interactable = launcher ~= nil,
+			}), 9, theme.border)
+			position(run, cardWidth - 59, 44, 54, 44)
+			if launcher then
+				run.Activated:Connect(function()
+					run.Interactable = false
+					run.Text = "..."
+					local ok, message = pcall(launcher)
+					if ok then
+						run.Text = "Loaded"
+					else
+						run.Text = "Retry"
+						run.Interactable = true
+						warn("ZeroH launch failed: " .. tostring(message))
+					end
+				end)
+			end
+		end
+
+		local favorite, favoriteIcon
+		local function updateFavorite()
+			local saved = state.favorites[profile.id]
+			favorite.BackgroundColor3 = saved and theme.selected or theme.surface
+			favorite:FindFirstChild("Saved").Visible = saved == true
+			for _, segment in ipairs(favoriteIcon:GetChildren()) do
+				segment.BackgroundColor3 = saved and theme.accent or theme.muted
+			end
+			favorite.Name = (saved and "Remove favorite " or "Favorite ") .. profile.name
+		end
+		favorite = button(card, "Favorite", "", function()
+			state.favorites[profile.id] = not state.favorites[profile.id]
+			if onlyFavorites or state.sort == "Favorites first" then
+				cards(container, width, columns, onlyFavorites)
+			else
+				updateFavorite()
+			end
+		end, false, true)
+		position(favorite, cardWidth - 49, activeGame and 0 or 23, 44, 44)
+		local saved = decorate(frame(favorite, "Saved", theme.selected), 9)
+		saved.Size = UDim2.fromScale(1, 1)
+		favoriteIcon = icon(favorite, "star", 12, 12)
+		updateFavorite()
+	end
+end
+
+local function pageDescription(parent, width, description)
+	local height = width < 310 and 34 or 22
+	local row = addRow(parent, "Page description", height, 1)
+	local subtitle = label(row, description, 13, nil, theme.muted)
+	subtitle.TextWrapped = true
+	subtitle.TextTruncate = Enum.TextTruncate.None
+	subtitle.TextYAlignment = Enum.TextYAlignment.Top
+	position(subtitle, 0, 0, width, height)
+end
+
+local function featured(parent, width, compact)
+	local row = addRow(parent, "Featured profile", compact and 96 or 110, 2)
+	row.BackgroundColor3 = Color3.new(1, 1, 1)
+	row.BackgroundTransparency = 0
+	row.ClipsDescendants = true
+	decorate(row, 14, color("#586A9F"))
+	gradient(row, color("#28366C"), color("#182443"), 14)
+	for index = 1, 3 do
+		local ring = decorate(frame(row, "Glass ring"), 160)
+		position(ring, width - 170 + 17 * index, -112 + 13 * index, 252 - 22 * index, 252 - 22 * index)
+		make("UIStroke", ring, { Color = theme.accent, Transparency = 0.81 })
+	end
+	position(label(row, "POPULAR GAME PREVIEW", 10, Enum.Font.GothamBold, theme.accent), 13, compact and 22 or 26, 150, 17)
+	position(label(row, profiles[1].name, compact and 17 or 25, Enum.Font.GothamBold), 13, compact and 39 or 45, width - 129, 32)
+	position(button(row, "View featured profile", "View profile", function()
+		showProfile(profiles[1])
+	end, true), width - 107, compact and 26 or 33, 94, 44)
+end
+
+local function dropdown(parent, id, value, x, y, width)
+	local openMenu = menu == id
+	local control = position(button(parent, id .. " dropdown", "", function()
+		menu = menu ~= id and id or nil
+		render(false)
+	end, openMenu), x, y, width, 44)
+	position(label(control, value, 13, nil, openMenu and theme.accent or theme.ink), 10, 0, width - 35, 44)
+	icon(control, openMenu and "up" or "down", width - 27, 12)
+	return control
+end
+
+local function options(parent, titleText, values, current, onSelect, order)
+	local list = addRow(parent, titleText, #values * 44 + (#values - 1) * 4 + 14, order)
+	list.BackgroundColor3 = theme.selected
+	list.BackgroundTransparency = 0
+	decorate(list, 11, color("#52618A"))
+	pad(list, 7)
+	vertical(list, 4)
+	for index, value in ipairs(values) do
+		local selected = value == current
+		local option = button(list, value, "", function()
+			onSelect(value)
+			menu = nil
+			render(false)
+		end, selected)
+		option.Size = UDim2.new(1, 0, 0, 44)
+		option.LayoutOrder = index
+		local caption = label(option, value, 13, nil, selected and theme.accent or theme.ink)
+		caption.Position = UDim2.fromOffset(10, 0)
+		caption.Size = UDim2.new(1, -44, 1, 0)
+		if selected then
+			local checkmark = icon(option, "check", 0, 12)
+			checkmark.Position = UDim2.new(1, -28, 0, 12)
+		end
+	end
+end
+
+local function library(parent, width, columns)
+	pageDescription(parent, width, "Popular games preview. Player counts are snapshots.")
+
+	local stacked = width < 510
+	local controls = addRow(parent, "Search and dropdowns", stacked and 96 or 44, 3)
+	local searchWidth = stacked and width or width - 276
+	local search = decorate(make("TextBox", controls, {
+		Name = "Search games",
+		Text = state.query,
+		PlaceholderText = "Search games",
+		PlaceholderColor3 = theme.muted,
+		TextColor3 = theme.ink,
+		FontFace = Font.fromEnum(Enum.Font.GothamMedium),
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		BackgroundColor3 = theme.deep,
+		BorderSizePixel = 0,
+	}), 9, theme.border)
+	position(search, 0, 0, searchWidth, 44)
+	make("UIPadding", search, { PaddingLeft = UDim.new(0, 32), PaddingRight = UDim.new(0, 12) })
+	icon(controls, "search", 8, 12)
+	local genreWidth = stacked and math.floor((width - 8) / 2) or 128
+	dropdown(controls, "Genre", state.genre, stacked and 0 or width - 264, stacked and 52 or 0, genreWidth)
+	dropdown(controls, "Sort", state.sort, stacked and genreWidth + 8 or width - 128, stacked and 52 or 0, stacked and width - genreWidth - 8 or 128)
+	if menu == "Genre" then
+		options(parent, "Genre options", genres, state.genre, function(value)
+			state.genre = value
+		end, 4)
+	elseif menu == "Sort" then
+		options(parent, "Sort options", { "Popular", "Name A-Z", "Favorites first" }, state.sort, function(value)
+			state.sort = value
+		end, 4)
+	end
+	local results = addRow(parent, "Game profiles", 0, 5)
+	results.AutomaticSize = Enum.AutomaticSize.Y
+	cards(results, width, columns, false)
+	search:GetPropertyChangedSignal("Text"):Connect(function()
+		state.query = search.Text
+		cards(results, width, columns, false)
+		content.CanvasPosition = Vector2.zero
+	end)
+end
+
+local function preferenceRow(parent, width, order, heading, description, controlWidth)
+	local row = addRow(parent, heading, 87, order)
+	row.BackgroundColor3 = theme.surface
+	row.BackgroundTransparency = 0
+	decorate(row, 12, theme.border)
+	local title = position(label(row, heading, 14, Enum.Font.GothamBold), 12, 9, width - controlWidth - 36, 44)
+	local summary = label(row, description, 12, nil, theme.muted)
+	summary.TextWrapped = true
+	summary.TextTruncate = Enum.TextTruncate.None
+	position(summary, 12, 54, width - 24, 26)
+	return row, title, summary
+end
+
+local function settings(parent, width)
+	pageDescription(parent, width, "Appearance, startup, and script safety")
+	local appearanceRow = preferenceRow(parent, width, 2, "Panel appearance", "Set the panel to glass or solid.", 127)
+	dropdown(appearanceRow, "Appearance", state.appearance, width - 139, 9, 127)
+	if menu == "Appearance" then
+		options(parent, "Appearance options", { "Glass", "Solid" }, state.appearance, function(value)
+			state.appearance = value
+			appearance()
+		end, 3)
+	end
+	local reopenRow = preferenceRow(parent, width, 4, "Reopen to", "Choose the page to show when you reopen the hub.", 127)
+	dropdown(reopenRow, "Reopen", state.reopen, width - 139, 9, 127)
+	if menu == "Reopen" then
+		options(parent, "Reopen options", { "Last page", "Game library", "Overview" }, state.reopen, function(value)
+			state.reopen = value
+		end, 5)
+	end
+	preferenceRow(parent, width, 6, "Script safety", "Zeroh runs built-in features only and never opens purchase prompts.", 0)
+end
+
+local universalControls = {
+	{ name = "Anti-AFK", key = "antiAfk", description = "Default-on toggle preview." },
+	{ name = "Walk Speed", key = "walkSpeed", description = "Choose a speed preset.", values = { "8", "16", "24", "32" } },
+	{ name = "Jump Power", key = "jumpPower", description = "Choose a jump preset.", values = { "25", "50", "75", "100" } },
+	{ name = "Infinite Jump", key = "infiniteJump", description = "Toggle preview for repeated jumps." },
+}
+
+local function universal(parent, width)
+	pageDescription(parent, width, "Preview controls reset each session.")
+	local controlWidth = 88
+	for index, control in ipairs(universalControls) do
+		local order = index * 2
+		local value = state.universal[control.key]
+		local row = preferenceRow(parent, width, order, control.name, control.description, controlWidth)
+		local x = width - controlWidth - 12
+		if control.values then
+			dropdown(row, control.name, value, x, 9, controlWidth)
+			if menu == control.name then
+				options(parent, control.name .. " options", control.values, value, function(newValue)
+					state.universal[control.key] = newValue
+				end, order + 1)
+			end
+		else
+			local toggle = button(row, control.name .. " toggle", value and "On" or "Off", function()
+				state.universal[control.key] = not state.universal[control.key]
+				menu = nil
+				render(false)
+			end, value)
+			position(toggle, x, 9, controlWidth, 44)
+		end
+	end
+end
+
+local foodTools = { enabled = {}, message = "Ready", busy = false }
+local foodToolsReturnPage = "Game library"
+local foodPlaceId = 120219252362013
+
+local function foodRemote(name, ...)
+	if game.PlaceId ~= foodPlaceId then return false, "Join Throw Food For Animals first" end
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+	local remote = folder and folder:FindFirstChild(name)
+	if not remote or not remote:IsA("RemoteFunction") then return false, name .. " unavailable" end
+	local ok, result = pcall(remote.InvokeServer, remote, ...)
+	if not ok then return false, tostring(result) end
+	if result == false then return false, name .. " rejected" end
+	return true, tostring(result)
+end
+
+local function foodPlot()
+	local plots = workspace:FindFirstChild("Plots")
+	if not plots then return nil end
+	for _, plot in ipairs(plots:GetChildren()) do
+		if plot:GetAttribute("OwnerUserId") == player.UserId then return plot end
+	end
+	return nil
+end
+
+local function foodBar()
+	local plot = foodPlot()
+	return plot and plot:FindFirstChild("PullUpStand", true)
+end
+
+local function goToFoodBar()
+	local bar = foodBar()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local part = bar and bar:FindFirstChild("Main", true)
+	if not root or not part or not part:IsA("BasePart") then return false, "Bar or character unavailable" end
+	root.CFrame = part.CFrame * CFrame.new(0, 0, -4)
+	return true, "Moved to your pull-up bar"
+end
+
+local function foodAction(key)
+	if key == "equip" then return foodRemote("Plot_EquipBest") end
+	if key == "pull" then
+		local ok, message = goToFoodBar()
+		if not ok then return ok, message end
+		return foodRemote("Training_Start")
+	end
+	if key == "throw" then return foodRemote("Throw_Start") end
+	return false, "Unknown action"
+end
+
+local foodControls = {
+	{ "Auto Equip Best", "equip", "Refresh your best animals every 10 seconds." },
+	{ "Auto Pull-Ups", "pull", "Go to your bar and request training." },
+	{ "Auto Throw Food", "throw", "Request a food throw every 5 seconds." },
+}
+
+openFoodMock = function()
+	closeDialog()
+	foodToolsReturnPage = state.page
+	state.page = "Throw Food Tools"
+	menu = nil
+	render(true)
+end
+
+local function foodToolsPage(parent, width)
+	pageDescription(parent, width, "Controls for Throw Food For Animals. Server responses appear below.")
+	local actions = addRow(parent, "Game actions", 44, 2)
+	local back = button(actions, "Back from tools", "Back", function()
+		foodTools.enabled.pull = false
+		foodTools.enabled.throw = false
+		foodRemote("Training_Stop")
+		state.page = foodToolsReturnPage
+		render(true)
+	end)
+	position(back, 0, 0, 68, 44)
+	local stop = button(actions, "Stop training", "Stop training", function()
+		foodTools.enabled.pull = false
+		local ok, message = foodRemote("Training_Stop")
+		foodTools.message = ok and "Training stop accepted" or message
+		render(false)
+	end)
+	position(stop, 76, 0, math.max(130, width - 76), 44)
+
+	local status = addRow(parent, "Live status", 114, 3)
+	status.BackgroundColor3 = theme.surface
+	status.BackgroundTransparency = 0
+	decorate(status, 12, theme.border)
+	local metrics = label(status, "", 13, Enum.Font.GothamMedium, theme.ink)
+	metrics.TextWrapped = true
+	metrics.TextYAlignment = Enum.TextYAlignment.Top
+	position(metrics, 12, 9, width - 24, 96)
+	local function refresh()
+		local stats = player:FindFirstChild("leaderstats")
+		local power = stats and stats:FindFirstChild("Throw Power")
+		local plot = foodPlot()
+		metrics.Text = string.format("Throw power: %s / Plot: %s\nBar: %s\n%s",
+			power and tostring(power.Value) or "?", plot and plot.Name or "none",
+			foodBar() and tostring(foodBar():GetAttribute("StandName") or "found") or "none",
+			foodTools.message)
+	end
+	for index, control in ipairs(foodControls) do
+		local name, key, description = table.unpack(control)
+		local row, heading = preferenceRow(parent, width, index + 3, name, description, 58)
+		heading.TextWrapped = true
+		local toggle
+		local function update()
+			local enabled = foodTools.enabled[key]
+			toggle.Text = enabled and "On" or "Off"
+			toggle.BackgroundColor3 = enabled and theme.selected or theme.surface
+			toggle.TextColor3 = enabled and theme.accent or theme.ink
+		end
+		toggle = button(row, name .. " toggle", "", function()
+			if game.PlaceId ~= foodPlaceId then
+				foodTools.message = "Join Throw Food For Animals first"
+				refresh()
+				return
+			end
+			foodTools.enabled[key] = not foodTools.enabled[key]
+			if foodTools.enabled[key] then
+				local ok, message = foodAction(key)
+				foodTools.message = ok and (name .. " requested") or message
+				if not ok then foodTools.enabled[key] = false end
+			elseif key == "pull" then
+				local ok, message = foodRemote("Training_Stop")
+				foodTools.message = ok and "Training stopped" or message
+			end
+			update()
+			refresh()
+		end)
+		position(toggle, width - 70, 9, 58, 44)
+		update()
+	end
+	refresh()
+	task.spawn(function()
+		local tickCount = 0
+		while isCurrent() and status:IsDescendantOf(content) and not open.Visible do
+			task.wait(1)
+			if not status:IsDescendantOf(content) then break end
+			tickCount += 1
+			if tickCount % 5 == 0 and foodTools.enabled.throw then
+				local ok, message = foodAction("throw")
+				foodTools.message = ok and "Throw requested" or message
+				if not ok then foodTools.enabled.throw = false end
+			end
+			if tickCount % 10 == 0 and foodTools.enabled.equip then
+				local ok, message = foodAction("equip")
+				foodTools.message = ok and "Equip requested" or message
+				if not ok then foodTools.enabled.equip = false end
+			end
+			if tickCount % 10 == 0 and foodTools.enabled.pull then
+				local ok, message = foodAction("pull")
+				foodTools.message = ok and "Training requested" or message
+				if not ok then foodTools.enabled.pull = false end
+			end
+			refresh()
+		end
+	end)
+end
+
+local miningReturnPage = "Game library"
+local miningInputs = { ore = "", threshold = "", balance = "", cost = "" }
+
+openMiningTools = function()
+	closeDialog()
+	miningReturnPage = state.page
+	state.page = "Mining tools"
+	menu = nil
+	render(true)
+end
+
+local function miningTools(parent, width)
+	local links = addRow(parent, "Game actions", 44, 1)
+	local back = button(links, "Back to games", "Back", function()
+		state.page = miningReturnPage
+		render(true)
+	end)
+	position(back, 0, 0, 68, 44)
+	local gameLink = button(links, "Roblox game link", "Game link", function()
+		dialog(miningProfile.name, "Copy the link and open it in your browser.", nil, { link = miningGameUrl })
+	end)
+	position(gameLink, 76, 0, width - 76, 44)
+
+	local join = addRow(parent, "Join Eternal Mining Incremental", 44, 2)
+	local inGame = currentProfile == miningProfile
+	local joinButton = button(join, "Teleport to game", inGame and "Already in this game" or "Teleport to game", function()
+		if not inGame then
+			dialog(miningProfile.name, "Open the Roblox join prompt.", nil, { action = teleportAction(miningProfile) })
+		end
+	end, true)
+	joinButton.Size = UDim2.fromScale(1, 1)
+	joinButton.Interactable = not inGame
+	joinButton.Selectable = not inGame
+
+	local function numericInput(section, key, caption, y, update)
+		position(label(section, caption, 12, Enum.Font.GothamMedium), 12, y, width - 24, 18)
+		local input = decorate(make("TextBox", section, {
+			Name = caption,
+			Text = miningInputs[key],
+			PlaceholderText = "Enter a number",
+			PlaceholderColor3 = theme.muted,
+			ClearTextOnFocus = false,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = theme.ink,
+			Font = Enum.Font.GothamMedium,
+			TextSize = 14,
+			BackgroundColor3 = theme.deep,
+		}), 8, theme.border)
+		make("UIPadding", input, { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) })
+		position(input, 12, y + 20, width - 24, 36)
+		input:GetPropertyChangedSignal("Text"):Connect(function()
+			miningInputs[key] = input.Text
+			update()
+		end)
+	end
+
+	local function number(key, whole)
+		local value = tonumber((miningInputs[key]:gsub(",", "")))
+		if value and value >= 0 and value < math.huge and (not whole or value % 1 == 0) then
+			return value
+		end
+	end
+
+	local function section(name, order)
+		local card = addRow(parent, name, 221, order)
+		card.BackgroundColor3 = theme.surface
+		card.BackgroundTransparency = 0
+		decorate(card, 12, theme.border)
+		position(label(card, name, 15, Enum.Font.GothamBold, theme.accent), 12, 8, width - 24, 26)
+		local status = label(card, "", 13, nil, theme.muted)
+		status.TextWrapped = true
+		status.TextTruncate = Enum.TextTruncate.None
+		position(status, 12, 167, width - 24, 44)
+		return card, status
+	end
+
+	local tracker, reminder = section("Ore tracker and sell reminder", 3)
+	local function updateReminder()
+		local ore = number("ore", true)
+		local threshold = number("threshold", true)
+		local ready = ore and threshold and threshold > 0 and ore >= threshold
+		reminder.TextColor3 = ready and theme.accent or theme.muted
+		if not ore or not threshold or threshold <= 0 then
+			reminder.Text = "Enter your ore total and a positive sell threshold (whole numbers)."
+		elseif ready then
+			reminder.Text = ("Time to sell. %.12g / %.12g ore."):format(ore, threshold)
+		else
+			reminder.Text = ("%.12g / %.12g ore. %.12g to go."):format(ore, threshold, threshold - ore)
+		end
+	end
+	numericInput(tracker, "ore", "Ore held", 38, updateReminder)
+	numericInput(tracker, "threshold", "Remind me at (ore)", 103, updateReminder)
+	updateReminder()
+
+	local calculator, result = section("Upgrade calculator", 4)
+	local function updateCalculator()
+		local balance = number("balance")
+		local cost = number("cost")
+		if not balance or not cost then
+			result.Text = "Enter the balance and upgrade cost in the same currency."
+		elseif balance >= cost then
+			result.Text = ("Affordable. %.12g left after buying."):format(balance - cost)
+		else
+			result.Text = ("You need %.12g more."):format(cost - balance)
+		end
+	end
+	numericInput(calculator, "balance", "Current balance", 38, updateCalculator)
+	numericInput(calculator, "cost", "Upgrade cost", 103, updateCalculator)
+	updateCalculator()
+end
+
+local function editor(parent, width)
+	pageDescription(parent, width, "Write and save Luau drafts for this session.")
+	local surface = addRow(parent, "Editor surface", 252, 2)
+	surface.BackgroundColor3 = theme.deep
+	surface.BackgroundTransparency = 0
+	decorate(surface, 12, theme.border)
+	local caption = label(surface, "Luau draft", 12, Enum.Font.GothamBold, theme.accent)
+	position(caption, 12, 6, width - 24, 28)
+	local lines = scroll(surface, "Draft scroll")
+	position(lines, 7, 37, width - 14, 207)
+	vertical(lines, 0)
+	pad(lines, 6)
+
+	local input = make("TextBox", lines, {
+		Name = "Draft text",
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Code,
+		TextSize = 14,
+		TextColor3 = theme.ink,
+		PlaceholderText = "-- Write a Luau draft",
+		PlaceholderColor3 = theme.muted,
+		ClearTextOnFocus = false,
+		MultiLine = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 194),
+		Text = state.draft.text,
+	})
+	input:GetPropertyChangedSignal("Text"):Connect(function()
+		state.draft.text = input.Text
+	end)
+
+	local commands = addRow(parent, "Draft actions", 44, 3)
+	local statusRow = addRow(parent, "Draft status", 34, 4)
+	local status = label(statusRow, state.draft.saved and "Draft saved for this session." or "No saved draft.", 12, nil, theme.muted)
+	status.TextWrapped = true
+	status.TextTruncate = Enum.TextTruncate.None
+	position(status, 0, 0, width, 34)
+	local gap = 7
+	local actionWidth = math.floor((width - gap * 2) / 3)
+	local save = button(commands, "Save draft", "Save draft", function()
+		state.draft.saved = input.Text
+		status.Text = "Draft saved for this session."
+	end, true)
+	local restore = button(commands, "Restore draft", "Restore", function()
+		if state.draft.saved == nil then
+			status.Text = "Save a draft before restoring."
+			return
+		end
+		input.Text = state.draft.saved
+		status.Text = "Saved draft restored."
+	end)
+	local selectText = button(commands, "Select draft text", "Select text", function()
+		if input.Text == "" then
+			status.Text = "Enter some text to select."
+			return
+		end
+		input:CaptureFocus()
+		input.CursorPosition = #input.Text + 1
+		input.SelectionStart = 1
+		status.Text = "Text selected. Use your device's Copy command."
+	end)
+	for index, control in ipairs({ save, restore, selectText }) do
+		position(control, (actionWidth + gap) * (index - 1), 0, actionWidth, 44)
+		control.TextSize = width < 255 and 11 or 13
+	end
+end
+
+local function overview(parent, width, compact)
+	featured(parent, width, compact)
+	local browse = button(parent, "Browse games", "Browse games", function()
+		state.page = "Game library"
+		render(true)
+	end, true)
+	browse.Size = UDim2.fromOffset(132, 44)
+	browse.LayoutOrder = 4
+end
+
+local function favorites(parent, width, columns)
+	local results = addRow(parent, "Saved game profiles", 0, 1)
+	results.AutomaticSize = Enum.AutomaticSize.Y
+	cards(results, width, columns, true)
+end
+
+local function sunsetArtwork(parent)
+	local art = decorate(frame(parent, "Sunset city", Color3.new(1, 1, 1)), 17, color("#945A84"))
+	art.ClipsDescendants = true
+	local sky = make("UIGradient", art, {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, color("#21183D")),
+			ColorSequenceKeypoint.new(0.48, color("#633B75")),
+			ColorSequenceKeypoint.new(0.78, color("#CD6F88")),
+			ColorSequenceKeypoint.new(1, color("#EE9F86")),
+		}),
+		Rotation = 90,
+	})
+	sky.Name = "Sunset gradient"
+
+	local function round(name, fillColor, x, y, diameter, opacity)
+		local disc = decorate(frame(art, name, color(fillColor)), 999)
+		disc.AnchorPoint = Vector2.new(0.5, 0.5)
+		disc.Position = UDim2.fromScale(x, y)
+		disc.Size = UDim2.new(diameter, 0, diameter, 0)
+		disc.BackgroundTransparency = 1 - opacity
+		make("UIAspectRatioConstraint", disc, { AspectRatio = 1 })
+		return disc
+	end
+
+	round("Sun haze", "#FFD2AA", 0.73, 0.51, 0.49, 0.12)
+	local sun = round("Sun", "#FFFFFF", 0.73, 0.51, 0.38, 1)
+	gradient(sun, color("#FFDAA8"), color("#EE8F8B"), 90)
+	for _, star in ipairs({ { 0.12, 0.34 }, { 0.39, 0.28 }, { 0.56, 0.35 }, { 0.82, 0.20 }, { 0.92, 0.32 } }) do
+		local spark = frame(art, "Sky light", color("#FFE4D1"))
+		spark.Position = UDim2.fromScale(star[1], star[2])
+		spark.Size = UDim2.fromOffset(2, 2)
+		spark.BackgroundTransparency = 0.38
+	end
+
+	local water = frame(art, "Waterfront", Color3.new(1, 1, 1))
+	water.Position = UDim2.fromScale(0, 0.73)
+	water.Size = UDim2.fromScale(1, 0.28)
+	gradient(water, color("#442948"), color("#211B37"), 90)
+	local horizon = frame(art, "Horizon", color("#FFAC95"))
+	horizon.Position = UDim2.fromScale(0, 0.73)
+	horizon.Size = UDim2.new(1, 0, 0, 1)
+	horizon.BackgroundTransparency = 0.45
+
+	for index, building in ipairs({
+		{ 0.02, 0.07, 0.13 }, { 0.10, 0.10, 0.22 }, { 0.21, 0.07, 0.16 },
+		{ 0.29, 0.11, 0.29 }, { 0.41, 0.06, 0.19 }, { 0.48, 0.12, 0.13 },
+		{ 0.61, 0.08, 0.22 }, { 0.70, 0.10, 0.29 }, { 0.81, 0.07, 0.17 },
+		{ 0.89, 0.09, 0.24 },
+	}) do
+		local x, width, height = unpack(building)
+		local tower = frame(art, "Building " .. index, color(index % 2 == 0 and "#31213D" or "#422A4C"))
+		tower.Position = UDim2.fromScale(x, 0.73 - height)
+		tower.Size = UDim2.fromScale(width, height)
+		if index % 2 == 0 then
+			local cap = frame(tower, "Roof", tower.BackgroundColor3)
+			cap.Position = UDim2.fromScale(0.22, -0.13)
+			cap.Size = UDim2.fromScale(0.56, 0.15)
+		end
+		for floor = 1, 3 do
+			local window = frame(tower, "Window", color("#E9A28A"))
+			window.Position = UDim2.fromScale(0.24 + (floor % 2) * 0.31, floor * 0.21)
+			window.Size = UDim2.new(0.22, 0, 0, 2)
+			window.BackgroundTransparency = 0.38
+		end
+	end
+
+	for index = 1, 5 do
+		local reflection = frame(art, "Light reflection", color("#F69E94"))
+		reflection.AnchorPoint = Vector2.new(0.5, 0)
+		reflection.Position = UDim2.fromScale(0.73 + (index % 2) * 0.05, 0.75 + index * 0.032)
+		reflection.Size = UDim2.new(0.22 - index * 0.025, 0, 0, 1)
+		reflection.BackgroundTransparency = 0.55 + index * 0.07
+	end
+
+	local mark = decorate(label(art, "Z", 19, Enum.Font.GothamBold, color("#341C41")), 8)
+	mark.BackgroundTransparency = 0
+	mark.BackgroundColor3 = color("#FFD0B5")
+	mark.TextXAlignment = Enum.TextXAlignment.Center
+	position(mark, 18, 17, 33, 33)
+	local heading = label(art, "Zeroh Scripts", 32, Enum.Font.GothamBold, color("#FFF0E7"))
+	heading.Position = UDim2.fromOffset(18, 57)
+	heading.Size = UDim2.new(1, -36, 0, 42)
+	return art, heading
+end
+
+local function createStartup(parent, onEnter)
+	local startup = make("CanvasGroup", parent, {
+		Name = "Startup", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
+		Active = true, ZIndex = 9, GroupTransparency = 1,
+	})
+	local stage = scroll(startup, "Startup scroll")
+	stage.AutomaticCanvasSize = Enum.AutomaticSize.None
+	stage.AnchorPoint = Vector2.new(0.5, 0.5)
+	stage.Position = UDim2.fromScale(0.5, 0.5)
+	local shell = decorate(frame(stage, "Startup glass panel", Color3.new(1, 1, 1)), 24, color("#AA809B"))
+	shell.BackgroundTransparency = 0.16
+	gradient(shell, color("#493349"), color("#182338"), 35)
+	local art, artTitle = sunsetArtwork(shell)
+	artTitle.Text = "ZEROH"
+	local form = frame(shell, "Loading form")
+	local eyebrow = label(form, "YOUR NEXT SESSION STARTS HERE", 10, Enum.Font.GothamBold, theme.accent)
+	local title = label(form, "Set the atmosphere.", 28, Enum.Font.GothamBold)
+	local subtitle = label(form, "Your scripts. Your space. One seamless hub.", 13, nil, theme.muted)
+	subtitle.TextWrapped = true
+	subtitle.TextTruncate = Enum.TextTruncate.None
+	local status = label(form, "Preparing your workspace", 13, nil, theme.ink)
+	local percent = label(form, "00%", 12, Enum.Font.GothamBold, theme.accent)
+	percent.TextXAlignment = Enum.TextXAlignment.Right
+	local track = decorate(frame(form, "Loading track", theme.deep), 999)
+	track.ClipsDescendants = true
+	local progress = decorate(frame(track, "Loading progress", Color3.new(1, 1, 1)), 999)
+	progress.Size = UDim2.fromScale(0, 1)
+	gradient(progress, color("#FFA990"), color("#B7A8FF"), 0)
+	local sheen = frame(track, "Moving highlight", color("#FFFFFF"))
+	sheen.BackgroundTransparency = 0.6
+	sheen.Size = UDim2.fromScale(0.15, 1)
+	local hint = label(form, "A moment to get everything in place.", 11, nil, theme.muted)
+	hint.TextWrapped = true
+	hint.TextTruncate = Enum.TextTruncate.None
+	local dots = {}
+	for i = 1, 3 do
+		dots[i] = decorate(frame(form, "Loading dot " .. i, theme.accent), 999)
+	end
+	local scale = make("UIScale", shell, { Scale = 0.97 })
+	tween(startup, 0.5, { GroupTransparency = 0 })
+	tween(scale, 0.7, { Scale = 1 })
+	local started = os.clock()
+	local minimumSeconds = 5
+	screen:SetAttribute("LoadingStarted", started)
+	screen:SetAttribute("MinimumLoadingSeconds", minimumSeconds)
+	screen:SetAttribute("LoadingState", "Loading")
+	local pulse, fade
+	pulse = RunService.Heartbeat:Connect(function()
+		if not isCurrent() or not startup.Parent then
+			pulse:Disconnect()
+			return
+		end
+		local elapsed = os.clock() - started
+		local fraction = math.clamp(elapsed / minimumSeconds, 0, 1)
+		progress.Size = UDim2.fromScale(fraction, 1)
+		percent.Text = string.format("%02d%%", math.floor(fraction * 100))
+		sheen.Position = UDim2.fromScale((elapsed * 0.45) % 1.3 - 0.15, 0)
+		for i, dot in ipairs(dots) do
+			dot.BackgroundTransparency = 0.2 + 0.65 * (0.5 + 0.5 * math.sin(elapsed * 4 - i))
+		end
+		status.Text = fraction < 0.34 and "Preparing your workspace" or fraction < 0.7 and "Arranging your library" or "Finishing touches"
+		if elapsed >= minimumSeconds and game:IsLoaded() then
+			pulse:Disconnect()
+			status.Text = "Everything is ready"
+			screen:SetAttribute("LoadingElapsed", elapsed)
+			screen:SetAttribute("LoadingState", "Transition")
+			fade = tween(startup, 0.45, { GroupTransparency = 1 })
+			fade.Completed:Once(function(playback)
+				fade = nil
+				if playback == Enum.PlaybackState.Completed and isCurrent() and startup.Parent then
+					onEnter()
+				end
+			end)
+		end
+	end)
+	local function stop()
+		pulse:Disconnect()
+		if fade then
+			fade:Cancel()
+			fade = nil
+		end
+	end
+	startup.Destroying:Connect(stop)
+	local function fit()
+		if not isCurrent() or not startup.Parent then
+			return
+		end
+		local size = parent.AbsoluteSize
+		if size.X < 250 or size.Y < 145 then return end
+		local width = math.min(900, size.X - 24)
+		local compact = width < 670
+		local height = compact and 510 or 460
+		stage.Size = UDim2.fromOffset(width, math.min(height, size.Y - 24))
+		stage.CanvasSize = UDim2.fromOffset(0, height)
+		shell.Size = UDim2.fromOffset(width, height)
+		local artWidth = compact and width - 16 or math.floor(width * 0.53) - 8
+		local artHeight = compact and 220 or height - 16
+		position(art, 8, 8, artWidth, artHeight)
+		local x = compact and 22 or artWidth + 32
+		local y = compact and 251 or 104
+		local w = width - x - 24
+		position(form, x, y, w, 235)
+		position(eyebrow, 0, 0, w, 20)
+		position(title, 0, 30, w, 40)
+		title.TextSize = compact and 24 or 28
+		position(subtitle, 0, 77, w, 38)
+		position(status, 0, 138, w - 48, 24)
+		position(percent, w - 48, 138, 48, 24)
+		position(track, 0, 176, w, 5)
+		position(hint, 0, 195, w - 52, 32)
+		for i, dot in ipairs(dots) do position(dot, w - 40 + (i - 1) * 14, 208, 5, 5) end
+	end
+	return startup, fit, stop
+end
+
+local previousWidth, previousHeight
+local renderedPage
+local pageTween
+local outgoingPage
+local visibilityVersion = 0
+render = function(resetScroll)
+	if not isCurrent() then
+		return
+	end
+	local available = viewport.AbsoluteSize
+	if available.X < 250 or available.Y < 145 then
+		return
+	end
+	local width = math.min(1060, math.floor(available.X) - 24)
+	local height = math.min(660, math.floor(available.Y) - 24)
+	local compact = width < 750 or height < 385
+	local headerHeight = compact and 60 or 74
+	local sidebarWidth = 202
+	local contentX = compact and 0 or sidebarWidth
+	local inset = compact and 12 or 24
+	local oldScroll = content.CanvasPosition
+	previousWidth, previousHeight = available.X, available.Y
+
+	panel.Size = UDim2.fromOffset(width, height)
+	placeWindow(windowOffset)
+	appearance()
+	local contentWidth = width - contentX
+	position(header, contentX, 0, contentWidth, headerHeight)
+	position(menuButton, 10, 8, 44, 44)
+	menuButton.Visible = compact
+	local titleX = compact and 64 or inset
+	local titleWidth = contentWidth - titleX - (compact and 60 or 76)
+	position(dragHandle, titleX, 0, titleWidth, headerHeight)
+	title.Size = UDim2.fromScale(1, 1)
+	title.Text = state.page
+	title.TextSize = compact and 21 or 27
+	position(hide, contentWidth - (compact and 54 or 68), (headerHeight - 44) / 2, 44, 44)
+	position(headerLine, contentX + inset, headerHeight, contentWidth - inset * 2, 1)
+
+	if compactNavigation ~= compact then
+		compactNavigation = compact
+		setDrawer(false)
+	end
+	position(sidebar, 0, 0, sidebarWidth, height)
+	position(brand, 15, 17, 38, 38)
+	position(brandTitle, 63, 17, compact and 100 or 126, 38)
+	brandTitle.Text = compact and "Zeroh Hub" or "Zeroh Script Hub"
+	position(drawerClose, sidebarWidth - 46, 14, 44, 44)
+	drawerClose.Visible = compact
+	position(navLine, sidebarWidth - 1, 0, 1, height)
+	local navHeight = math.max(1, height - 72 - (compact and 4 or 46))
+	position(navigation, 0, 72, sidebarWidth - 2, navHeight)
+	local channelY = math.max(382, navHeight - 48)
+	navigation.CanvasSize = UDim2.fromOffset(0, channelY + 44)
+	position(channel, 10, channelY, sidebarWidth - 22, 44)
+	position(browseHeading, 22, 4, 135, 22)
+	position(toolsHeading, 22, 176, 135, 22)
+	position(shortcut, 22, height - 37, sidebarWidth - 44, 22)
+	shortcut.Visible = not compact
+	for index, item in ipairs(navItems) do
+		local page = item[1]
+		local control = buttons[page]
+		local selected = page == state.page
+		local rowY = index < 4 and 30 + (index - 1) * 46 or 202 + (index - 4) * 46
+		position(control, 10, rowY, sidebarWidth - 22, 44)
+		control:FindFirstChild("Selection").Visible = selected
+		control:FindFirstChildOfClass("TextLabel").TextColor3 = selected and theme.accent or theme.ink
+		for _, stroke in ipairs(control:FindFirstChild(item[2] .. " icon"):GetChildren()) do
+			stroke.BackgroundColor3 = selected and theme.accent or theme.muted
+		end
+	end
+
+	local contentTop = headerHeight + 1
+	local pagePosition = UDim2.fromOffset(contentX, contentTop)
+	if pageTween then pageTween:Cancel() end
+	pageMotion.Position = pagePosition
+	pageMotion.Size = UDim2.fromOffset(contentWidth, math.max(1, height - contentTop))
+	content.Size = UDim2.fromScale(1, 1)
+	local changingPage = renderedPage ~= state.page
+	if changingPage and renderedPage and panel.Visible then
+		if outgoingPage then outgoingPage:Destroy() end
+		local outgoing = pageMotion:Clone()
+		outgoingPage = outgoing
+		outgoing.Name = "Outgoing page"
+		outgoing.Parent = panel
+		for _, object in ipairs(outgoing:GetDescendants()) do
+			if object:IsA("GuiObject") then object.Active = false object.Selectable = false end
+		end
+		tween(outgoing, 0.18, { GroupTransparency = 1, Position = pagePosition - UDim2.fromOffset(12, 0) }).Completed:Once(function()
+			if outgoingPage == outgoing then outgoingPage = nil end
+			outgoing:Destroy()
+		end)
+	end
+	local innerWidth = contentWidth - inset * 2 - content.ScrollBarThickness
+	local columns = innerWidth >= 540 and 2 or 1
+	content:ClearAllChildren()
+	pad(content, inset)
+	vertical(content, compact and 12 or 16)
+	if state.page == "Game library" then
+		library(content, innerWidth, columns)
+	elseif state.page == "Overview" then
+		overview(content, innerWidth, compact)
+	elseif state.page == "Favorites" then
+		favorites(content, innerWidth, columns)
+	elseif state.page == "Universal" then
+		universal(content, innerWidth)
+	elseif state.page == "Mining tools" then
+		miningTools(content, innerWidth)
+	elseif state.page == "Throw Food Tools" then
+		foodToolsPage(content, innerWidth)
+	elseif state.page == "Editor" then
+		editor(content, innerWidth)
+	else
+		settings(content, innerWidth)
+	end
+	content.CanvasPosition = resetScroll and Vector2.zero or oldScroll
+	if changingPage then
+		pageMotion.GroupTransparency = 1
+		pageMotion.Position = pagePosition + UDim2.fromOffset(18, 0)
+		pageTween = tween(pageMotion, 0.32, { GroupTransparency = 0, Position = pagePosition })
+	else
+		pageMotion.GroupTransparency = 0
+	end
+	renderedPage = state.page
+	screen:SetAttribute("CurrentPage", state.page)
+end
+
+local startup, fitStartup, stopStartup
+setVisible = function(visible)
+	if not isCurrent() or startup then
+		return
+	end
+	dragInput = nil
+	if visible and state.reopen ~= "Last page" then
+		state.page = state.reopen
+	end
+	menu = nil
+	setDrawer(false)
+	closeDialog()
+	visibilityVersion += 1
+	local version = visibilityVersion
+	open.Visible = not visible
+	if visible then
+		panel.Visible = true
+		hubScale.Scale = 0.96
+		render(true)
+		tween(hubScale, 0.42, { Scale = 1 })
+	else
+		tween(hubScale, 0.18, { Scale = 0.96 }).Completed:Once(function(playback)
+			if playback == Enum.PlaybackState.Completed and isCurrent() and visibilityVersion == version then
+				panel.Visible = false
+			end
+		end)
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = visible and (compactNavigation and menuButton or buttons[state.page]) or open
+	end
+end
+
+local startupBackdrop = make("ScreenGui", playerGui, {
+	Name = backdropName,
+	ResetOnSpawn = false,
+	ScreenInsets = Enum.ScreenInsets.None,
+	ClipToDeviceSafeArea = false,
+	SafeAreaCompatibility = Enum.SafeAreaCompatibility.None,
+	DisplayOrder = screen.DisplayOrder - 1,
+})
+local wash = frame(startupBackdrop, "Sunset backdrop", Color3.new(1, 1, 1))
+wash.Size = UDim2.fromScale(1, 1)
+wash.BackgroundTransparency = 0.28
+gradient(wash, color("#382343"), color("#10192C"), 32)
+
+startup, fitStartup, stopStartup = createStartup(viewport, function()
+	startup:Destroy()
+	startup = nil
+	tween(wash, 0.6, { BackgroundTransparency = 1 }).Completed:Once(function() startupBackdrop:Destroy() end)
+	screen:SetAttribute("LoadingState", "Ready")
+	setVisible(true)
+end)
+
+dragHandle.InputBegan:Connect(function(input)
+	if dragInput or not isCurrent() or not panel.Visible or open.Visible or overlay.Visible or drawerOpen then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+		dragStart = Vector2.new(input.Position.X, input.Position.Y)
+		dragOrigin = windowOffset
+	end
+end)
+
+local dragMoveConnection = UserInputService.InputChanged:Connect(function(input)
+	if not dragInput or not isCurrent() then
+		return
+	end
+	local mouseDrag = dragInput.UserInputType == Enum.UserInputType.MouseButton1
+	if (mouseDrag and input.UserInputType == Enum.UserInputType.MouseMovement) or (not mouseDrag and input == dragInput) then
+		local pointer = Vector2.new(input.Position.X, input.Position.Y)
+		placeWindow(dragOrigin + pointer - dragStart)
+	end
+end)
+local dragEndConnection = UserInputService.InputEnded:Connect(function(input)
+	if dragInput and (input == dragInput or (
+		dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1
+	)) then
+		dragInput = nil
+	end
+end)
+local dragFocusConnection = UserInputService.WindowFocusReleased:Connect(function()
+	dragInput = nil
+end)
+
+local shortcutConnection = UserInputService.InputBegan:Connect(function(input, handled)
+	if not isCurrent() or handled or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		setVisible(not panel.Visible)
+	elseif input.KeyCode == Enum.KeyCode.Escape and overlay.Visible then
+		closeDialog()
+	elseif input.KeyCode == Enum.KeyCode.Escape and drawerOpen then
+		setDrawer(false)
+	end
+end)
+screen.Destroying:Connect(function()
+	shortcutConnection:Disconnect()
+	dragMoveConnection:Disconnect()
+	dragEndConnection:Disconnect()
+	dragFocusConnection:Disconnect()
+	stopStartup()
+	if startupBackdrop.Parent then
+		startupBackdrop:Destroy()
+	end
+end)
+viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	if not isCurrent() then
+		return
+	end
+	if startup then
+		fitStartup()
+	end
+	if viewport.AbsoluteSize.X ~= previousWidth or viewport.AbsoluteSize.Y ~= previousHeight then
+		dragInput = nil
+		closeDialog()
+		render(false)
+	end
+end)
+task.defer(fitStartup)
+task.defer(render, true)
+
+if currentOutsideCatalog then
+	task.defer(function()
+		local ok, place = pcall(function()
+			return game:GetService("MarketplaceService"):GetProductInfoAsync(currentProfile.placeId, Enum.InfoType.Asset)
+		end)
+		if not ok or not isCurrent() or type(place.Name) ~= "string" or place.Name == "" then
+			return
+		end
+		currentProfile.name = place.Name
+		if (state.page == "Game library" or state.page == "Favorites") and not UserInputService:GetFocusedTextBox() then
+			render(false)
+		end
+	end)
+end
