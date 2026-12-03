@@ -16,7 +16,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local hubName = "ZerohScriptHub"
 local backdropName = "ZerohStartupBackdrop"
 for _, child in ipairs(playerGui:GetChildren()) do
-	if child:IsA("ScreenGui") and (child.Name == hubName or child.Name == backdropName) then
+	if child:IsA("ScreenGui") and (child.Name == hubName or child.Name == backdropName or child.Name == "ZeroHAnimalSniperOverlay") then
 		local cleanup = child:FindFirstChild("Cleanup connected tools")
 		if cleanup and cleanup:IsA("BindableFunction") then
 			pcall(function() cleanup:Invoke() end)
@@ -139,6 +139,7 @@ local miningProfile = {
 local miningGameUrl = "https://www.roblox.com/games/" .. miningProfile.placeId .. "/Eternal-Mining-Incremental"
 -- These are verified game profiles. Saved files do not supply code to the hub.
 local verifiedProfiles = {
+    { id = "10776692342", universeId = 10776692342, placeId = 134649509355224, name = "Snipe For Animals", genre = "Simulation", players = 0, color = "#286176" },
     { id = "10780094796", universeId = 10780094796, placeId = 129433518977297, name = "Ragdoll Soccer [ BETA + BUGFIXXES ]", genre = "Sports & Racing", players = 0, color = "#55405D" },
 	{ id = "10773229738", universeId = 10773229738, placeId = 134954408729617, name = "Basketball Duels", genre = "Sports & Racing", players = 0, color = "#55405D" },
 	{ id = "10765771014", universeId = 10765771014, placeId = 140004623583233, name = "Magic Ascension", genre = "RPG", players = 4, color = "#4E3B7F" },
@@ -185,8 +186,515 @@ end
 local basketballControl
 local basketballFeedback
 local basketballPageConnections = {}
+local animalControl
 local soccerControl
 local scriptLaunchers = {}
+
+-- BEGIN ANIMAL SNIPER CONTROLLER
+scriptLaunchers[10776692342] = function(preferences)
+    assert(game.GameId == 10776692342, "Join Snipe For Animals to use these controls.")
+    local storage = game:GetService("ReplicatedStorage")
+    local collection = game:GetService("CollectionService")
+    local shared = storage:WaitForChild("Shared", 10)
+    local remotes = storage:WaitForChild("Remotes", 10)
+    local client = player.PlayerScripts:WaitForChild("Client", 10)
+    assert(shared and remotes and client, "Waiting for Snipe For Animals modules")
+    local function module(parent, name)
+        local object = parent:WaitForChild(name, 10)
+        assert(object and object:IsA("ModuleScript"), name .. " module unavailable")
+        return require(object :: any)
+    end
+    local Eggs = module(shared, "Eggs")
+    local Herd = module(shared, "Herd")
+    local Reach = module(shared, "ScopeReach")
+    local GunShop = module(shared, "GunShop")
+    local Afk = module(shared, "AfkStation")
+    local Farm = module(shared, "Farm")
+    local Inventory = module(client, "Inventory")
+    local Scope = module(client, "Scope")
+    local Travel = module(client, "Travel")
+    local Cutscene = module(client, "ShotCutscene")
+    local ScreenFade = module(client, "ScreenFade")
+    local Takeover = module(client, "Takeover")
+    local control: any = { active = true, status = "Ready", shots = 0, catches = 0, boosts = 0, purchases = 0, sold = 0 }
+    local connections, entries, cooldowns = {}, {}, {}
+    local worker, listingTask
+    local phase, phaseAt = "Train", os.clock()
+    local lastMove, nextBoost, nextShot, nextList, nextEquip, nextPurchase = 0, 0, 0, 0, 0, 0
+    local pending, targetId, targetUntil
+    local entryWaitUntil, settleUntil, manualUntil = 0, 0, 0
+    local nextContinue, spaceHeld = 0, false
+    local pendingSale, nextSale = nil, 0
+    local gameFire, gameAim, resolveAt = nil, nil, 0
+    local ownedScope, ownedTraining = false, false
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "ZeroHAnimalSniperOverlay"
+    gui:SetAttribute("UiRole", "Always")
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = 60
+    gui.Parent = playerGui
+    local hud = Instance.new("TextLabel")
+    hud.Name = "Automation status"
+    hud.Position = UDim2.new(0.5, -260, 0, 8)
+    hud.Size = UDim2.fromOffset(520, 44)
+    hud.BackgroundColor3 = Color3.fromRGB(21, 23, 39)
+    hud.BackgroundTransparency = 0.15
+    hud.TextColor3 = Color3.fromRGB(241, 243, 255)
+    hud.Font = Enum.Font.GothamMedium
+    hud.TextSize = 14
+    hud.TextWrapped = true
+    hud.Parent = gui
+    local function connect(signal, callback)
+        local connection = signal:Connect(callback)
+        table.insert(connections, connection)
+    end
+
+    connect(UserInputService.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2 then
+            manualUntil = os.clock() + 1.25
+        end
+    end)
+    local function resolveShotCallbacks()
+        if gameFire and gameAim then return true end
+        if os.clock() < resolveAt then return false end
+        resolveAt = os.clock() + 5
+        if type(filtergc) ~= "function" then return false end
+        local hunt = client:FindFirstChild("Hunt")
+        for _, name in ipairs({"fire", "aim"}) do
+            for _, fn in ipairs(filtergc("function", {Name = name}, false)) do
+                local ok, environment = pcall(getfenv, fn)
+                if ok and environment.script == hunt then
+                    if name == "fire" then gameFire = fn else gameAim = fn end
+                    break
+                end
+            end
+        end
+        return gameFire ~= nil and gameAim ~= nil
+    end
+    connect(remotes.HerdSpawn.OnClientEvent, function(entry)
+        if type(entry) == "table" and entry.Id then entries[entry.Id] = entry end
+    end)
+    connect(remotes.HerdKill.OnClientEvent, function(id, userId)
+        entries[id] = nil
+        cooldowns[id] = nil
+        local automatic = id == targetId
+        if automatic then targetId = nil end
+        if userId == player.UserId then
+            if automatic then control.catches += 1 end
+            settleUntil = os.clock() + 5
+            nextEquip = 0
+        end
+    end)
+    local function station()
+        local folder = workspace:FindFirstChild("AfkStations")
+        return folder and folder:FindFirstChild(tostring(player.UserId))
+    end
+    local function rootPart()
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid or humanoid.Health <= 0 then return nil end
+        return character:FindFirstChild("HumanoidRootPart")
+    end
+    local function standAt(cf)
+        if os.clock() - lastMove < 2 then return false end
+        lastMove = os.clock()
+        Travel.free()
+        if not control.active then return false end
+        return Travel.stand(cf)
+    end
+    local function stationFrame()
+        local model = station()
+        local cf = model and model:GetAttribute("Origin")
+        return typeof(cf) == "CFrame" and cf or nil
+    end
+    local function stageNumber()
+        local stages = workspace:FindFirstChild("Stages")
+        local best = nil
+        if not stages then return nil end
+        for _, stage in ipairs(stages:GetChildren()) do
+            local index = tonumber(stage.Name:match("^Stage(%d+)$"))
+            local z = stage:GetAttribute("LaneZ")
+            local selected = preferences.zone == "Best reachable" or preferences.zone == stage:GetAttribute("StageName")
+            if index and selected and Reach.isOpen(stage) and type(z) == "number" and Reach.canShoot(player, z) then
+                if not best or index > best then best = index end
+            end
+        end
+        return best
+    end
+    local function refreshEntries(stage)
+        if listingTask or os.clock() < nextList then return end
+        nextList = os.clock() + 3
+        listingTask = task.spawn(function()
+            local ok, list = pcall(function() return remotes.HerdList:InvokeServer(stage) end)
+            if control.active and ok and type(list) == "table" then
+                for _, entry in ipairs(list) do if entry.Id then entries[entry.Id] = entry end end
+            end
+            listingTask = nil
+        end)
+    end
+    local function bestTarget(stage)
+        local best, bestCash, bestOdds
+        local now = workspace:GetServerTimeNow()
+        for id, entry in pairs(entries) do
+            local pose = Herd.pose(entry, now)
+            if not pose then
+                entries[id] = nil
+                cooldowns[id] = nil
+            elseif entry.Stage == stage and (cooldowns[id] or 0) <= os.clock() and Reach.canShoot(player, pose.Position.Z) then
+                local cash = Eggs.petCash(entry.Name)
+                local odds = Herd.catchOdds(entry.Name)
+                local superior = not best
+                if best then
+                    if preferences.priority == "Rarest" then superior = odds > bestOdds or (odds == bestOdds and cash > bestCash)
+                    else superior = cash > bestCash or (cash == bestCash and odds > bestOdds) end
+                end
+                if cash >= preferences.minimumIncome and superior then best, bestCash, bestOdds = entry, cash, odds end
+            end
+        end
+        return best, bestCash, bestOdds
+    end
+    control.bestTarget = bestTarget
+    local function bestGun()
+        local owned = GunShop.owned(player)
+        local best
+        for id in pairs(owned) do
+            local gun = GunShop.ById[id]
+            if gun and (not best or gun.Price > best.Price) then best = gun end
+        end
+        return best
+    end
+
+    local function equipmentReady()
+        local state = Inventory.state
+        local equipped = {}
+        for _, id in ipairs(state.Equipped or {}) do equipped[id] = true end
+        local count, total, leastEquipped, bestUnequipped = 0, 0, math.huge, -math.huge
+        local worst
+        for _, pet in ipairs(state.Pets or {}) do
+            if pet.Animal and not pet.Boost then
+                total += 1
+                local cash = pet.Cash or Eggs.petCash(pet.Animal)
+                if pet.Equipped or equipped[pet.Id] then
+                    count += 1
+                    leastEquipped = math.min(leastEquipped, cash)
+                else
+                    bestUnequipped = math.max(bestUnequipped, cash)
+                    if not worst or cash < (worst.Cash or Eggs.petCash(worst.Animal)) then worst = pet end
+                end
+            end
+        end
+        local required = math.min(total, state.MaxEquipped or 0)
+        return total == 0 or (count >= required and required > 0 and bestUnequipped <= leastEquipped), worst
+    end
+
+    local function equipBest()
+        if os.clock() < nextEquip then return end
+        nextEquip = os.clock() + 4
+
+        if preferences.autoEquip or preferences.autoSell then
+            if not equipmentReady() then Inventory.send("EquipBest") end
+        end
+        if preferences.autoEquipGun then
+            local gun = bestGun()
+            if gun and player:GetAttribute("GunId") ~= gun.Id then
+                remotes.GunShopEquip:FireServer(gun.Id)
+            end
+        end
+    end
+
+    local function sellUnequipped()
+        if pendingSale then
+            local found = false
+            for _, pet in ipairs(Inventory.state.Pets or {}) do if pet.Id == pendingSale.id then found = true; break end end
+            if not found then
+                control.sold += 1
+                pendingSale = nil
+                nextSale = os.clock() + 0.8
+            elseif os.clock() < pendingSale.deadline then
+                control.status = "Waiting for sale confirmation"
+                return true
+            else
+                pendingSale = nil
+                nextSale = os.clock() + 10
+                control.status = "Sale was not confirmed"
+                return true
+            end
+        end
+        if not preferences.autoSell or os.clock() < nextSale then return false end
+        local ready, worst = equipmentReady()
+        if not ready then control.status = "Equipping best pets before selling"; return true end
+        if not worst then return false end
+        if worst.Equipped or table.find(Inventory.state.Equipped or {}, worst.Id) then return false end
+        pendingSale = { id = worst.Id, deadline = os.clock() + 3 }
+        gui:SetAttribute("LastSaleId", worst.Id)
+        Inventory.send("Sell", worst.Id)
+        control.status = "Selling unequipped " .. tostring(worst.Animal)
+        return true
+    end
+
+    local function upgradeCandidate(kind)
+        local money = math.max((player:GetAttribute("Money") or 0) - preferences.reserve, 0)
+        if kind == "Dummy" and preferences.autoBuyDummy then
+            local level = player:GetAttribute("AfkTargetLevel") or 0
+            local nextLevel = Afk.Levels[level + 1]
+            if nextLevel and nextLevel.Price <= money then return { kind = kind, price = nextLevel.Price, before = level, cf = stationFrame(), remote = remotes.AfkUpgrade } end
+        elseif kind == "Slots" and preferences.autoBuySlots then
+            local level = player:GetAttribute("FarmLevel") or 1
+            local price = Farm.Prices[level + 1]
+            local plot = Farm.plotOf(player.UserId)
+            local area = plot and plot:GetAttribute("Area")
+            if price and price <= money and typeof(area) == "CFrame" then return { kind = kind, price = price, before = level, cf = area, remote = remotes.FarmUpgrade } end
+        elseif kind == "Gun" and preferences.autoBuyGun then
+            local owned = GunShop.owned(player)
+            local bestOwned = bestGun()
+            local best
+            for _, gun in pairs(GunShop.ById) do
+                if not owned[gun.Id] and gun.Price <= money and (not bestOwned or gun.Price > bestOwned.Price) and (not best or gun.Price > best.Price) then best = gun end
+            end
+            local pads = collection:GetTagged("GunShopPad")
+            local pad = pads[1]
+            if best and pad and pad:IsA("BasePart") then return { kind = kind, price = best.Price, id = best.Id, cf = pad.CFrame, remote = remotes.GunShopBuy } end
+        end
+        return nil
+    end
+    local function purchase()
+        local now = os.clock()
+        if pending then
+            local done = pending.kind == "Gun" and GunShop.owned(player)[pending.id]
+                or pending.kind == "Dummy" and (player:GetAttribute("AfkTargetLevel") or 0) > pending.before
+                or pending.kind == "Slots" and (player:GetAttribute("FarmLevel") or 1) > pending.before
+            if done then
+                control.purchases += 1
+                pending = nil
+                nextEquip = 0
+            elseif now < pending.untilTime then
+                control.status = "Waiting for purchase confirmation"
+                return true
+            else
+                control.status = "Purchase was not confirmed"
+                pending = nil
+                nextPurchase = now + 10
+            end
+        end
+        if now < nextPurchase or Cutscene.isPlaying() or ScreenFade.isBlack() or (Takeover.active() and not player:GetAttribute("AfkTraining") and not Scope.isActive()) or now < settleUntil or targetId then return false end
+        nextPurchase = now + 3
+        local order = preferences.upgradeOrder == "Gun first" and {"Gun", "Dummy", "Slots"}
+            or preferences.upgradeOrder == "Slots first" and {"Slots", "Dummy", "Gun"} or {"Dummy", "Gun", "Slots"}
+        for _, kind in ipairs(order) do
+            local candidate = upgradeCandidate(kind)
+            if candidate and candidate.cf then
+                if not standAt(candidate.cf) then return false end
+                task.wait(0.25)
+                if not control.active then return true end
+                candidate.untilTime = os.clock() + 3
+                pending = candidate
+                if candidate.id then candidate.remote:FireServer(candidate.id) else candidate.remote:FireServer() end
+                control.status = "Buying " .. kind .. " with cash"
+                return true
+            end
+        end
+        return false
+    end
+    local function train()
+        if Scope.isActive() then Scope.exit() end
+        if not player:GetAttribute("AfkTraining") then
+            local cf = stationFrame()
+            if not cf then control.status = "Waiting for your training station"; return end
+            if standAt(cf) then ownedTraining = true end
+            control.status = "Entering training"
+            return
+        end
+        control.status = "Training on " .. tostring((Afk.Levels[player:GetAttribute("AfkTargetLevel") or 1] or {}).Name or "dummy")
+    end
+    local function snipe()
+        if player:GetAttribute("AfkTraining") then
+            remotes.AfkLeave:FireServer()
+            control.status = "Leaving training"
+            task.wait(0.5)
+            return
+        end
+
+        if not Scope.isActive() then
+            if os.clock() < entryWaitUntil then control.status = "Waiting for normal scope entry"; return end
+            local part = collection:GetTagged("ScopeZone")[1]
+            if not part or not part:IsA("BasePart") then control.status = "Waiting for shooting line"; return end
+            local facing = part:GetAttribute("ScopeFacing")
+            if typeof(facing) ~= "Vector3" then facing = part.CFrame.LookVector end
+            facing = Vector3.new(facing.X, 0, facing.Z)
+            if facing.Magnitude < 0.001 then control.status = "Waiting for shooting direction"; return end
+            facing = facing.Unit
+            local position = part.Position + Vector3.new(0, part.Size.Y / 2, 0)
+
+            if player:GetAttribute("OnScopeLine") then
+                if not standAt(CFrame.lookAt(position - facing * (part.Size.Z / 2 + 5), position + facing)) then return end
+                task.wait(0.4)
+                if not control.active then return end
+                Travel.stand(CFrame.lookAt(position, position + facing))
+                ownedScope = true
+                entryWaitUntil = os.clock() + 5
+            elseif standAt(CFrame.lookAt(position, position + facing)) then
+                ownedScope = true
+                entryWaitUntil = os.clock() + 5
+            end
+            control.status = "Entering shooting line"
+            return
+        end
+        local stage = stageNumber()
+        if #Inventory.state.Pets >= Eggs.MaxPets then control.status = "Animal inventory is full"; return end
+        if not stage then control.status = "Selected zone is out of range"; return end
+        control.zone = stage
+        refreshEntries(stage)
+        if Cutscene.isPlaying() then control.status = "Catch animation"; return end
+        if os.clock() < manualUntil then control.status = "Manual shooting"; return end
+        if targetId and os.clock() < targetUntil then control.status = "Waiting for catch result"; return end
+        targetId = nil
+        local target, cash = bestTarget(stage)
+        if not target then control.status = "Waiting for a suitable animal"; return end
+        control.target, control.targetIncome = target.Name, cash
+        control.status = "Target " .. target.Name .. " / base $" .. tostring(cash) .. "/s"
+        if os.clock() < nextShot then return end
+        local pose = Herd.pose(target, workspace:GetServerTimeNow())
+        if not pose then return end
+
+        if not resolveShotCallbacks() then control.status = "Auto snipe needs native callback access"; return end
+        local view = workspace:FindFirstChild("HerdView")
+        local model
+        for _, candidate in ipairs(view and view:GetChildren() or {}) do
+            if candidate:IsA("Model") and candidate:GetAttribute("HerdId") == target.Id then model = candidate; break end
+        end
+        if not model then control.status = "Waiting for target model"; return end
+        local hitbox = model:FindFirstChild("Hitbox")
+        local point = hitbox and hitbox:IsA("BasePart") and hitbox.Position or model:GetPivot().Position
+        local camera = workspace.CurrentCamera
+        if not camera or (point - camera.CFrame.Position).Magnitude < 0.01 then return end
+        local original = camera.CFrame
+        local aimed = CFrame.lookAt(original.Position, point)
+        camera.CFrame = aimed
+        local ok, accepted = pcall(function()
+            local aimedModel = gameAim(camera)
+            if aimedModel and aimedModel:GetAttribute("HerdId") == target.Id then gameFire(); return true end
+            return false
+        end)
+        if camera.CFrame == aimed then camera.CFrame = original end
+        if not ok then error(accepted) end
+        if not accepted then
+            cooldowns[target.Id] = os.clock() + 1
+            control.status = "Waiting for a clear shot"
+            return
+        end
+        settleUntil = os.clock() + 1
+        control.shots += 1
+        nextShot = os.clock() + math.max(preferences.shotInterval, Herd.ShotCooldown + 0.05)
+        cooldowns[target.Id] = os.clock() + 8
+        targetId, targetUntil = target.Id, os.clock() + 5
+    end
+
+    local function clickBoost()
+        local trainingGui = playerGui:FindFirstChild("AfkStation")
+        local tap = trainingGui and trainingGui:FindFirstChild("Tap")
+        local button = tap and tap:FindFirstChild("Button")
+        if not button or not button:IsA("GuiButton") or not button.Visible then return end
+        if type(getconnections) ~= "function" then
+            control.status = "Auto boost requires button callback access"
+            return
+        end
+        for _, connection in ipairs(getconnections(button.Activated)) do
+            local callback = connection.Function
+            if type(callback) == "function" then
+                local ok, environment = pcall(getfenv, callback)
+                if ok and environment.script == client:FindFirstChild("AfkStation") then
+                    callback()
+                    control.boosts += 1
+                    nextBoost = os.clock() + Afk.Boost.Cooldown + 0.1
+                    return
+                end
+            end
+        end
+    end
+    local function fastCatch()
+        if not preferences.fastCatches or not preferences.autoSnipe or os.clock() < nextContinue then return end
+        nextContinue = os.clock() + 0.8
+        if type(keypress) ~= "function" or type(keyrelease) ~= "function" then return end
+        if type(isrbxactive) == "function" and not isrbxactive() then return end
+        keypress(32)
+        spaceHeld = true
+        task.wait(0.04)
+        keyrelease(32)
+        spaceHeld = false
+    end
+    local function step()
+        if not player:GetAttribute("DataLoaded") or not rootPart() then control.status = "Waiting for character and data"; return end
+        if player:GetAttribute("AfkTraining") and preferences.autoBoost and os.clock() >= nextBoost then
+            clickBoost()
+        end
+
+        if Cutscene.isPlaying() then fastCatch() end
+        if os.clock() < manualUntil and Scope.isActive() then control.status = "Manual shooting"; return end
+        if Cutscene.isPlaying() or ScreenFade.isBlack() or (Takeover.active() and not player:GetAttribute("AfkTraining") and not Scope.isActive()) or os.clock() < settleUntil then
+            control.status = "Waiting for the game to return control"
+            return
+        end
+        equipBest()
+        if sellUnequipped() then return end
+        if purchase() then return end
+        if preferences.autoTrain and preferences.autoSnipe then
+            local seconds = phase == "Train" and preferences.trainSeconds or preferences.snipeSeconds
+            if os.clock() - phaseAt >= seconds then phase = phase == "Train" and "Snipe" or "Train"; phaseAt = os.clock() end
+        elseif preferences.autoSnipe then phase = "Snipe"; phaseAt = os.clock()
+        elseif preferences.autoTrain then phase = "Train"; phaseAt = os.clock()
+        else
+            control.status = "Ready"
+            ownedScope = false
+            if ownedTraining and player:GetAttribute("AfkTraining") then remotes.AfkLeave:FireServer(); ownedTraining = false end
+            return
+        end
+        if phase == "Train" then train() else snipe() end
+    end
+    function control.cleanup()
+        if not control.active then return end
+        control.active = false
+        if spaceHeld and type(keyrelease) == "function" then pcall(keyrelease, 32); spaceHeld = false end
+        for _, connection in ipairs(connections) do connection:Disconnect() end
+        if worker and coroutine.status(worker) ~= "dead" then task.cancel(worker) end
+        if listingTask and coroutine.status(listingTask) ~= "dead" then task.cancel(listingTask) end
+        ownedScope = false
+        if ownedTraining and player:GetAttribute("AfkTraining") then pcall(function() remotes.AfkLeave:FireServer() end) end
+        gui:Destroy()
+    end
+    local cleanupButton = Instance.new("BindableFunction")
+    cleanupButton.Name = "Cleanup connected tools"
+    cleanupButton.OnInvoke = control.cleanup
+    cleanupButton.Parent = gui
+    local liveState = getfenv().STATE
+    if liveState and type(liveState.onCleanup) == "function" then liveState.onCleanup(control.cleanup) end
+    worker = task.spawn(function()
+        while control.active do
+            local ok, message = pcall(step)
+            if not ok then
+                control.status = "Retrying / " .. tostring(message)
+                warn("ZeroH Animal Sniper: " .. tostring(message))
+                task.wait(3)
+            end
+            if control.active then
+                gui:SetAttribute("AutoTrain", preferences.autoTrain)
+                gui:SetAttribute("AutoSnipe", preferences.autoSnipe)
+                gui:SetAttribute("FastCatches", preferences.fastCatches)
+                gui:SetAttribute("Status", control.status)
+                gui:SetAttribute("Shots", control.shots)
+                gui:SetAttribute("Catches", control.catches)
+                gui:SetAttribute("Boosts", control.boosts)
+                gui:SetAttribute("Purchases", control.purchases)
+                gui:SetAttribute("Sold", control.sold)
+                hud.Text = control.status
+                hud.Visible = preferences.showHUD
+            end
+            task.wait(0.2)
+        end
+    end)
+    return control
+end
+-- END ANIMAL SNIPER CONTROLLER
+
 -- BEGIN SOCCER CONTROLLER
 scriptLaunchers[10780094796] = function(preferences)
     assert(game.GameId == 10780094796, "Join Ragdoll Soccer to use these controls.")
@@ -980,7 +1488,7 @@ mergeSettings(state, restoredSettings.hub)
 local allowedPages = {
 	["Game library"] = true, Overview = true, Favorites = true, Universal = true,
 	["Basketball Duels"] = true, ["Throw Food Tools"] = true, ["Mining tools"] = true,
-	Editor = true, Settings = true, ["Ragdoll Soccer"] = true,
+	Editor = true, Settings = true, ["Ragdoll Soccer"] = true, ["Snipe For Animals"] = true,
 }
 if not allowedPages[state.page] then state.page = "Game library" end
 if state.appearance ~= "Glass" and state.appearance ~= "Solid" then state.appearance = "Glass" end
@@ -1000,6 +1508,21 @@ if type(restoredSettings.hub) == "table" then
 	end
 	if type(saved.draft) == "table" and type(saved.draft.saved) == "string" then state.draft.saved = saved.draft.saved end
 end
+
+local animalPreferences = {
+    autoTrain = false, autoBoost = false, autoSnipe = false,
+    autoBuyDummy = false, autoBuyGun = false, autoBuySlots = false,
+    autoEquip = false, autoEquipGun = false, autoSell = false, showHUD = true, fastCatches = true,
+    priority = "Income", zone = "Best reachable", upgradeOrder = "Dummy first",
+    trainSeconds = 30, snipeSeconds = 30, shotInterval = 0.5, minimumIncome = 0, reserve = 0,
+}
+mergeSettings(animalPreferences, restoredSettings.animals)
+for key, bounds in pairs({trainSeconds = {5, 300}, snipeSeconds = {5, 300}, shotInterval = {0.35, 5}, minimumIncome = {0, 1e30}, reserve = {0, 1e30}}) do
+    animalPreferences[key] = math.clamp(animalPreferences[key], bounds[1], bounds[2])
+end
+if not table.find({"Income", "Rarest"}, animalPreferences.priority) then animalPreferences.priority = "Income" end
+if not table.find({"Dummy first", "Gun first", "Slots first"}, animalPreferences.upgradeOrder) then animalPreferences.upgradeOrder = "Dummy first" end
+
 local soccerPreferences = { highlight = false, hud = false, trail = false, camera = false, fov = 85, color = "Peach", autoPoke = false, autoSteal = false, autoDribble = false, autoShoot = false, pokeRange = 6, chaseRange = 30, dribbleInterval = 1.5, chargeTime = 0.44, shotRange = 150, goalAssist = true, autoCurve = true, shootKey = "MouseButton1" }
 mergeSettings(soccerPreferences, restoredSettings.soccer)
 for key, bounds in pairs({ pokeRange = {2, 8}, chaseRange = {8, 80}, dribbleInterval = {0.8, 4}, chargeTime = {0.15, 1.5}, shotRange = {20, 200} }) do
@@ -1208,6 +1731,7 @@ local screen = make("ScreenGui", playerGui, {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
 
+if game.GameId == 10776692342 then screen:SetAttribute("UiRole", "Always") end
 local runtimeState = getfenv().STATE
 if runtimeState and type(runtimeState.onCleanup) == "function" then
     runtimeState.onCleanup(function() if screen.Parent then screen:Destroy() end end)
@@ -1216,6 +1740,7 @@ screen:SetAttribute("CatalogCount", catalogCount)
 local cleanupTools = make("BindableFunction", screen, { Name = "Cleanup connected tools" })
 cleanupTools.OnInvoke = function()
     flushSettings()
+    if animalControl then animalControl.cleanup(); animalControl=nil end
     if soccerControl then soccerControl.cleanup(); soccerControl=nil end
     if basketballControl then basketballControl.cleanup(); basketballControl=nil end
 end
@@ -1380,6 +1905,7 @@ end
 
 local openMiningTools
 local openFoodMock
+local openAnimalTools
 local openSoccerTools
 local openBasketballTools
 local joinPromptOpen = false
@@ -1408,6 +1934,12 @@ local function teleportAction(profile)
 end
 
 local function showProfile(profile)
+    if profile.universeId == 10776692342 then
+        dialog(profile.name, "Training, target selection and cash upgrades.", "Snipe For Animals", {
+            action = game.GameId == 10776692342 and {label = "Open Snipe For Animals", activate = function() openAnimalTools(false) end} or teleportAction(profile),
+        })
+        return
+    end
     if profile.universeId == 10780094796 then
         dialog(profile.name, "Ball tracking and camera controls.", "Ragdoll Soccer", {
             action = game.GameId == 10780094796 and { label = "Open Ragdoll Soccer", activate = function() openSoccerTools(false) end } or teleportAction(profile),
@@ -1510,6 +2042,7 @@ local navItems = {
 	{ "Universal", "sliders" },
 	{ "Basketball Duels", "sliders" },
     { "Ragdoll Soccer", "sliders" },
+    { "Snipe For Animals", "sliders" },
 	{ "Editor", "editor" },
 	{ "Settings", "settings" },
 }
@@ -1664,6 +2197,7 @@ local function cards(container, width, columns, onlyFavorites)
 					run.Interactable = false
 					run.Text = "..."
 					local ok, message = pcall(function()
+                        if profile.universeId == 10776692342 then return openAnimalTools(true) end
                         if profile.universeId == 10780094796 then return openSoccerTools(true) end
                         return openBasketballTools(true)
                     end)
@@ -1881,6 +2415,95 @@ local function universal(parent, width)
 	end
 end
 
+
+
+openAnimalTools = function(minimize)
+    if not animalControl or not animalControl.active then animalControl = scriptLaunchers[10776692342](animalPreferences) end
+    closeDialog()
+    state.page = "Snipe For Animals"
+    menu = nil
+    screen:SetAttribute("AnimalSniperLoaded", true)
+    render(true)
+    setVisible(not minimize, true)
+    return animalControl
+end
+local function animalPage(parent, width)
+    pageDescription(parent, width, "Training and sniping alternate when both are enabled.")
+    local loaded = animalControl and animalControl.active
+    local row = preferenceRow(parent, width, 1, "Snipe For Animals", loaded and animalControl.status or "Execute to load the automation controls.", 100)
+    local launch = button(row, "Execute Animal Sniper", loaded and "Unload" or "Execute", function()
+        if loaded then
+            flushSettings()
+            animalControl.cleanup()
+            animalControl = nil
+            screen:SetAttribute("AnimalSniperLoaded", false)
+            render(false)
+        elseif game.GameId == 10776692342 then openAnimalTools(true)
+        else showProfile({universeId = 10776692342, placeId = 134649509355224, name = "Snipe For Animals"}) end
+    end, true)
+    position(launch, width - 112, 9, 100, 44)
+    for index, item in ipairs({
+        {"autoTrain", "Auto train", "Enter your own dummy station and resume after respawns."},
+        {"autoBoost", "Auto 2x click", "Click each training bonus target through its real button callback."},
+        {"autoSnipe", "Auto snipe", "Use normal shots and pause for manual input and catch scenes."},
+        {"autoEquip", "Auto equip best pets", "Use the game's Equip Best action after a catch."},
+        {"autoSell", "Auto sell unequipped", "Confirm Equip Best, then sell the lowest-income unequipped pets."},
+        {"autoEquipGun", "Auto equip best gun", "Equip the strongest owned cash-shop gun."},
+        {"autoBuyDummy", "Auto buy training dummy", "Buy the next affordable dummy upgrade with cash."},
+        {"autoBuyGun", "Auto buy best gun", "Buy the best affordable cash-shop gun."},
+        {"autoBuySlots", "Auto buy equip slots", "Upgrade your farm to increase animal capacity."},
+        {"showHUD", "Automation HUD", "Show activity and target information."},
+        {"fastCatches", "Fast catch scenes", "Use the game's skip and continue input while Roblox is focused."},
+    }) do
+        local key = item[1]
+        local preference = preferenceRow(parent, width, index + 1, item[2], item[3], 88)
+        local toggle = button(preference, key .. " toggle", animalPreferences[key] and "On" or "Off", function()
+            animalPreferences[key] = not animalPreferences[key]
+            render(false)
+        end, animalPreferences[key])
+        position(toggle, width - 100, 9, 88, 44)
+    end
+    local zones = {"Best reachable"}
+    local stages = workspace:FindFirstChild("Stages")
+    if game.GameId == 10776692342 and stages then
+        local sorted = stages:GetChildren()
+        table.sort(sorted, function(a, b) return (a:GetAttribute("StageIndex") or 0) < (b:GetAttribute("StageIndex") or 0) end)
+        for _, stage in ipairs(sorted) do
+            local name = stage:GetAttribute("StageName")
+            if type(name) == "string" then table.insert(zones, name) end
+        end
+    end
+    for index, item in ipairs({
+        {"priority", "Target priority", {"Income", "Rarest"}, "Income uses the animal's base cash per second."},
+        {"zone", "Target zone", zones, "Unavailable zones wait until your range reaches them."},
+        {"upgradeOrder", "Upgrade priority", {"Dummy first", "Gun first", "Slots first"}, "Purchases are serialized and confirmed before continuing."},
+    }) do
+        local key, name, values = item[1], item[2], item[3]
+        local order = 13 + index * 2
+        local settingRow = preferenceRow(parent, width, order, name, item[4], 140)
+        dropdown(settingRow, "Animal " .. key, animalPreferences[key], width - 152, 9, 140)
+        if menu == "Animal " .. key then
+            options(parent, "Animal " .. key .. " options", values, animalPreferences[key], function(value) animalPreferences[key] = value end, order + 1)
+        end
+    end
+    for index, item in ipairs({
+        {"trainSeconds", "Training phase seconds", 5, 300},
+        {"snipeSeconds", "Sniping phase seconds", 5, 300},
+        {"shotInterval", "Shot interval", 0.35, 5},
+        {"minimumIncome", "Minimum base income", 0, 1e30},
+        {"reserve", "Cash reserve", 0, 1e30},
+    }) do
+        local key = item[1]
+        local settingRow = preferenceRow(parent, width, 20 + index, item[2], "Saved automatically", 110)
+        local box = decorate(make("TextBox", settingRow, {Name = "Animal " .. key .. " value", Text = tostring(animalPreferences[key]), ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = theme.ink, BackgroundColor3 = theme.deep}), 9, theme.border)
+        position(box, width - 122, 9, 110, 44)
+        box.FocusLost:Connect(function()
+            local value = tonumber(box.Text)
+            if finiteSetting(value) then animalPreferences[key] = math.clamp(value, item[3], item[4]) end
+            box.Text = tostring(animalPreferences[key])
+        end)
+    end
+end
 
 openSoccerTools = function(minimize)
     if not soccerControl or not soccerControl.active then soccerControl = scriptLaunchers[10780094796](soccerPreferences) end
@@ -2752,7 +3375,9 @@ render = function(resetScroll)
 		overview(content, innerWidth, compact)
 	elseif state.page == "Favorites" then
 		favorites(content, innerWidth, columns)
-	elseif state.page == "Ragdoll Soccer" then
+	elseif state.page == "Snipe For Animals" then
+        animalPage(content, innerWidth)
+    elseif state.page == "Ragdoll Soccer" then
         soccerPage(content, innerWidth)
     elseif state.page == "Basketball Duels" then
         basketballPage(content, innerWidth)
@@ -2893,6 +3518,7 @@ local function captureSettings()
 		window = { x = windowOffset.X, y = windowOffset.Y },
 		basketball = copySettings(basketballPreferences),
         soccer = copySettings(soccerPreferences),
+        animals = copySettings(animalPreferences),
 		food = copySettings(foodTools.enabled),
 		mining = copySettings(miningInputs),
 	}
@@ -2948,6 +3574,7 @@ screen:SetAttribute("SettingsSaveStatus", settingsStatus)
 
 screen.Destroying:Connect(function()
     flushSettings()
+    if animalControl then animalControl.cleanup(); animalControl=nil end
     settingsHeartbeat:Disconnect()
     settingsTeleport:Disconnect()
     basketballHeartbeat:Disconnect()
@@ -2995,6 +3622,12 @@ if currentOutsideCatalog then
 end
 
 return {
+    OpenAnimals = function()
+        task.spawn(function()
+            while isCurrent() and screen:GetAttribute("LoadingState") ~= "Ready" do task.wait() end
+            if isCurrent() then openAnimalTools(true) end
+        end)
+    end,
     OpenSoccer = function()
         task.spawn(function()
             while isCurrent() and screen:GetAttribute("LoadingState") ~= "Ready" do task.wait() end
