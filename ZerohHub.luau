@@ -17,6 +17,10 @@ local hubName = "ZerohScriptHub"
 local backdropName = "ZerohStartupBackdrop"
 for _, child in ipairs(playerGui:GetChildren()) do
 	if child:IsA("ScreenGui") and (child.Name == hubName or child.Name == backdropName) then
+		local cleanup = child:FindFirstChild("Cleanup connected tools")
+		if cleanup and cleanup:IsA("BindableFunction") then
+			pcall(function() cleanup:Invoke() end)
+		end
 		child:Destroy()
 	end
 end
@@ -733,6 +737,10 @@ local screen = make("ScreenGui", playerGui, {
 })
 
 screen:SetAttribute("CatalogCount", catalogCount)
+local cleanupTools = make("BindableFunction", screen, { Name = "Cleanup connected tools" })
+cleanupTools.OnInvoke = function()
+    if basketballControl then basketballControl.cleanup(); basketballControl=nil end
+end
 local function isCurrent()
 	return screen.Parent == playerGui
 end
