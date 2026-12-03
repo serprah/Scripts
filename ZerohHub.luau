@@ -786,7 +786,8 @@ local navigation = scroll(sidebar, "Navigation")
 navigation.ScrollBarThickness = 2
 navigation.AutomaticCanvasSize = Enum.AutomaticSize.None
 local content = scroll(panel, "Page content")
-local pageMotion = make("CanvasGroup", panel, { Name = "Page transition", BackgroundTransparency = 1, BorderSizePixel = 0 })
+-- Regular frames keep text at native resolution, including on low graphics settings.
+local pageMotion = make("Frame", panel, { Name = "Page transition", BackgroundTransparency = 1, BorderSizePixel = 0 })
 content.Parent = pageMotion
 local hubScale = make("UIScale", panel, { Scale = 1 })
 local brand = decorate(label(sidebar, "Z", 22, Enum.Font.GothamBold, color("#181B3B")), 10)
@@ -1965,9 +1966,9 @@ local function sunsetArtwork(parent)
 end
 
 local function createStartup(parent, onEnter)
-	local startup = make("CanvasGroup", parent, {
+	local startup = make("Frame", parent, {
 		Name = "Startup", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
-		Active = true, ZIndex = 9, GroupTransparency = 1,
+		Active = true, ZIndex = 9, BorderSizePixel = 0,
 	})
 	local stage = scroll(startup, "Startup scroll")
 	stage.AutomaticCanvasSize = Enum.AutomaticSize.None
@@ -2002,9 +2003,9 @@ local function createStartup(parent, onEnter)
 	for i = 1, 3 do
 		dots[i] = decorate(frame(form, "Loading dot " .. i, theme.accent), 999)
 	end
-	local scale = make("UIScale", shell, { Scale = 0.97 })
-	tween(startup, 0.5, { GroupTransparency = 0 })
-	tween(scale, 0.7, { Scale = 1 })
+	-- Animate position rather than scaling or flattening text into a texture.
+	shell.Position = UDim2.fromOffset(0, 12)
+	local entrance = tween(shell, 0.5, { Position = UDim2.fromOffset(0, 0) })
 	local started = os.clock()
 	local minimumSeconds = 5
 	screen:SetAttribute("LoadingStarted", started)
@@ -2030,7 +2031,7 @@ local function createStartup(parent, onEnter)
 			status.Text = "Everything is ready"
 			screen:SetAttribute("LoadingElapsed", elapsed)
 			screen:SetAttribute("LoadingState", "Transition")
-			fade = tween(startup, 0.45, { GroupTransparency = 1 })
+			fade = tween(shell, 0.25, { Position = UDim2.fromOffset(0, -12) })
 			fade.Completed:Once(function(playback)
 				fade = nil
 				if playback == Enum.PlaybackState.Completed and isCurrent() and startup.Parent then
@@ -2041,6 +2042,7 @@ local function createStartup(parent, onEnter)
 	end)
 	local function stop()
 		pulse:Disconnect()
+		entrance:Cancel()
 		if fade then
 			fade:Cancel()
 			fade = nil
@@ -2082,7 +2084,6 @@ end
 local previousWidth, previousHeight
 local renderedPage
 local pageTween
-local outgoingPage
 local visibilityVersion = 0
 render = function(resetScroll)
 	if not isCurrent() then
@@ -2158,20 +2159,6 @@ render = function(resetScroll)
 	pageMotion.Size = UDim2.fromOffset(contentWidth, math.max(1, height - contentTop))
 	content.Size = UDim2.fromScale(1, 1)
 	local changingPage = renderedPage ~= state.page
-	if changingPage and renderedPage and panel.Visible then
-		if outgoingPage then outgoingPage:Destroy() end
-		local outgoing = pageMotion:Clone()
-		outgoingPage = outgoing
-		outgoing.Name = "Outgoing page"
-		outgoing.Parent = panel
-		for _, object in ipairs(outgoing:GetDescendants()) do
-			if object:IsA("GuiObject") then object.Active = false object.Selectable = false end
-		end
-		tween(outgoing, 0.18, { GroupTransparency = 1, Position = pagePosition - UDim2.fromOffset(12, 0) }).Completed:Once(function()
-			if outgoingPage == outgoing then outgoingPage = nil end
-			outgoing:Destroy()
-		end)
-	end
 	local innerWidth = contentWidth - inset * 2 - content.ScrollBarThickness
 	local columns = innerWidth >= 540 and 2 or 1
 	for _,connection in ipairs(basketballPageConnections) do connection:Disconnect() end
@@ -2201,11 +2188,8 @@ render = function(resetScroll)
 	end
 	content.CanvasPosition = resetScroll and Vector2.zero or oldScroll
 	if changingPage then
-		pageMotion.GroupTransparency = 1
 		pageMotion.Position = pagePosition + UDim2.fromOffset(18, 0)
-		pageTween = tween(pageMotion, 0.32, { GroupTransparency = 0, Position = pagePosition })
-	else
-		pageMotion.GroupTransparency = 0
+		pageTween = tween(pageMotion, 0.32, { Position = pagePosition })
 	end
 	renderedPage = state.page
 	screen:SetAttribute("CurrentPage", state.page)
