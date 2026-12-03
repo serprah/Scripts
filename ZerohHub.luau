@@ -551,6 +551,100 @@ local state = {
 	},
 }
 
+
+-- Settings are data only: never compile or execute anything read from storage.
+local settingsService = game:GetService("HttpService")
+local settingsPath = "ZeroH-settings-" .. tostring(player.UserId) .. ".json"
+local settingsEnvironment = _G
+if type(getgenv) == "function" then
+	local ok, environment = pcall(getgenv)
+	if ok and type(environment) == "table" then settingsEnvironment = environment end
+end
+local settingsCacheKey = "ZeroHSettings_" .. tostring(player.UserId)
+local settingsStatus = "Session only (executor file API unavailable)"
+local settingsCanWrite = type(writefile) == "function" and type(readfile) == "function"
+local flushSettings = function() end
+local function copySettings(value)
+	if type(value) ~= "table" then return value end
+	local result = {}
+	for key, item in pairs(value) do result[key] = copySettings(item) end
+	return result
+end
+local function equalSettings(a, b)
+	if type(a) ~= type(b) then return false end
+	if type(a) ~= "table" then return a == b end
+	for key, value in pairs(a) do if not equalSettings(value, b[key]) then return false end end
+	for key in pairs(b) do if a[key] == nil then return false end end
+	return true
+end
+local function finiteSetting(value)
+	return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+local function mergeSettings(target, saved)
+	if type(saved) ~= "table" then return end
+	for key, default in pairs(target) do
+		local value = saved[key]
+		if type(default) == "table" then
+			mergeSettings(default, value)
+		elseif type(default) == type(value) and (type(value) ~= "number" or finiteSetting(value)) then
+			target[key] = value
+		end
+	end
+end
+local function readSettings()
+	if type(readfile) ~= "function" then return nil end
+	for _, path in ipairs({ settingsPath, settingsPath .. ".bak" }) do
+		local ok, text = pcall(readfile, path)
+		if ok and type(text) == "string" then
+			local decoded, data = pcall(settingsService.JSONDecode, settingsService, text)
+			if decoded and type(data) == "table" and data.version == 1 and data.userId == player.UserId then
+				return data
+			end
+		end
+	end
+end
+local cachedSettings = settingsEnvironment[settingsCacheKey]
+local restoredSettings = type(cachedSettings) == "table" and cachedSettings.version == 1
+	and cachedSettings.userId == player.UserId and cachedSettings or readSettings() or {}
+mergeSettings(state, restoredSettings.hub)
+local allowedPages = {
+	["Game library"] = true, Overview = true, Favorites = true, Universal = true,
+	["Basketball Duels"] = true, ["Throw Food Tools"] = true, ["Mining tools"] = true,
+	Editor = true, Settings = true,
+}
+if not allowedPages[state.page] then state.page = "Game library" end
+if state.appearance ~= "Glass" and state.appearance ~= "Solid" then state.appearance = "Glass" end
+if state.reopen ~= "Last page" and state.reopen ~= "Game library" and state.reopen ~= "Overview" then state.reopen = "Last page" end
+if state.sort ~= "Popular" and state.sort ~= "Name A-Z" and state.sort ~= "Favorites first" then state.sort = "Popular" end
+if not table.find(genres, state.genre) then state.genre = "All genres" end
+if not table.find({ "8", "16", "24", "32" }, state.universal.walkSpeed) then state.universal.walkSpeed = "16" end
+if not table.find({ "25", "50", "75", "100" }, state.universal.jumpPower) then state.universal.jumpPower = "50" end
+if type(restoredSettings.hub) == "table" then
+	local saved = restoredSettings.hub
+	if type(saved.favorites) == "table" then
+		for id, favorite in pairs(saved.favorites) do
+			if type(id) == "string" and id:match("^%d+$") and type(favorite) == "boolean" then
+				state.favorites[id] = favorite
+			end
+		end
+	end
+	if type(saved.draft) == "table" and type(saved.draft.saved) == "string" then state.draft.saved = saved.draft.saved end
+end
+local basketballPreferences = {
+	enabled = false, usePercentage = false, percentage = 100, autoBlock = false,
+	autoSteal = false, stealInterval = 0.85, defenseRange = 6, preserveFakes = true,
+	jumpersOnly = false, showHUD = true, timingOffset = 0, autoDribble = false, dribbleInterval = 0.65,
+}
+mergeSettings(basketballPreferences, restoredSettings.basketball)
+local basketballRanges = {
+	percentage = { 0, 100 }, stealInterval = { 0.75, 2 }, defenseRange = { 2, 8 },
+	timingOffset = { -100, 100 }, dribbleInterval = { 0.35, 1.5 },
+}
+for key, bounds in pairs(basketballRanges) do
+	basketballPreferences[key] = math.clamp(basketballPreferences[key], bounds[1], bounds[2])
+end
+if settingsCanWrite then settingsStatus = "Autosave ready" end
+
 local function make(className, parent, properties)
 	local object = Instance.new(className)
 	for property, value in pairs(properties) do
@@ -739,6 +833,7 @@ local screen = make("ScreenGui", playerGui, {
 screen:SetAttribute("CatalogCount", catalogCount)
 local cleanupTools = make("BindableFunction", screen, { Name = "Cleanup connected tools" })
 cleanupTools.OnInvoke = function()
+    flushSettings()
     if basketballControl then basketballControl.cleanup(); basketballControl=nil end
 end
 local function isCurrent()
@@ -756,7 +851,11 @@ panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 gradient(panel, theme.panel, theme.deep, 55)
 
-local windowOffset = Vector2.zero
+local savedWindow = type(restoredSettings.window) == "table" and restoredSettings.window or {}
+local windowOffset = Vector2.new(
+	finiteSetting(savedWindow.x) and math.clamp(savedWindow.x, -10000, 10000) or 0,
+	finiteSetting(savedWindow.y) and math.clamp(savedWindow.y, -10000, 10000) or 0
+)
 local dragInput, dragStart, dragOrigin
 local function placeWindow(offset)
 	local available = viewport.AbsoluteSize
@@ -1353,7 +1452,8 @@ local function settings(parent, width)
 			state.reopen = value
 		end, 5)
 	end
-	preferenceRow(parent, width, 6, "Script safety", "Zeroh runs built-in features only and never opens purchase prompts.", 0)
+	preferenceRow(parent, width, 6, "Settings autosave", settingsStatus, 0)
+	preferenceRow(parent, width, 7, "Script safety", "Zeroh runs built-in features only and never opens purchase prompts.", 0)
 end
 
 local universalControls = {
@@ -1364,7 +1464,7 @@ local universalControls = {
 }
 
 local function universal(parent, width)
-	pageDescription(parent, width, "Preview controls reset each session.")
+	pageDescription(parent, width, "Preview control preferences save automatically.")
 	local controlWidth = 88
 	for index, control in ipairs(universalControls) do
 		local order = index * 2
@@ -1394,6 +1494,7 @@ openBasketballTools = function(minimize)
     assert(game.PlaceId == 134954408729617, "Join Basketball Duels to use these controls.")
     if not basketballControl or not basketballControl.active then
         basketballControl = scriptLaunchers[10773229738]()
+        for key, value in pairs(basketballPreferences) do basketballControl[key] = value end
     end
     closeDialog()
     state.page = "Basketball Duels"
@@ -1508,6 +1609,7 @@ local function basketballPage(parent, width)
     action("Reset Session Stats",function() control.resetStats();render(false) end)
     action("Disable All Automation",function() control.disableAll();render(false) end)
     action("Unload Basketball Duels",function()
+        flushSettings()
         control.cleanup();basketballControl=nil
         screen:SetAttribute("BasketballLoaded",false)
         open.Text="Open Zeroh Hub";open.Size=UDim2.fromOffset(138,44)
@@ -1525,7 +1627,8 @@ local basketballHeartbeat=RunService.Heartbeat:Connect(function(dt)
     end
 end)
 
-local foodTools = { enabled = {}, message = "Ready", busy = false }
+local foodTools = { enabled = { equip = false, pull = false, throw = false }, message = "Ready", busy = false }
+mergeSettings(foodTools.enabled, restoredSettings.food)
 local foodToolsReturnPage = "Game library"
 local foodPlaceId = 120219252362013
 
@@ -1685,6 +1788,7 @@ end
 
 local miningReturnPage = "Game library"
 local miningInputs = { ore = "", threshold = "", balance = "", cost = "" }
+mergeSettings(miningInputs, restoredSettings.mining)
 
 openMiningTools = function()
 	closeDialog()
@@ -1830,7 +1934,7 @@ local function editor(parent, width)
 
 	local commands = addRow(parent, "Draft actions", 44, 3)
 	local statusRow = addRow(parent, "Draft status", 34, 4)
-	local status = label(statusRow, state.draft.saved and "Draft saved for this session." or "No saved draft.", 12, nil, theme.muted)
+	local status = label(statusRow, state.draft.saved and "Draft snapshot saved; changes autosave." or "Draft changes save automatically.", 12, nil, theme.muted)
 	status.TextWrapped = true
 	status.TextTruncate = Enum.TextTruncate.None
 	position(status, 0, 0, width, 34)
@@ -1838,7 +1942,7 @@ local function editor(parent, width)
 	local actionWidth = math.floor((width - gap * 2) / 3)
 	local save = button(commands, "Save draft", "Save draft", function()
 		state.draft.saved = input.Text
-		status.Text = "Draft saved for this session."
+		status.Text = "Draft snapshot saved; changes autosave."
 	end, true)
 	local restore = button(commands, "Restore draft", "Restore", function()
 		if state.draft.saved == nil then
@@ -2295,7 +2399,77 @@ local shortcutConnection = UserInputService.InputBegan:Connect(function(input, h
 		setDrawer(false)
 	end
 end)
+
+-- Poll only the small preference snapshot, never live instances, stats or hooks.
+local function captureSettings()
+	if basketballControl then
+		for key in pairs(basketballPreferences) do
+			local value = basketballControl[key]
+			if type(value) == type(basketballPreferences[key]) then basketballPreferences[key] = value end
+		end
+	end
+	return {
+		version = 1, userId = player.UserId,
+		hub = copySettings(state),
+		window = { x = windowOffset.X, y = windowOffset.Y },
+		basketball = copySettings(basketballPreferences),
+		food = copySettings(foodTools.enabled),
+		mining = copySettings(miningInputs),
+	}
+end
+local lastSavedSettings
+local lastGoodSettingsText
+if restoredSettings.version == 1 then
+	local ok, text = pcall(settingsService.JSONEncode, settingsService, restoredSettings)
+	if ok then lastGoodSettingsText = text end
+end
+local nextSettingsWrite = 0
+local settingsWarningShown = false
+flushSettings = function()
+	local snapshot = captureSettings()
+	settingsEnvironment[settingsCacheKey] = copySettings(snapshot)
+	if not settingsCanWrite or equalSettings(snapshot, lastSavedSettings) then return end
+	local encoded, text = pcall(settingsService.JSONEncode, settingsService, snapshot)
+	local ok, message = false, text
+	if encoded then
+		-- Preserve the previous successful save for recovery from a damaged file.
+		if lastGoodSettingsText then pcall(writefile, settingsPath .. ".bak", lastGoodSettingsText) end
+		ok, message = pcall(writefile, settingsPath, text)
+	end
+	if ok then
+		lastSavedSettings = snapshot
+		lastGoodSettingsText = text
+		settingsStatus = "All settings saved automatically"
+		nextSettingsWrite = os.clock() + 0.75
+	else
+		settingsStatus = "Saved for this session; file save failed (retrying)"
+		nextSettingsWrite = os.clock() + 5
+		if not settingsWarningShown then
+			settingsWarningShown = true
+			warn("ZeroH settings could not be written: " .. tostring(message))
+		end
+	end
+	screen:SetAttribute("SettingsSaveStatus", settingsStatus)
+end
+local settingsElapsed = 0
+local settingsHeartbeat = RunService.Heartbeat:Connect(function(dt)
+	settingsElapsed += dt
+	if settingsElapsed < 0.25 then return end
+	settingsElapsed = 0
+	if not isCurrent() then return end
+	-- Cache immediately; coalesce slider/typing changes into bounded disk writes.
+	settingsEnvironment[settingsCacheKey] = captureSettings()
+	if os.clock() >= nextSettingsWrite then flushSettings() end
+end)
+local settingsTeleport = player.OnTeleport:Connect(function()
+	flushSettings()
+end)
+screen:SetAttribute("SettingsSaveStatus", settingsStatus)
+
 screen.Destroying:Connect(function()
+    flushSettings()
+    settingsHeartbeat:Disconnect()
+    settingsTeleport:Disconnect()
     basketballHeartbeat:Disconnect()
     for _,connection in ipairs(basketballPageConnections) do connection:Disconnect() end
     if basketballControl then basketballControl.cleanup() end
