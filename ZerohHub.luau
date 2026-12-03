@@ -177,7 +177,11 @@ local function supportStatus(profile)
 	return supportByUniverse[profile.universeId] or "Unsupported"
 end
 
+local basketballControl
+local basketballFeedback
+local basketballPageConnections = {}
 local scriptLaunchers = {}
+-- BEGIN BASKETBALL CONTROLLER
 scriptLaunchers[10773229738] = function()
 	-- ZeroH Hub - Basketball Duels, verified against place version 452.
 	-- Interface follows the ZeroH universal hub's sunset-glass design system.
@@ -219,6 +223,7 @@ scriptLaunchers[10773229738] = function()
 	    if not alive then return end
 	    alive=false
 	    control.enabled=false
+	    control.active=false
 	    for _,c in ipairs(connections) do c:Disconnect() end
 	    for i=#overrides,1,-1 do overrides[i]() end
 	    if gui then gui:Destroy() end
@@ -422,384 +427,43 @@ scriptLaunchers[10773229738] = function()
 	        return send(self,mx,my,actions,...)
 	    end)
 	end
-	
-	--// Services
-	local Players          = game:GetService("Players")
-	local TweenService     = game:GetService("TweenService")
-	local UserInputService = game:GetService("UserInputService")
-	local LocalPlayer      = Players.LocalPlayer
-	
-	--// GUI Root
-	local ScreenGui = Instance.new("ScreenGui")
-	ScreenGui.Name = "ZeroHAutoGreen"
-	gui = ScreenGui
-	ScreenGui.ResetOnSpawn = false
-	ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	ScreenGui.IgnoreGuiInset = true
-	ScreenGui.Parent = (gethui and gethui()) or LocalPlayer:WaitForChild("PlayerGui")
-	
-	--// Palette
-	local C = {
-		BG      = Color3.fromRGB(21, 23, 39),
-		Panel   = Color3.fromRGB(37, 34, 56),
-		Card    = Color3.fromRGB(38, 38, 56),
-		Border  = Color3.fromRGB(70, 66, 88),
-		Accent  = Color3.fromRGB(255, 194, 178),
-		AccDim  = Color3.fromRGB(85, 64, 93),
-		Text    = Color3.fromRGB(241, 243, 255),
-		Sub     = Color3.fromRGB(156, 169, 200),
-		Green   = Color3.fromRGB(175, 241, 207),
-		Red     = Color3.fromRGB(245, 183, 184),
-		TrackOff= Color3.fromRGB(57, 55, 76),
-	}
-	
-	--// Helpers
-	local function mkCorner(p, r)
-		local o = Instance.new("UICorner")
-		o.CornerRadius = UDim.new(0, r or 8)
-		o.Parent = p
-	end
-	
-	local function mkStroke(p, col, thick)
-		local o = Instance.new("UIStroke")
-		o.Color = col or C.Border
-		o.Thickness = thick or 1
-		o.Parent = p
-	end
-	
-	local function mkFrame(parent, size, pos, color)
-		local f = Instance.new("Frame")
-		f.Size = size
-		f.Position = pos or UDim2.new(0,0,0,0)
-		f.BackgroundColor3 = color or C.Panel
-		f.BorderSizePixel = 0
-		f.Parent = parent
-		return f
-	end
-	
-	local function mkLabel(parent, text, size, color, font, xalign)
-		local l = Instance.new("TextLabel")
-		l.Text = text
-		l.TextSize = size or 14
-		l.TextColor3 = color or C.Text
-		l.Font = font or Enum.Font.GothamBold
-		l.BackgroundTransparency = 1
-		l.TextXAlignment = xalign or Enum.TextXAlignment.Left
-		l.Size = UDim2.new(1,0,1,0)
-		l.Parent = parent
-		return l
-	end
-	
-	-- ══════════════════════════════════════════
-	--  MAIN WINDOW  (380 × 480)
-	-- ══════════════════════════════════════════
-	local WIN_W, WIN_H = 470, 620
-	
-	local MainFrame = mkFrame(ScreenGui,
-		UDim2.new(0, WIN_W, 0, WIN_H),
-		UDim2.new(0.5, -WIN_W/2, 0.5, -WIN_H/2),
-		C.BG
-	)
-	MainFrame.ClipsDescendants = true
-	mkCorner(MainFrame, 14)
-	mkStroke(MainFrame, C.Border, 1.5)
-	local windowGradient = Instance.new("UIGradient")
-	windowGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(43, 36, 62)),
-		ColorSequenceKeypoint.new(0.45, C.BG),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 28, 48)),
-	})
-	windowGradient.Rotation = 125
-	windowGradient.Parent = MainFrame
-	
-	-- ── Title Bar ──────────────────────────────
-	local TitleBar = mkFrame(MainFrame, UDim2.new(1,0,0,72), UDim2.new(0,0,0,0), C.Panel)
-	-- square off bottom of title bar
-	local titleSquare = mkFrame(MainFrame, UDim2.new(1,0,0,14), UDim2.new(0,0,0,58), C.Panel)
-	
-	-- accent rule
-	local rule = mkFrame(MainFrame, UDim2.new(1,-28,0,2), UDim2.new(0,14,0,71), C.Accent)
-	mkCorner(rule, 2)
-	
-	-- lemon badge
-	local badge = mkFrame(TitleBar, UDim2.new(0,44,0,44), UDim2.new(0,14,0.5,-22), C.AccDim)
-	mkCorner(badge, 10)
-	mkStroke(badge, C.AccDim, 1)
-	local badgeLbl = mkLabel(badge, "Z", 22, C.Accent, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
-	badgeLbl.TextYAlignment = Enum.TextYAlignment.Center
-	
-	-- title + sub
-	local tTitle = mkLabel(TitleBar, "ZeroH Script Hub", 18, C.Text, Enum.Font.GothamBold)
-	tTitle.Size = UDim2.new(1,-84,0,24)
-	tTitle.Position = UDim2.new(0,72,0,12)
-	
-	local tSub = mkLabel(TitleBar, "BASKETBALL DUELS  /  GAME TOOLS  /  RIGHTSHIFT TO HIDE", 10, C.Sub, Enum.Font.Gotham)
-	tSub.Size = UDim2.new(1,-84,0,16)
-	tSub.Position = UDim2.new(0,72,0,39)
-	
-	-- ── Scroll / Content ───────────────────────
-	local ScrollFrame = Instance.new("ScrollingFrame")
-	ScrollFrame.Size = UDim2.new(1,-28,1,-96)
-	ScrollFrame.Position = UDim2.new(0,14,0,84)
-	ScrollFrame.BackgroundTransparency = 1
-	ScrollFrame.BorderSizePixel = 0
-	ScrollFrame.ScrollBarThickness = 3
-	ScrollFrame.ScrollBarImageColor3 = C.AccDim
-	ScrollFrame.CanvasSize = UDim2.new(0,0,0,0)   -- auto via layout
-	ScrollFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	ScrollFrame.Parent = MainFrame
-	
-	local listLayout = Instance.new("UIListLayout")
-	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	listLayout.Padding = UDim.new(0,10)
-	listLayout.Parent = ScrollFrame
-	
-	local listPad = Instance.new("UIPadding")
-	listPad.PaddingTop    = UDim.new(0,6)
-	listPad.PaddingBottom = UDim.new(0,10)
-	listPad.Parent = ScrollFrame
-	
-	-- ── Toggle card  (switch only, no pill) ────
-	local function createToggle(name, desc, callback)
-		local card = mkFrame(ScrollFrame, UDim2.new(1,0,0,76), nil, C.Card)
-		mkCorner(card, 10)
-		mkStroke(card, C.Border)
-	
-		local nameLbl = mkLabel(card, name, 14, C.Text, Enum.Font.GothamBold)
-		nameLbl.Size = UDim2.new(1,-70,0,20)
-		nameLbl.Position = UDim2.new(0,14,0,14)
-	
-		local descLbl = mkLabel(card, desc, 11, C.Sub, Enum.Font.Gotham)
-		descLbl.Size = UDim2.new(1,-80,0,30)
-		descLbl.Position = UDim2.new(0,14,0,36)
-		descLbl.TextWrapped = true
-	
-		-- Switch track
-		local track = mkFrame(card, UDim2.new(0,48,0,26), UDim2.new(1,-62,0.5,-13), C.TrackOff)
-		mkCorner(track, 13)
-	
-		-- Switch knob
-		local knob = mkFrame(track, UDim2.new(0,20,0,20), UDim2.new(0,3,0.5,-10), Color3.new(1,1,1))
-		mkCorner(knob, 10)
-	
-		local state = false
-	
-		local function applyState(val)
-			state = val
-			local knobTarget  = val and UDim2.new(1,-23,0.5,-10) or UDim2.new(0,3,0.5,-10)
-			local trackTarget = val and C.Accent or C.TrackOff
-			TweenService:Create(knob,  TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Position = knobTarget}):Play()
-			TweenService:Create(track, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {BackgroundColor3 = trackTarget}):Play()
-			if callback then callback(val) end
-		end
-	
-		-- Invisible click button over whole card
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1,0,1,0)
-		btn.BackgroundTransparency = 1
-		btn.Text = ""
-		btn.ZIndex = 10
-		btn.Parent = card
-	
-		connect(btn.Activated, function()
-			applyState(not state)
-		end)
-	
-		connect(btn.MouseEnter, function()
-			TweenService:Create(card, TweenInfo.new(0.14), {BackgroundColor3 = Color3.fromRGB(48,45,68)}):Play()
-		end)
-		connect(btn.MouseLeave, function()
-			TweenService:Create(card, TweenInfo.new(0.14), {BackgroundColor3 = C.Card}):Play()
-		end)
-	
-		return applyState
-	end
-	
-	-- Controls keep setters so emergency disable updates both behavior and switches.
-	local setters={}
-	local function toggle(key,name,desc,_initial)
-	    local set=createToggle(name,desc,function(value) control[key]=value end)
-	    setters[key]=set
-	    set(control[key]==true)
-	end
-	local function section(text)
-	    local label=mkLabel(ScrollFrame,text,10,C.Accent)
-	    label.Size=UDim2.new(1,0,0,24)
-	end
-	local function button(name,callback)
-	    local b=Instance.new("TextButton")
-	    b.Name=name
-	    b.Size=UDim2.new(1,0,0,36)
-	    b.BackgroundColor3=C.Card
-	    b.TextColor3=C.Text
-	    b.Font=Enum.Font.GothamBold
-	    b.TextSize=12
-	    b.Text=name
-	    b.Parent=ScrollFrame
-	    mkCorner(b,8)
-	    mkStroke(b,C.Border)
-	    connect(b.Activated,callback)
-	end
-	local function slider(key,name,low,high,step,suffix)
-	    local card=mkFrame(ScrollFrame,UDim2.new(1,0,0,86),nil,C.Card)
-	    card.Name=key
-	    mkCorner(card,10)
-	    mkStroke(card,C.Border)
-	    local title=mkLabel(card,name,13)
-	    title.Size=UDim2.new(1,-100,0,24)
-	    title.Position=UDim2.fromOffset(14,8)
-	    local valueBox=Instance.new("TextBox")
-	    valueBox.Name="Value"
-	    valueBox.Size=UDim2.fromOffset(72,26)
-	    valueBox.Position=UDim2.new(1,-86,0,8)
-	    valueBox.BackgroundColor3=C.Panel
-	    valueBox.TextColor3=C.Accent
-	    valueBox.Font=Enum.Font.GothamBold
-	    valueBox.TextSize=12
-	    valueBox.ClearTextOnFocus=true
-	    valueBox.Parent=card
-	    mkCorner(valueBox,6)
-	    local rail=mkFrame(card,UDim2.new(1,-40,0,6),UDim2.fromOffset(20,51),C.TrackOff)
-	    local fill=mkFrame(rail,UDim2.fromScale(1,1),nil,C.Accent)
-	    mkCorner(rail,3);mkCorner(fill,3)
-	    local knob=mkFrame(rail,UDim2.fromOffset(16,16),UDim2.fromScale(1,0.5),C.Text)
-	    knob.AnchorPoint=Vector2.new(0.5,0.5);mkCorner(knob,8)
-	    local hit=Instance.new("TextButton")
-	    hit.Name="Slider"
-	    hit.Size=UDim2.new(1,20,0,30)
-	    hit.Position=UDim2.fromOffset(-10,-12)
-	    hit.Text="";hit.BackgroundTransparency=1;hit.Parent=rail
-	    local labels=mkLabel(card,tostring(low)..suffix.."  —  "..tostring(high)..suffix,10,C.Sub,Enum.Font.Gotham)
-	    labels.Position=UDim2.fromOffset(20,65);labels.Size=UDim2.new(1,-40,0,14)
-	    local function set(value)
-	        value=math.clamp(math.floor(value/step+0.5)*step,low,high)
-	        control[key]=value
-	        local ratio=(value-low)/(high-low)
-	        fill.Size=UDim2.fromScale(ratio,1)
-	        knob.Position=UDim2.fromScale(ratio,0.5)
-	        valueBox.Text=(step<1 and string.format("%.2f",value) or tostring(value))..suffix
-	    end
-	    setters[key]=set
-	    set(control[key])
-	    local dragging=nil
-	    local function move(x)
-	        if rail.AbsoluteSize.X>0 then set(low+(x-rail.AbsolutePosition.X)/rail.AbsoluteSize.X*(high-low)) end
-	    end
-	    connect(hit.InputBegan,function(input)
-	        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-	            dragging=input;move(input.Position.X)
-	        end
-	    end)
-	    connect(UserInputService.InputChanged,function(input)
-	        if dragging and (input==dragging or input.UserInputType==Enum.UserInputType.MouseMovement) then move(input.Position.X) end
-	    end)
-	    connect(UserInputService.InputEnded,function(input)
-	        if input==dragging or input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=nil end
-	    end)
-	    connect(valueBox.FocusLost,function()
-	        local number=tonumber((valueBox.Text:gsub("[^%d%.%-]","")))
-	        set(number or control[key])
-	    end)
-	end
-	section("SHOOTING")
-	toggle("enabled","Auto Green","Hold shoot; releases at the green target")
-	toggle("usePercentage","Use Percentage","Off: assist every shot. On: use the chance below")
-	slider("percentage","Green Chance",0,100,1,"%")
-	slider("timingOffset","Release Adjustment (- = earlier)",-100,100,5," ms")
-	toggle("preserveFakes","Preserve Pump Fakes","Quick taps under 160 ms stay manual",true)
-	toggle("jumpersOnly","Jump Shots Only","Leave layups and dunks under manual control")
-	section("BALL HANDLING")
-	toggle("autoDribble","Auto Dribble","Repeat crossovers while you have the ball; pauses for shots")
-	slider("dribbleInterval","Dribble Interval",0.35,1.5,0.05," s")
-	section("DEFENSE")
-	toggle("autoBlock","Auto Block","Block nearby shot gathers; normal game limits apply")
-	toggle("autoSteal","Auto Steal","Attempt steals near an opposing ball handler")
-	slider("defenseRange","Defense Distance",2,8,0.5," ft")
-	slider("stealInterval","Steal Interval",0.75,2,0.05," s")
-	section("FEEDBACK")
-	toggle("showHUD","Shot HUD","Timing window, contest, range and recent releases",true)
-	button("Reset Session Stats",function()
-	    control.assisted=0;control.shots=0;control.blocks=0;control.steals=0
-	    control.greens=0;control.graded=0;control.history={};control.lastResult=nil
-	end)
-	button("Disable All Automation",function()
-	    setters.enabled(false);setters.autoBlock(false);setters.autoSteal(false);setters.autoDribble(false)
+	control.active = true
+	function control.disableAll()
+	    control.enabled=false; control.autoBlock=false; control.autoSteal=false; control.autoDribble=false
 	    if pending then pending.selected=false end
-	end)
-	button("Unload Hub",control.cleanup)
-	control.setters=setters
-	
-	local hud=mkFrame(ScreenGui,UDim2.fromOffset(310,220),UDim2.new(1,-326,0,90),C.Panel)
-	hud.Name="ShotHUD"
-	mkCorner(hud,10);mkStroke(hud,C.Border)
-	local hudTitle=mkLabel(hud,"ZEROH · SHOT INFO",12,C.Accent)
-	hudTitle.Position=UDim2.fromOffset(14,10);hudTitle.Size=UDim2.new(1,-28,0,20)
-	local hudText=mkLabel(hud,"Waiting for game state",12,C.Text,Enum.Font.Gotham)
-	hudText.Position=UDim2.fromOffset(14,36);hudText.Size=UDim2.new(1,-28,1,-46)
-	hudText.TextYAlignment=Enum.TextYAlignment.Top
-	hudText.TextWrapped=true
-	local elapsedHUD=0
-	connect(game:GetService("RunService").Heartbeat,function(dt)
-	    elapsedHUD=elapsedHUD+dt
-	    if elapsedHUD<0.12 then return end
-	    elapsedHUD=0
-	    hud.Visible=control.showHUD
-	    if not hud.Visible then return end
+	end
+	function control.resetStats()
+	    control.assisted=0; control.shots=0; control.blocks=0; control.steals=0
+	    control.greens=0; control.graded=0; control.history={}; control.lastResult=nil
+	end
+	function control.feedback()
 	    local s,p=context()
 	    local lines={}
 	    if s and p and s.phase=="live" then
 	        local ok,window,contest,distance,out=pcall(Sim.greenWindow,s,p)
 	        if ok and type(window)=="number" and type(contest)=="number" and type(distance)=="number" then
-	            table.insert(lines,string.format("Range: %.1f ft  |  Contest: %.0f%%",distance,contest*100))
+	            table.insert(lines,string.format("Range: %.1f ft  /  Contest: %.0f%%",distance,contest*100))
 	            local g=p.gather
 	            if g and type(g.fill)=="number" then
 	                local target=math.clamp(g.fill*Config.FE+control.timingOffset/1000,0,g.fill*1.3)
-	                table.insert(lines,string.format("Target: %d ms  |  Window: ±%d ms",target*1000,window*g.fill*1000))
+	                table.insert(lines,string.format("Target: %d ms  /  Window: +/- %d ms",target*1000,window*g.fill*1000))
 	            else table.insert(lines,"Hold shoot to see the timing window") end
 	            if out then table.insert(lines,"OUT OF RANGE") end
 	        else table.insert(lines,"Shot info unavailable for this state") end
 	    else table.insert(lines,"Waiting for a live game") end
-	    local mode=control.enabled and (control.usePercentage and tostring(control.percentage).."%" or "Every shot") or "Off"
-	    table.insert(lines,"Auto Green: "..mode.."  |  Assists: "..control.assisted)
-	    table.insert(lines,string.format("Greens: %d / %d graded releases",control.greens,control.graded))
-	    table.insert(lines,string.format("Defense attempts: %d blocks / %d steals",control.blocks,control.steals))
+	    table.insert(lines,string.format("Assists: %d  /  Greens: %d of %d",control.assisted,control.greens,control.graded))
+	    table.insert(lines,string.format("Defense: %d blocks / %d steals",control.blocks,control.steals))
 	    local recent={}
 	    for i=1,math.min(3,#control.history) do
 	        local result=control.history[i]
 	        table.insert(recent,result.grade..(type(result.ms)=="number" and string.format(" (%d ms)",result.ms) or ""))
 	    end
 	    table.insert(lines,#recent>0 and table.concat(recent," / ") or "No release feedback yet")
-	    hudText.Text=table.concat(lines,"\n")
-	end)
-	local draggingWindow, dragAt, windowAt
-	connect(TitleBar.InputBegan, function(input)
-	    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-	        draggingWindow = input
-	        dragAt = input.Position
-	        windowAt = MainFrame.Position
-	    end
-	end)
-	connect(UserInputService.InputChanged, function(input)
-	    if draggingWindow and (input == draggingWindow or input.UserInputType == Enum.UserInputType.MouseMovement) then
-	        local delta = input.Position - dragAt
-	        MainFrame.Position = windowAt + UDim2.fromOffset(delta.X,delta.Y)
-	    end
-	end)
-	connect(UserInputService.InputEnded, function(input)
-	    if input == draggingWindow or input.UserInputType == Enum.UserInputType.MouseButton1 then draggingWindow = nil end
-	end)
-	connect(UserInputService.InputBegan, function(input, processed)
-	    if not processed and not UserInputService:GetFocusedTextBox() and input.KeyCode == Enum.KeyCode.RightShift then
-	        MainFrame.Visible = not MainFrame.Visible
-	    end
-	end)
-	print("ZeroH Auto Green loaded. RightShift shows/hides the menu.")
-	
-	
-	
-	
-	
+	    return table.concat(lines,"\n")
+	end
+	return control
 end
+-- END BASKETBALL CONTROLLER
 
 local function findCurrentProfile()
 	if game.GameId > 0 then
@@ -1225,6 +889,7 @@ end
 
 local openMiningTools
 local openFoodMock
+local openBasketballTools
 local joinPromptOpen = false
 local function teleportAction(profile)
 	return {
@@ -1251,6 +916,12 @@ local function teleportAction(profile)
 end
 
 local function showProfile(profile)
+    if profile.universeId == 10773229738 then
+        dialog(profile.name, "Game controls share your ZeroH workspace.", "Basketball Duels", {
+            action = profile == currentProfile and { label = "Open Basketball Duels", activate = function() openBasketballTools(false) end } or teleportAction(profile),
+        })
+        return
+    end
 	if profile.id == "10766972131" then
 		dialog(profile.name, "Open game-specific controls in this experience.", "Live tools", {
 			action = { label = "Open game tools", activate = openFoodMock },
@@ -1339,6 +1010,7 @@ local navItems = {
 	{ "Game library", "library" },
 	{ "Favorites", "star" },
 	{ "Universal", "sliders" },
+	{ "Basketball Duels", "sliders" },
 	{ "Editor", "editor" },
 	{ "Settings", "settings" },
 }
@@ -1492,7 +1164,9 @@ local function cards(container, width, columns, onlyFavorites)
 				run.Activated:Connect(function()
 					run.Interactable = false
 					run.Text = "..."
-					local ok, message = pcall(launcher)
+					local ok, message = pcall(function()
+                        return openBasketballTools(true)
+                    end)
 					if ok then
 						run.Text = "Loaded"
 					else
@@ -1705,6 +1379,142 @@ local function universal(parent, width)
 		end
 	end
 end
+
+
+openBasketballTools = function(minimize)
+    assert(game.PlaceId == 134954408729617, "Join Basketball Duels to use these controls.")
+    if not basketballControl or not basketballControl.active then
+        basketballControl = scriptLaunchers[10773229738]()
+    end
+    closeDialog()
+    state.page = "Basketball Duels"
+    menu = nil
+    screen:SetAttribute("BasketballLoaded", true)
+    open.Text = "Open Basketball Duels"
+    open.Size = UDim2.fromOffset(190, 44)
+    render(true)
+    setVisible(not minimize, true)
+    return basketballControl
+end
+
+local function basketballPage(parent, width)
+    pageDescription(parent, width, "Basketball Duels / Connected to your ZeroH workspace")
+    if not basketballControl or not basketballControl.active then
+        local row=preferenceRow(parent,width,2,"Basketball Duels","Execute to load your game controls.",100)
+        local canLaunch=game.PlaceId==134954408729617
+        local launch=button(row,"Execute Basketball Duels",canLaunch and "Execute" or "Join game",function()
+            if canLaunch then
+                local ok,message=pcall(openBasketballTools,true)
+                if not ok then dialog("Basketball Duels","Could not load controls.",tostring(message)) end
+            else showProfile({universeId=10773229738,placeId=134954408729617,name="Basketball Duels"}) end
+        end,true)
+        position(launch,width-112,9,100,44)
+        return
+    end
+    local control=basketballControl
+    local order=1
+    local function section(name)
+        order+=1
+        local row=addRow(parent,name,24,order)
+        position(label(row,name,11,Enum.Font.GothamBold,theme.accent),0,0,width,24)
+    end
+    local function toggle(key,name,description)
+        order+=1
+        local row=preferenceRow(parent,width,order,name,description,88)
+        local value=control[key]
+        local switch=button(row,name.." toggle",value and "On" or "Off",function()
+            control[key]=not control[key]
+            render(false)
+        end,value)
+        position(switch,width-100,9,88,44)
+    end
+    local function slider(key,name,description,low,high,step,suffix)
+        order+=1
+        local row=preferenceRow(parent,width,order,name,description,90)
+        row.Size=UDim2.new(1,0,0,106)
+        local box=decorate(make("TextBox",row,{
+            Name=key.." value",Text="",ClearTextOnFocus=false,
+            BackgroundColor3=theme.deep,TextColor3=theme.accent,
+            Font=Enum.Font.GothamMedium,TextSize=13,
+        }),9,theme.border)
+        position(box,width-100,9,88,36)
+        local rail=decorate(frame(row,key.." rail",theme.border),3)
+        position(rail,20,91,width-40,5)
+        local fill=decorate(frame(rail,"Fill",theme.accent),3)
+        local knob=decorate(frame(rail,"Thumb",theme.ink),7)
+        knob.Size=UDim2.fromOffset(14,14);knob.AnchorPoint=Vector2.new(0.5,0.5)
+        local hit=make("TextButton",rail,{Name=key.." slider",Text="",BackgroundTransparency=1,Size=UDim2.new(1,20,0,24),Position=UDim2.fromOffset(-10,-10)})
+        local function set(value)
+            value=math.clamp(math.floor((value-low)/step+0.5)*step+low,low,high)
+            control[key]=value
+            local ratio=(value-low)/(high-low)
+            fill.Size=UDim2.fromScale(ratio,1);knob.Position=UDim2.fromScale(ratio,0.5)
+            box.Text=(step<1 and string.format("%.2f",value) or tostring(value))..suffix
+        end
+        set(control[key])
+        box.FocusLost:Connect(function() set(tonumber((box.Text:gsub("[^%d%.%-]",""))) or control[key]) end)
+        local dragging
+        local function move(x) if rail.AbsoluteSize.X>0 then set(low+(x-rail.AbsolutePosition.X)/rail.AbsoluteSize.X*(high-low)) end end
+        hit.InputBegan:Connect(function(input)
+            if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then dragging=input;move(input.Position.X) end
+        end)
+        table.insert(basketballPageConnections,UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input==dragging or input.UserInputType==Enum.UserInputType.MouseMovement) then move(input.Position.X) end
+        end))
+        table.insert(basketballPageConnections,UserInputService.InputEnded:Connect(function(input)
+            if input==dragging or input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=nil end
+        end))
+    end
+    section("SHOOTING")
+    toggle("enabled","Auto Green","Hold shoot; release at the green target.")
+    toggle("usePercentage","Use Percentage","Use Green Chance instead of assisting every shot.")
+    slider("percentage","Green Chance","Chance of assisting each shot.",0,100,1,"%")
+    slider("timingOffset","Release Adjustment","Negative values release earlier.",-100,100,5," ms")
+    toggle("preserveFakes","Preserve Pump Fakes","Quick taps under 160 ms stay manual.")
+    toggle("jumpersOnly","Jump Shots Only","Keep layups and dunks under manual control.")
+    section("BALL HANDLING")
+    toggle("autoDribble","Auto Dribble","Repeat crossovers; pause for shots and manual actions.")
+    slider("dribbleInterval","Dribble Interval","Time between automatic crossovers.",0.35,1.5,0.05," s")
+    section("DEFENSE")
+    toggle("autoBlock","Auto Block","Block nearby shot gathers.")
+    toggle("autoSteal","Auto Steal","Attempt steals near the opposing ball handler.")
+    slider("defenseRange","Defense Distance","Range for defensive assistance.",2,8,0.5," ft")
+    slider("stealInterval","Steal Interval","Minimum time between steal attempts.",0.75,2,0.05," s")
+    section("FEEDBACK")
+    toggle("showHUD","Shot Feedback","Show timing, contest and recent releases here.")
+    if control.showHUD then
+        order+=1
+        local row=decorate(addRow(parent,"Shot feedback",156,order),12,theme.border)
+        row.BackgroundColor3=theme.surface;row.BackgroundTransparency=0
+        basketballFeedback=position(label(row,control.feedback(),12,nil,theme.muted),12,10,width-24,136)
+        basketballFeedback.TextYAlignment=Enum.TextYAlignment.Top
+        basketballFeedback.TextWrapped=true
+        basketballFeedback.TextTruncate=Enum.TextTruncate.None
+    end
+    local function action(name,callback)
+        order+=1
+        local row=addRow(parent,name,44,order)
+        position(button(row,name,name,callback),0,0,width,44)
+    end
+    action("Reset Session Stats",function() control.resetStats();render(false) end)
+    action("Disable All Automation",function() control.disableAll();render(false) end)
+    action("Unload Basketball Duels",function()
+        control.cleanup();basketballControl=nil
+        screen:SetAttribute("BasketballLoaded",false)
+        open.Text="Open Zeroh Hub";open.Size=UDim2.fromOffset(138,44)
+        render(false)
+    end)
+end
+
+local feedbackElapsed=0
+local basketballHeartbeat=RunService.Heartbeat:Connect(function(dt)
+    feedbackElapsed+=dt
+    if feedbackElapsed<0.2 then return end
+    feedbackElapsed=0
+    if basketballControl and basketballControl.active and basketballFeedback and basketballFeedback.Parent and panel.Visible then
+        basketballFeedback.Text=basketballControl.feedback()
+    end
+end)
 
 local foodTools = { enabled = {}, message = "Ready", busy = false }
 local foodToolsReturnPage = "Game library"
@@ -2313,7 +2123,7 @@ render = function(resetScroll)
 	position(navLine, sidebarWidth - 1, 0, 1, height)
 	local navHeight = math.max(1, height - 72 - (compact and 4 or 46))
 	position(navigation, 0, 72, sidebarWidth - 2, navHeight)
-	local channelY = math.max(382, navHeight - 48)
+	local channelY = math.max(428, navHeight - 48)
 	navigation.CanvasSize = UDim2.fromOffset(0, channelY + 44)
 	position(channel, 10, channelY, sidebarWidth - 22, 44)
 	position(browseHeading, 22, 4, 135, 22)
@@ -2356,7 +2166,10 @@ render = function(resetScroll)
 	end
 	local innerWidth = contentWidth - inset * 2 - content.ScrollBarThickness
 	local columns = innerWidth >= 540 and 2 or 1
-	content:ClearAllChildren()
+	for _,connection in ipairs(basketballPageConnections) do connection:Disconnect() end
+    table.clear(basketballPageConnections)
+    basketballFeedback=nil
+    content:ClearAllChildren()
 	pad(content, inset)
 	vertical(content, compact and 12 or 16)
 	if state.page == "Game library" then
@@ -2365,6 +2178,8 @@ render = function(resetScroll)
 		overview(content, innerWidth, compact)
 	elseif state.page == "Favorites" then
 		favorites(content, innerWidth, columns)
+	elseif state.page == "Basketball Duels" then
+        basketballPage(content, innerWidth)
 	elseif state.page == "Universal" then
 		universal(content, innerWidth)
 	elseif state.page == "Mining tools" then
@@ -2389,17 +2204,20 @@ render = function(resetScroll)
 end
 
 local startup, fitStartup, stopStartup
-setVisible = function(visible)
+local resumeBasketball = false
+setVisible = function(visible, keepPage)
 	if not isCurrent() or startup then
 		return
 	end
 	dragInput = nil
-	if visible and state.reopen ~= "Last page" then
+	if visible and not keepPage and not resumeBasketball and state.reopen ~= "Last page" then
 		state.page = state.reopen
 	end
+	if visible then resumeBasketball=false else resumeBasketball=state.page=="Basketball Duels" end
 	menu = nil
 	setDrawer(false)
 	closeDialog()
+	screen:SetAttribute("Minimized", not visible)
 	visibilityVersion += 1
 	local version = visibilityVersion
 	open.Visible = not visible
@@ -2486,6 +2304,9 @@ local shortcutConnection = UserInputService.InputBegan:Connect(function(input, h
 	end
 end)
 screen.Destroying:Connect(function()
+    basketballHeartbeat:Disconnect()
+    for _,connection in ipairs(basketballPageConnections) do connection:Disconnect() end
+    if basketballControl then basketballControl.cleanup() end
 	shortcutConnection:Disconnect()
 	dragMoveConnection:Disconnect()
 	dragEndConnection:Disconnect()
@@ -2525,3 +2346,15 @@ if currentOutsideCatalog then
 		end
 	end)
 end
+
+return {
+    OpenBasketball = function()
+        task.spawn(function()
+            while isCurrent() and screen:GetAttribute("LoadingState") ~= "Ready" do task.wait() end
+            if isCurrent() then
+                local ok,message=pcall(openBasketballTools,false)
+                if not ok then dialog("Basketball Duels","Could not load controls.",tostring(message)) end
+            end
+        end)
+    end,
+}
