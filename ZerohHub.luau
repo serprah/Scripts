@@ -220,6 +220,7 @@ scriptLaunchers[10776692342] = function(preferences)
     local connections, entries, cooldowns = {}, {}, {}
     local worker, listingTask
     local phase, phaseAt = "Train", os.clock()
+    local phaseStarted = false
     local lastMove, nextBoost, nextShot, nextList, nextEquip, nextPurchase = 0, 0, 0, 0, 0, 0
     local pending, targetId, targetUntil
     local entryWaitUntil, settleUntil, manualUntil = 0, 0, 0
@@ -617,7 +618,30 @@ scriptLaunchers[10776692342] = function(preferences)
         local trainingGui = playerGui:FindFirstChild("AfkStation")
         local tap = trainingGui and trainingGui:FindFirstChild("Tap")
         local button = tap and tap:FindFirstChild("Button")
-        if not button or not button:IsA("GuiButton") or not button.Visible then return end
+        if not trainingGui or not trainingGui.Enabled or not button or not button:IsA("GuiButton") or not button.Visible or not button.Active then return end
+        nextBoost = os.clock() + 0.5
+        -- Real can wrap signal callbacks. The named native closure still carries
+        -- the current button through its finish callback, so reject expired taps.
+        if type(filtergc) == "function" and type(debug.getupvalues) == "function" then
+            for _, callback in ipairs(filtergc("function", {Name = "tapped"}, false)) do
+                if getfenv(callback).script == client:FindFirstChild("AfkStation") then
+                    local current = false
+                    for _, value in pairs(debug.getupvalues(callback)) do
+                        if type(value) == "function" and debug.info(value, "n") == "finish" then
+                            for _, object in pairs(debug.getupvalues(value)) do
+                                if object == button then current = true end
+                            end
+                        end
+                    end
+                    if current then
+                        callback()
+                        control.boosts += 1
+                        nextBoost = os.clock() + Afk.Boost.Cooldown + 0.1
+                        return
+                    end
+                end
+            end
+        end
         if type(getconnections) ~= "function" then
             control.status = "Auto boost requires button callback access"
             return
@@ -637,7 +661,7 @@ scriptLaunchers[10776692342] = function(preferences)
     end
     local promptCallbacks, nextPromptResolve = nil, 0
     local function fastCatch()
-        if not preferences.fastCatches or not preferences.autoSnipe or os.clock() < nextContinue then return end
+        if not preferences.fastCatches or (not preferences.autoSnipe and not preferences.autoTrain) or os.clock() < nextContinue then return end
         nextContinue = os.clock() + 0.8
         -- Resolve the game's live input closures from its named prompt builders.
         -- Real can expose signal callbacks as opaque wrappers, so use their prototypes.
@@ -693,7 +717,70 @@ scriptLaunchers[10776692342] = function(preferences)
         keyrelease(32)
         spaceHeld = false
     end
+    local lighting = game:GetService("Lighting")
+    local reduced, renderingOff = false, false
+    local changed, effectQueue, effectIndex = {}, {}, 1
+    local function restoreEffects()
+        for object, properties in pairs(changed) do
+            for property, saved in pairs(properties) do
+                pcall(function()
+                    if object[property] == saved.applied then object[property] = saved.original end
+                end)
+            end
+        end
+        table.clear(changed)
+        effectQueue, effectIndex = {}, 1
+    end
+    local function reduceProperty(object, property, value)
+        local ok, original = pcall(function() return object[property] end)
+        if not ok or original == value then return end
+        if pcall(function() object[property] = value end) then
+            changed[object] = changed[object] or {}
+            changed[object][property] = {original = original, applied = value}
+        end
+    end
+    local function reduceObject(object)
+        if object:IsA("ParticleEmitter") or object:IsA("Trail") or object:IsA("Beam") or object:IsA("PostEffect") then
+            reduceProperty(object, "Enabled", false)
+        elseif object:IsA("BasePart") then reduceProperty(object, "CastShadow", false) end
+    end
+    local function queueEffect(object)
+        if reduced then reduceObject(object) end
+    end
+    connect(workspace.DescendantAdded, queueEffect)
+    connect(lighting.DescendantAdded, queueEffect)
+    connect(workspace.DescendantRemoving, function(object) changed[object] = nil end)
+    connect(lighting.DescendantRemoving, function(object) changed[object] = nil end)
+    local function performanceStep()
+        if preferences.fpsBoost ~= reduced then
+            reduced = preferences.fpsBoost
+            if reduced then
+                reduceProperty(lighting, "GlobalShadows", false)
+                effectQueue = workspace:GetDescendants()
+                for _, object in ipairs(lighting:GetDescendants()) do table.insert(effectQueue, object) end
+                effectIndex = 1
+            else restoreEffects() end
+        end
+        if reduced then
+            for _ = 1, 500 do
+                local object = effectQueue[effectIndex]
+                if not object then break end
+                effectQueue[effectIndex] = false
+                effectIndex += 1
+                if object.Parent then reduceObject(object) end
+            end
+            if effectIndex > #effectQueue then effectQueue, effectIndex = {}, 1 end
+        end
+        if preferences.disable3D ~= renderingOff then
+            local ok = pcall(function() RunService:Set3dRenderingEnabled(not preferences.disable3D) end)
+            if ok then renderingOff = preferences.disable3D
+            else preferences.disable3D = false end
+        end
+        gui:SetAttribute("FPSBoost", reduced)
+        gui:SetAttribute("RenderingDisabled", renderingOff)
+    end
     local function step()
+        performanceStep()
         if not player:GetAttribute("DataLoaded") or not rootPart() then control.status = "Waiting for character and data"; return end
         if player:GetAttribute("AfkTraining") and preferences.autoBoost and os.clock() >= nextBoost then
             clickBoost()
@@ -710,9 +797,14 @@ scriptLaunchers[10776692342] = function(preferences)
         if purchase() then return end
         if preferences.autoTrain and preferences.autoSnipe then
             local seconds = phase == "Train" and preferences.trainSeconds or preferences.snipeSeconds
-            if os.clock() - phaseAt >= seconds then phase = phase == "Train" and "Snipe" or "Train"; phaseAt = os.clock() end
-        elseif preferences.autoSnipe then phase = "Snipe"; phaseAt = os.clock()
-        elseif preferences.autoTrain then phase = "Train"; phaseAt = os.clock()
+            local ready = phase == "Train" and player:GetAttribute("AfkTraining") or phase == "Snipe" and Scope.isActive()
+            if not phaseStarted and ready then phaseStarted = true; phaseAt = os.clock() end
+            if phaseStarted and os.clock() - phaseAt >= seconds then
+                phase = phase == "Train" and "Snipe" or "Train"
+                phaseStarted = false
+            end
+        elseif preferences.autoSnipe then phase = "Snipe"; phaseStarted = false
+        elseif preferences.autoTrain then phase = "Train"; phaseStarted = false
         else
             control.status = "Ready"
             ownedScope = false
@@ -724,6 +816,8 @@ scriptLaunchers[10776692342] = function(preferences)
     function control.cleanup()
         if not control.active then return end
         control.active = false
+        if renderingOff then pcall(function() RunService:Set3dRenderingEnabled(true) end) end
+        restoreEffects()
         if spaceHeld and type(keyrelease) == "function" then pcall(keyrelease, 32); spaceHeld = false end
         for _, connection in ipairs(connections) do connection:Disconnect() end
         if worker and coroutine.status(worker) ~= "dead" then task.cancel(worker) end
@@ -748,6 +842,7 @@ scriptLaunchers[10776692342] = function(preferences)
             end
             if control.active then
                 gui:SetAttribute("AutoTrain", preferences.autoTrain)
+                gui:SetAttribute("Phase", phase)
                 gui:SetAttribute("AutoSnipe", preferences.autoSnipe)
                 gui:SetAttribute("FastCatches", preferences.fastCatches)
                 gui:SetAttribute("Continues", control.continues or 0)
@@ -1585,8 +1680,9 @@ local animalPreferences = {
     autoTrain = false, autoBoost = false, autoSnipe = false,
     autoBuyDummy = false, autoBuyGun = false, autoBuySlots = false,
     autoEquip = false, autoEquipGun = false, autoSell = false, showHUD = true, fastCatches = true,
+    fpsBoost = false, disable3D = false,
     priority = "Income", zone = "Best reachable", upgradeOrder = "Dummy first",
-    trainSeconds = 30, snipeSeconds = 30, shotInterval = 0.5, minimumIncome = 0, reserve = 0,
+    trainSeconds = 30, snipeSeconds = 30, shotInterval = 0.35, minimumIncome = 0, reserve = 0,
 }
 mergeSettings(animalPreferences, restoredSettings.animals)
 for key, bounds in pairs({trainSeconds = {5, 300}, snipeSeconds = {5, 300}, shotInterval = {0.35, 5}, minimumIncome = {0, 1e30}, reserve = {0, 1e30}}) do
@@ -2525,7 +2621,9 @@ local function animalPage(parent, width)
         {"autoBuyGun", "Auto buy best gun", "Buy the best affordable cash-shop gun."},
         {"autoBuySlots", "Auto buy equip slots", "Upgrade your farm to increase animal capacity."},
         {"showHUD", "Automation HUD", "Show activity and target information."},
-        {"fastCatches", "Fast catch scenes", "Use the game's skip and continue input while Roblox is focused."},
+        {"fastCatches", "Fast catch scenes", "Use native skip and continue callbacks, with focused-key fallback."},
+        {"fpsBoost", "FPS boost", "Reduce shadows and visual effects. Restore them on disable or unload."},
+        {"disable3D", "Disable 3D rendering", "Hide the 3D scene while farming. UI stays available. Restore on unload."},
     }) do
         local key = item[1]
         local preference = preferenceRow(parent, width, index + 1, item[2], item[3], 88)
@@ -2551,7 +2649,7 @@ local function animalPage(parent, width)
         {"upgradeOrder", "Upgrade priority", {"Dummy first", "Gun first", "Slots first"}, "Purchases are serialized and confirmed before continuing."},
     }) do
         local key, name, values = item[1], item[2], item[3]
-        local order = 13 + index * 2
+        local order = 15 + index * 2
         local settingRow = preferenceRow(parent, width, order, name, item[4], 140)
         dropdown(settingRow, "Animal " .. key, animalPreferences[key], width - 152, 9, 140)
         if menu == "Animal " .. key then
@@ -2566,7 +2664,7 @@ local function animalPage(parent, width)
         {"reserve", "Cash reserve", 0, 1e30},
     }) do
         local key = item[1]
-        local settingRow = preferenceRow(parent, width, 20 + index, item[2], "Saved automatically", 110)
+        local settingRow = preferenceRow(parent, width, 22 + index, item[2], "Saved automatically", 110)
         local box = decorate(make("TextBox", settingRow, {Name = "Animal " .. key .. " value", Text = tostring(animalPreferences[key]), ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = theme.ink, BackgroundColor3 = theme.deep}), 9, theme.border)
         position(box, width - 122, 9, 110, 44)
         box.FocusLost:Connect(function()
