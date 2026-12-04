@@ -225,6 +225,7 @@ scriptLaunchers[10776692342] = function(preferences)
     local entryWaitUntil, settleUntil, manualUntil = 0, 0, 0
     local nextContinue, spaceHeld = 0, false
     local pendingSale, nextSale = nil, 0
+    local equipRequest, confirmedEquipment = nil, nil
     local gameFire, gameAim, resolveAt = nil, nil, 0
     local ownedScope, ownedTraining = false, false
     local gui = Instance.new("ScreenGui")
@@ -271,6 +272,32 @@ scriptLaunchers[10776692342] = function(preferences)
         end
         return gameFire ~= nil and gameAim ~= nil
     end
+
+    local function equipmentSignature(state)
+        local parts = { tostring(state.MaxEquipped or 0) }
+        local pets = {}
+        for _, pet in ipairs(state.Pets or {}) do
+            table.insert(pets, table.concat({tostring(pet.Id), tostring(pet.Cash), tostring(pet.Boost), tostring(pet.NoSell), tostring(pet.Equipped)}, ":"))
+        end
+        table.sort(pets)
+        table.insert(parts, table.concat(pets, ","))
+        local equipped = {}
+        for _, id in ipairs(state.Equipped or {}) do table.insert(equipped, tostring(id)) end
+        table.sort(equipped)
+        table.insert(parts, table.concat(equipped, ","))
+        return table.concat(parts, "|")
+    end
+    connect(remotes.EggState.OnClientEvent, function(state)
+        if type(state) ~= "table" then return end
+        local signature = equipmentSignature(state)
+        if equipRequest then
+            confirmedEquipment = signature
+            equipRequest = nil
+        elseif confirmedEquipment ~= signature then
+            confirmedEquipment = nil
+        end
+    end)
+
     connect(remotes.HerdSpawn.OnClientEvent, function(entry)
         if type(entry) == "table" and entry.Id then entries[entry.Id] = entry end
     end)
@@ -364,35 +391,31 @@ scriptLaunchers[10776692342] = function(preferences)
         return best
     end
 
+
     local function equipmentReady()
         local state = Inventory.state
-        local equipped = {}
-        for _, id in ipairs(state.Equipped or {}) do equipped[id] = true end
-        local count, total, leastEquipped, bestUnequipped = 0, 0, math.huge, -math.huge
         local worst
         for _, pet in ipairs(state.Pets or {}) do
-            if pet.Animal and not pet.Boost then
-                total += 1
+            if pet.Animal and not pet.NoSell and not pet.Boost and not pet.Equipped
+                and not table.find(state.Equipped or {}, pet.Id) then
                 local cash = pet.Cash or Eggs.petCash(pet.Animal)
-                if pet.Equipped or equipped[pet.Id] then
-                    count += 1
-                    leastEquipped = math.min(leastEquipped, cash)
-                else
-                    bestUnequipped = math.max(bestUnequipped, cash)
-                    if not worst or cash < (worst.Cash or Eggs.petCash(worst.Animal)) then worst = pet end
-                end
+                if not worst or cash < (worst.Cash or Eggs.petCash(worst.Animal)) then worst = pet end
             end
         end
-        local required = math.min(total, state.MaxEquipped or 0)
-        return total == 0 or (count >= required and required > 0 and bestUnequipped <= leastEquipped), worst
+        local ready = #(state.Pets or {}) == 0 or confirmedEquipment == equipmentSignature(state)
+        return ready, worst
     end
 
     local function equipBest()
         if os.clock() < nextEquip then return end
-        nextEquip = os.clock() + 4
 
+        nextEquip = os.clock() + (preferences.autoSell and 1 or 4)
+        if equipRequest and os.clock() - equipRequest > 3 then equipRequest = nil end
         if preferences.autoEquip or preferences.autoSell then
-            if not equipmentReady() then Inventory.send("EquipBest") end
+            if not equipmentReady() and not equipRequest then
+                equipRequest = os.clock()
+                Inventory.send("EquipBest")
+            end
         end
         if preferences.autoEquipGun then
             local gun = bestGun()
@@ -422,9 +445,9 @@ scriptLaunchers[10776692342] = function(preferences)
         end
         if not preferences.autoSell or os.clock() < nextSale then return false end
         local ready, worst = equipmentReady()
-        if not ready then control.status = "Equipping best pets before selling"; return true end
+        if not ready then return false end
         if not worst then return false end
-        if worst.Equipped or table.find(Inventory.state.Equipped or {}, worst.Id) then return false end
+        if worst.NoSell or worst.Boost or worst.Equipped or table.find(Inventory.state.Equipped or {}, worst.Id) then return false end
         pendingSale = { id = worst.Id, deadline = os.clock() + 3 }
         gui:SetAttribute("LastSaleId", worst.Id)
         Inventory.send("Sell", worst.Id)
@@ -2447,7 +2470,7 @@ local function animalPage(parent, width)
         {"autoBoost", "Auto 2x click", "Click each training bonus target through its real button callback."},
         {"autoSnipe", "Auto snipe", "Use normal shots and pause for manual input and catch scenes."},
         {"autoEquip", "Auto equip best pets", "Use the game's Equip Best action after a catch."},
-        {"autoSell", "Auto sell unequipped", "Confirm Equip Best, then sell the lowest-income unequipped pets."},
+        {"autoSell", "Auto sell unequipped", "Accept the server's Equip Best selection and sell unprotected unequipped pets."},
         {"autoEquipGun", "Auto equip best gun", "Equip the strongest owned cash-shop gun."},
         {"autoBuyDummy", "Auto buy training dummy", "Buy the next affordable dummy upgrade with cash."},
         {"autoBuyGun", "Auto buy best gun", "Buy the best affordable cash-shop gun."},
