@@ -1,10 +1,602 @@
 -- Zeroh Script Hub. Run this standalone script in a Roblox client.
+-- BEGIN ZEROH ACCESS
+local zeroHAccess = (function()
+local KeyAccess = (function()
+local KeyAccess = {}
+KeyAccess.__index = KeyAccess
+
+KeyAccess.website = "https://zeroh-auth.pages.dev/"
+KeyAccess.myKeys = "https://zeroh-auth.pages.dev/#my-keys"
+KeyAccess.endpoint = "https://zeroh-auth-api.smvserprah.workers.dev/api/v1/validate"
+
+KeyAccess.messages = {
+    locked = "Enter your ZeroH key to continue.",
+    missing = "Paste the full key from My keys.",
+    checking = "Checking your key…",
+    accepted = "Key verified.",
+    rejected = "This key could not be accepted. Check My keys for expiry or renewal. If it is already active on another installation, contact support.",
+    expired = "Your access expired. Renew in My keys, then validate again.",
+    rateLimit = "Too many requests. Wait for the retry timer.",
+    offline = "The key service is temporarily unavailable. Try again in a moment.",
+    response = "The key service returned an unexpected response. Try again in a moment.",
+    storage = "Saved access could not be read or updated. Check storage and try again.",
+    remembered = "Your key is saved. Select Validate to check it.",
+    closed = "This session has ended.",
+}
+
+local RECHECK_MS = 120000
+local RETRY_MS = 3000
+
+local function uuidV4(value)
+    return type(value) == "string"
+        and #value == 36
+        and value:lower():match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x+$") ~= nil
+end
+
+local function cleanKey(value)
+    if type(value) ~= "string" or #value > 128 then return nil end
+    local key = value:match("^%s*(.-)%s*$")
+    if #key ~= 64 or not key:match("^ZH%-%x+%-%x+$") then return nil end
+    local prefix, secret = key:match("^ZH%-(%x+)%-(%x+)$")
+    if #prefix ~= 12 or #secret ~= 48 then return nil end
+    return key
+end
+
+local function findHeader(headers, expected)
+    if type(headers) ~= "table" then return nil end
+    for name, value in pairs(headers) do
+        if type(name) == "string" and name:lower() == expected then return value end
+    end
+end
+
+local function retryAt(deps, headers, now)
+    local value = findHeader(headers, "retry-after")
+    if type(value) == "string" or type(value) == "number" then
+        local seconds = tostring(value):match("^%s*(%d+)%s*$")
+        if seconds then return now + tonumber(seconds) * 1000 end
+        if deps.httpDate then
+            local ok, timestamp = pcall(deps.httpDate, value)
+            if ok and type(timestamp) == "number" then return math.max(now, timestamp) end
+        end
+    end
+    return now + 60000
+end
+
+function KeyAccess.new(deps)
+    return setmetatable({ deps = deps, status = "locked", retryAt = 0 }, KeyAccess)
+end
+
+function KeyAccess:_notify()
+    if self.deps.onChange then pcall(self.deps.onChange, self:view()) end
+end
+
+function KeyAccess:_lock(status)
+    local hadAccess = self.grant ~= nil
+    self.grant = nil
+    self.status = status
+    if hadAccess and self.deps.onLock then pcall(self.deps.onLock, status) end
+end
+
+function KeyAccess:view()
+    local now = self.deps.now()
+    local grant = self.grant
+    local remaining = grant and grant.expiresAt and math.max(0, grant.expiresAt - now)
+    local permitted = grant ~= nil and (remaining == nil or remaining > 0)
+    local status = remaining == 0 and "expired" or self.status
+    return {
+        status = status,
+        message = KeyAccess.messages[status],
+        busy = self.busy == true,
+        allowed = permitted,
+        kind = permitted and grant.kind or nil,
+        remainingMs = remaining,
+        retrySeconds = math.ceil(math.max(0, self.retryAt - now) / 1000),
+        hasRememberedKey = self.remembered ~= nil,
+        storageWarning = self.storageWarning == true,
+    }
+end
+
+function KeyAccess:_load()
+    if self.installationId then return end
+    local record = self.deps.load()
+    if record == nil then
+        local generated = self.deps.uuid()
+        assert(uuidV4(generated))
+        self.deps.save({ installationId = generated })
+        self.installationId = generated
+        return
+    end
+    assert(type(record) == "table" and uuidV4(record.installationId))
+    self.installationId = record.installationId
+    self.remembered = cleanKey(record.key)
+end
+
+function KeyAccess:_request(key)
+    local ok, response = pcall(self.deps.post, KeyAccess.endpoint, {
+        key = key,
+        installationId = self.installationId,
+    })
+    local now = self.deps.now()
+    if not ok or type(response) ~= "table" or type(response.status) ~= "number" then
+        return "offline", nil, now + RETRY_MS
+    end
+    if response.status == 429 then
+        return "rateLimit", nil, retryAt(self.deps, response.headers, now)
+    end
+    if response.status == 403 then return "rejected" end
+    if response.status >= 500 then return "offline", nil, now + RETRY_MS end
+    if response.status == 400 or response.status == 413 or response.status == 415 then
+        return "rejected"
+    end
+    if response.status ~= 200 then return "response", nil, now + RETRY_MS end
+    local body = response.body
+    if type(body) ~= "table" or body.valid ~= true then
+        return "response", nil, now + RETRY_MS
+    end
+    if body.kind == "lifetime" and body.expiresAt == nil and response.nullExpiry == true then
+        return "accepted", { kind = body.kind }
+    end
+    local expiry = body.expiresAt
+    if (body.kind ~= "free" and body.kind ~= "premium") or type(expiry) ~= "number"
+        or expiry ~= expiry or expiry == math.huge or expiry % 1 ~= 0 then
+        return "response", nil, now + RETRY_MS
+    end
+    if expiry <= now then return "expired" end
+    return "accepted", { kind = body.kind, expiresAt = expiry }
+end
+
+function KeyAccess:_validate(entered, remember, isRefresh)
+    if self.closed or self.busy or self.deps.now() < self.retryAt then return false end
+    self.busy = true
+    self.status = "checking"
+    self:_notify()
+    local loaded = pcall(function() self:_load() end)
+    if self.closed then return false end
+    local key = cleanKey(entered)
+    if entered == nil or entered == "" then key = isRefresh and self.key or self.remembered or self.key end
+    local status, grant, nextRetry = "storage", nil, nil
+    if loaded then
+        if key then
+            if self.key ~= key then self:_lock("checking") end
+            status, grant, nextRetry = self:_request(key)
+        else
+            status = "missing"
+        end
+    end
+    if self.closed then return false end
+    self.retryAt = nextRetry or 0
+    self.key = key
+    if grant then
+        self.status = status
+        self.grant = grant
+        self.nextCheck = self.deps.now() + RECHECK_MS
+    else
+        self.nextCheck = isRefresh and nextRetry and not self.usedRetry and math.max(nextRetry, self.deps.now() + RETRY_MS) or nil
+        self:_lock(status)
+    end
+    if not isRefresh and loaded then
+        local toStore = self.remembered
+        if remember == false then toStore = nil end
+        if remember == true and grant then toStore = key end
+        if toStore ~= self.remembered then
+            local saved = pcall(self.deps.save, { installationId = self.installationId, key = toStore })
+            self.storageWarning = not saved
+            if saved then self.remembered = toStore end
+        end
+    end
+    self.busy = false
+    if self.closed then return false end
+    self:_notify()
+    return self:view().allowed
+end
+
+function KeyAccess:validate(entered, remember)
+    if self.closed or self.busy or self.deps.now() < self.retryAt then return false end
+    self.usedRetry = false
+    return self:_validate(entered, remember, false)
+end
+
+function KeyAccess:restore()
+    if self.closed or self.busy or self.grant then return false end
+    self.busy = true
+    local ok = pcall(function() self:_load() end)
+    self.busy = false
+    if self.closed then return false end
+    self.status = not ok and "storage" or self.remembered and "remembered" or "locked"
+    self:_notify()
+    return ok
+end
+
+function KeyAccess:authorizeExecution()
+    if self.busy or self.deps.now() < self.retryAt or not self:view().allowed then return false end
+    self.usedRetry = false
+    return self:_validate(self.key, nil, true)
+end
+
+function KeyAccess:tick()
+    if self.closed then return end
+    local now = self.deps.now()
+    if self.grant and self.grant.expiresAt and self.grant.expiresAt <= now then
+        self:_lock("expired")
+        self.nextCheck = nil
+        self:_notify()
+    end
+    if self.nextCheck and self.nextCheck <= now and not self.busy then
+        self.usedRetry = self.grant == nil
+        self:_validate(self.key, nil, true)
+    end
+end
+
+function KeyAccess:close()
+    if self.closed then return end
+    self.closed = true
+    self.busy = false
+    self.key = nil
+    self.remembered = nil
+    self.nextCheck = nil
+    self:_lock("closed")
+    self:_notify()
+end
+
+return KeyAccess
+
+
+end)()
+-- Bundled with KeyAccess by build_roblox_preview.py.
+local Http = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local env = getgenv()
+if env.ZeroHAccessSession then env.ZeroHAccessSession:Destroy() end
+local oldHub = Players.LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("ZerohScriptHub")
+if oldHub then
+    local cleanup = oldHub:FindFirstChild("Cleanup connected tools")
+    if cleanup then pcall(function() cleanup:Invoke() end) end
+    oldHub:Destroy()
+end
+local session = {}
+local file = "ZeroH-access-v1.json"
+local gui = Instance.new("ScreenGui")
+gui.Name = "ZeroHKeyAccess"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 110
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+local Tween = game:GetService("TweenService")
+local palette = {"#251A35","#2C223C","#514160","#FFF2F6","#C4B4D0","#FFB0C8"}
+local choices = {
+    Aurora={"#24233D","#242A40","#434C69","#F3F4FF","#B1BCD8","#C4B9FF"},
+    Green={"#1A271E","#1D2B22","#3C5142","#EEF6ED","#B0C2B2","#BCEB94"},
+    Black={"#101010","#161616","#333333","#F3F3F3","#B0B0B0","#E6E6E6"},
+}
+pcall(function()
+    local settings = Http:JSONDecode(readfile("ZeroH-settings-"..tostring(Players.LocalPlayer.UserId)..".json"))
+    local saved = settings.hub and settings.hub.themeName
+    palette = choices[saved] or palette
+end)
+local colors = {}
+for i,hex in ipairs(palette) do colors[i] = Color3.fromHex(hex) end
+local function create(class,parent,props)
+    local item=Instance.new(class)
+    for name,value in pairs(props) do item[name]=value end
+    item.Parent=parent
+    return item
+end
+local function round(item,radius)
+    create("UICorner",item,{CornerRadius=UDim.new(0,radius)})
+end
+local root=create("Frame",gui,{
+    Name="ZeroH Key Screen",Size=UDim2.fromOffset(520,500),
+    AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),
+    BackgroundColor3=colors[1],BorderSizePixel=0,Active=true,ZIndex=50,
+})
+round(root,22)
+root.ClipsDescendants=true
+create("UIStroke",root,{Color=colors[3],Transparency=.15})
+create("UIGradient",root,{
+    Color=ColorSequence.new(colors[1]:Lerp(colors[2],.55),colors[1]),Rotation=105,
+})
+local scale=create("UIScale",root,{Scale=1})
+local function fit()
+    local size=root.Parent.AbsoluteSize
+    scale.Scale=math.min(1,math.max(.4,(size.X-28)/520),math.max(.4,(size.Y-28)/500))
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+task.defer(fit)
+local function text(name,caption,y,height,size,color)
+    return create("TextLabel",root,{
+        Name=name,Text=caption,Position=UDim2.fromOffset(30,y),Size=UDim2.new(1,-60,0,height),
+        BackgroundTransparency=1,TextColor3=color or colors[4],TextSize=size,
+        FontFace=Font.fromEnum(Enum.Font.GothamMedium),TextWrapped=true,
+        TextXAlignment=Enum.TextXAlignment.Center,
+    })
+end
+local horizon=create("Frame",root,{
+    Name="Sunset atmosphere",Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,205),
+    BackgroundColor3=colors[6],BackgroundTransparency=.88,BorderSizePixel=0,
+})
+create("UIGradient",horizon,{
+    Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.1),NumberSequenceKeypoint.new(1,1)}),
+    Rotation=90,
+})
+for i=1,3 do
+    local orbit=create("Frame",horizon,{
+        Name="Halo "..i,Size=UDim2.fromOffset(190+i*80,190+i*80),AnchorPoint=Vector2.new(.5,.5),
+        Position=UDim2.new(.5,0,0,106),BackgroundTransparency=1,
+    })
+    round(orbit,250)
+    create("UIStroke",orbit,{Color=colors[6],Thickness=1,Transparency=.86+i*.03})
+end
+for i=1,5 do
+    create("Frame",horizon,{
+        Name="Horizon line "..i,Position=UDim2.new(0,0,0,150+i*9),Size=UDim2.new(1,0,0,1),
+        BackgroundColor3=colors[6],BackgroundTransparency=.92,BorderSizePixel=0,
+    })
+end
+text("Brand","ZEROH  /  ACCESS",22,20,11,colors[5])
+local logoData = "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"
+local logoAsset
+pcall(function()
+    local alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local indices={}
+    for i=1,#alphabet do indices[alphabet:sub(i,i)]=i-1 end
+    local decoded={}
+    for i=1,#logoData,4 do
+        local a,b,c,d=logoData:sub(i,i),logoData:sub(i+1,i+1),logoData:sub(i+2,i+2),logoData:sub(i+3,i+3)
+        local packed=(indices[a] or 0)*262144+(indices[b] or 0)*4096+(indices[c] or 0)*64+(indices[d] or 0)
+        table.insert(decoded,string.char(math.floor(packed/65536)%256))
+        if c~="=" then table.insert(decoded,string.char(math.floor(packed/256)%256)) end
+        if d~="=" then table.insert(decoded,string.char(packed%256)) end
+    end
+    local path="ZeroH-monogram-v1.png"
+    writefile(path,table.concat(decoded))
+    local getAsset=getcustomasset or getsynasset
+    if getAsset then logoAsset=getAsset(path) end
+end)
+local emblem=create("ImageLabel",root,{
+    Name="ZH logo",Image=logoAsset or "",Size=UDim2.fromOffset(180,122),
+    AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,55),
+    BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,
+})
+if not logoAsset then
+    local fallback=text("ZH wordmark","ZH",68,85,58,colors[6])
+    fallback.FontFace=Font.fromEnum(Enum.Font.GothamBlack)
+end
+local title=text("Title","Unlock ZeroH.",184,42,34)
+title.FontFace=Font.fromEnum(Enum.Font.GothamBold)
+local status=text("Status","One key. Your whole workspace.",236,44,13,colors[5])
+local input=create("TextBox",root,{
+    Name="Key input",PlaceholderText="Paste your ZeroH key",Text="",ClearTextOnFocus=false,
+    TextTruncate=Enum.TextTruncate.AtEnd,TextColor3=colors[4],PlaceholderColor3=colors[5],
+    BackgroundColor3=colors[2],TextSize=14,FontFace=Font.fromEnum(Enum.Font.GothamMedium),
+    Size=UDim2.new(1,-88,0,52),Position=UDim2.fromOffset(44,302),
+})
+round(input,14)
+local inputBorder=create("UIStroke",input,{Color=colors[3],Transparency=.2})
+local function animate(item,values)
+    Tween:Create(item,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),values):Play()
+end
+input.Focused:Connect(function() animate(inputBorder,{Color=colors[6]}) end)
+input.FocusLost:Connect(function() animate(inputBorder,{Color=colors[3]}) end)
+local actions=create("Frame",root,{
+    Name="Key actions",Size=UDim2.new(1,-88,0,48),Position=UDim2.fromOffset(44,368),BackgroundTransparency=1,
+})
+local function action(name,caption,left,primary,callback)
+    local b=create("TextButton",actions,{
+        Name=name,Text=caption,Size=UDim2.new(.5,-6,1,0),Position=UDim2.new(left and 0 or .5,left and 0 or 6,0,0),
+        TextSize=13,FontFace=Font.fromEnum(Enum.Font.GothamBold),
+        TextColor3=primary and colors[1] or colors[4],BackgroundColor3=primary and colors[6] or colors[2],
+        AutoButtonColor=false,BorderSizePixel=0,
+    })
+    round(b,14)
+    local pressScale=create("UIScale",b,{Scale=1})
+    b.MouseButton1Down:Connect(function() animate(pressScale,{Scale=.97}) end)
+    b.MouseButton1Up:Connect(function() animate(pressScale,{Scale=1}) end)
+    if primary then
+        create("UIGradient",b,{
+            Color=ColorSequence.new(colors[6]:Lerp(Color3.new(1,1,1),.2),colors[6]),Rotation=25,
+        })
+        create("UIStroke",b,{Color=colors[6],Thickness=1,Transparency=.2})
+    end
+    if not primary then create("UIStroke",b,{Color=colors[3],Transparency=.25}) end
+    b.MouseEnter:Connect(function() animate(b,{BackgroundTransparency=.15}) end)
+    b.MouseLeave:Connect(function() animate(b,{BackgroundTransparency=0});animate(pressScale,{Scale=1}) end)
+    b.Activated:Connect(function(...) task.spawn(callback,...) end)
+    return b
+end
+local hint=text("Link status","Remembered on this device.",435,18,11,colors[5])
+local link=create("TextBox",root,{
+    Name="Key website",Text=KeyAccess.website,TextEditable=false,ClearTextOnFocus=false,
+    TextColor3=colors[5],FontFace=Font.fromEnum(Enum.Font.Gotham),TextSize=11,
+    BackgroundTransparency=1,Size=UDim2.new(1,-60,0,20),Position=UDim2.fromOffset(30,464),Visible=false,
+})
+local function showWebsite(url)
+    link.Text=url
+    link.Visible=true
+    if type(setclipboard)=="function" and pcall(setclipboard,url) then
+        hint.Text="Link copied. Open it in your browser."
+    else hint.Text="Copy the address below into your browser." end
+end
+local gate
+local validate
+local function update(view)
+    if session.closed then return end
+    gui:SetAttribute("AccessStatus",view.status)
+    gui:SetAttribute("AccessAllowed",view.allowed)
+    root.Visible=not view.allowed
+    if session.shield then session.shield.Visible=root.Visible end
+    status.Text=view.message
+    if view.storageWarning then status.Text ..= " Your key could not be saved." end
+    if validate then
+        validate.Text=view.busy and "Checking..." or view.retrySeconds>0 and "Wait "..view.retrySeconds.."s" or "Validate Key"
+        validate.Interactable=not view.busy and view.retrySeconds==0
+    end
+    if session.hub and session.hub.Parent then
+        session.hub:SetAttribute("AccessAllowed",view.allowed)
+        session.hub:SetAttribute("AccessKind",view.kind)
+        session.hub:SetAttribute("AccessRemainingSeconds",view.remainingMs and math.ceil(view.remainingMs/1000))
+    end
+end
+local transport = request or http_request or (syn and syn.request)
+local transportBusy = false
+gate = KeyAccess.new({
+    now = function() return DateTime.now().UnixTimestampMillis end,
+    uuid = function() return Http:GenerateGUID(false) end,
+    load = function()
+        assert(type(readfile) == "function" and type(writefile) == "function" and type(isfile) == "function")
+        if not isfile(file) then return nil end
+        return Http:JSONDecode(readfile(file))
+    end,
+    save = function(record)
+        local encoded = Http:JSONEncode(record)
+        writefile(file, encoded)
+        assert(readfile(file) == encoded)
+    end,
+    post = function(url, fields)
+        assert(type(transport) == "function")
+        assert(not transportBusy)
+        transportBusy = true
+        local done, response = false, nil
+        task.spawn(function()
+            local ok, result = pcall(transport, {
+                Url = url, Method = "POST", Headers = { ["Content-Type"] = "application/json" },
+                Body = Http:JSONEncode(fields), Timeout = 12,
+            })
+            if ok then response = result end
+            gui:SetAttribute("ValidationHttpStatus",ok and type(result)=="table" and result.StatusCode or 0)
+            gui:SetAttribute("ValidationTransportCompleted",true)
+            transportBusy = false
+            done = true
+        end)
+        local deadline = os.clock() + 13
+        repeat task.wait(.05) until done or session.closed or os.clock() >= deadline
+        assert(done and type(response) == "table")
+        local body
+        if type(response.Body) == "string" and #response.Body <= 4096 then
+            local ok, decoded = pcall(Http.JSONDecode, Http, response.Body)
+            if ok then body = decoded end
+        end
+        return { status = response.StatusCode, body = body, headers = response.Headers,
+            nullExpiry = type(response.Body) == "string" and response.Body:match('"expiresAt"%s*:%s*null%s*[,}]') ~= nil }
+    end,
+    httpDate = function(value)
+        local months = {Jan=1,Feb=2,Mar=3,Apr=4,May=5,Jun=6,Jul=7,Aug=8,Sep=9,Oct=10,Nov=11,Dec=12}
+        local d,m,y,h,n,s = tostring(value):match("^%a+, (%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT$")
+        if d and months[m] then return DateTime.fromUniversalTime(tonumber(y),months[m],tonumber(d),tonumber(h),tonumber(n),tonumber(s)).UnixTimestampMillis end
+    end,
+    onChange = update,
+    onLock = function()
+        if session.hub and session.hub.Parent then
+            local cleanup = session.hub:FindFirstChild("Cleanup connected tools")
+            if cleanup then pcall(function() cleanup:Invoke(true) end) end
+            local area = session.hub:FindFirstChild("Safe area")
+            local hubPanel = area and area:FindFirstChild("Glass hub")
+            if hubPanel then hubPanel.Visible = true end
+        end
+    end,
+})
+validate = action("Validate","Validate Key",true,true,function()
+    local entered=input.Text
+    input.Text=""
+    gate:validate(entered,true)
+end)
+action("Get Key","Get Key",false,false,function() showWebsite(KeyAccess.website) end)
+function session:Guard()
+    local allowed = gate:authorizeExecution()
+    update(gate:view())
+    return allowed and not self.closed
+end
+function session:IsAllowed()
+    return not self.closed and gate:view().allowed
+end
+function session:Logo()
+    return logoAsset or ""
+end
+function session:SetTheme(theme)
+    local values={theme.panel,theme.surface,theme.border,theme.ink,theme.muted,theme.accent}
+    local items=root:GetDescendants()
+    table.insert(items,root)
+    if self.shield then table.insert(items,self.shield) end
+    for _,item in ipairs(items) do
+        for index,previous in ipairs(colors) do
+            if item:IsA("GuiObject") and item.BackgroundColor3==previous then item.BackgroundColor3=values[index] end
+            if (item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox")) and item.TextColor3==previous then item.TextColor3=values[index] end
+            if item:IsA("UIStroke") and item.Color==previous then item.Color=values[index] end
+        end
+    end
+    for index,value in ipairs(values) do colors[index]=value end
+end
+function session:Attach(hub, panel)
+    self.hub = hub
+    local shield = Instance.new("Frame")
+    shield.Name = "Key access shield"
+    shield.Size = UDim2.fromScale(1,1)
+    shield.BackgroundColor3 = root.BackgroundColor3
+    shield.BackgroundTransparency = .04
+    shield.Active = true
+    shield.ZIndex = 50
+    shield.Parent = panel
+    self.shield = shield
+    root.Parent = shield
+    root.Position = UDim2.new(.5, 0, .5, 0)
+    panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+    task.defer(fit)
+    local badge = Instance.new("TextButton")
+    badge.Name = "Access remaining"
+    badge.Size = UDim2.fromOffset(155, 22)
+    badge.Position = UDim2.new(.5, -77, 0, 38)
+    badge.BackgroundTransparency = 1
+    badge.TextColor3 = Color3.fromRGB(240, 196, 222)
+    badge.Font = Enum.Font.GothamMedium
+    badge.TextSize = 11
+    badge.Parent = panel
+    badge.Activated:Connect(function() showWebsite(KeyAccess.myKeys); badge.Text="Renewal link copied" end)
+    self.badge = badge
+    hub.Destroying:Connect(function() self:Destroy() end)
+end
+function session:Destroy()
+    if self.closed then return end
+    self.closed = true
+    gate:close()
+    if self.hub and self.hub.Parent then
+        local cleanup = self.hub:FindFirstChild("Cleanup connected tools")
+        if cleanup then pcall(function() cleanup:Invoke() end) end
+        self.hub:Destroy()
+    end
+    gui:Destroy()
+    if self.shield and self.shield.Parent then self.shield:Destroy() end
+    if root.Parent then root:Destroy() end
+    if env.ZeroHAccessSession == self then env.ZeroHAccessSession = nil end
+end
+env.ZeroHAccessSession = session
+gate:restore()
+if gate:view().hasRememberedKey then task.spawn(function() gate:validate(nil, true) end) end
+task.spawn(function()
+    while not session.closed do
+        gate:tick()
+        local view = gate:view()
+        update(view)
+        if session.shield then session.shield.Visible = root.Visible end
+        if session.badge then
+            session.badge.Text = view.allowed and (view.kind == "lifetime" and "Lifetime access" or
+                string.format("%s · %dh %02dm", view.kind, math.floor((view.remainingMs or 0)/3600000), math.floor((view.remainingMs or 0)/60000)%60)) or "Renew access"
+        end
+        task.wait(1)
+    end
+end)
+while not session.closed and not gate:view().allowed do task.wait(.1) end
+return session
+
+end)()
+-- END ZEROH ACCESS
+if zeroHAccess.closed then return end
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
+-- Retain the hub owner across UI callbacks; callback execution states are temporary.
+local hubExecutionState = getfenv().STATE
 
 local player = Players.LocalPlayer
 if not player then
@@ -905,7 +1497,7 @@ scriptLaunchers[10776692342] = function(preferences)
     cleanupButton.Name = "Cleanup connected tools"
     cleanupButton.OnInvoke = control.cleanup
     cleanupButton.Parent = gui
-    local liveState = getfenv().STATE
+    local liveState = hubExecutionState
     if liveState and type(liveState.onCleanup) == "function" then liveState.onCleanup(control.cleanup) end
     worker = task.spawn(function()
         while control.active do
@@ -1321,7 +1913,7 @@ scriptLaunchers[10773229738] = function()
 	-- ZeroH Hub - Basketball Duels, verified against place version 452.
 	-- Interface follows the ZeroH universal hub's sunset-glass design system.
 	local env = getgenv()
-	local STATE = getfenv().STATE
+	local STATE = hubExecutionState or getfenv().STATE
 	local saved={}
 	if env.ZeroHAutoGreen then
 	    for _,key in ipairs({"enabled","usePercentage","percentage","autoBlock","autoSteal","stealInterval","defenseRange","preserveFakes","jumpersOnly","showHUD","timingOffset","autoDribble","dribbleInterval"}) do
@@ -1631,6 +2223,120 @@ if currentOutsideCatalog then
 	table.insert(profiles, currentProfile)
 end
 
+-- Public Roblox metadata snapshot, 2026-12-05. Visits are total plays.
+local catalogVisits = {
+	[10563114921] = 12515455924,
+	[994732206] = 65822190802,
+	[1686885941] = 90054350567,
+	[383310974] = 45613149171,
+	[10766972131] = 574182700,
+	[7326934954] = 30803114399,
+	[7660436108] = 178752691,
+	[6035872082] = 19617631951,
+	[3317771874] = 2740354081,
+	[6701277882] = 4851720188,
+	[3183403065] = 2722047365,
+	[66654135] = 32580758154,
+	[5569032992] = 8136314150,
+	[5750914919] = 5209307575,
+	[10765288803] = 516909349,
+	[10773618503] = 144190355,
+	[10778869268] = 36968887,
+	[10629695169] = 78934200,
+	[601130232] = 4733642072,
+	[3508322461] = 8102319173,
+	[2711375305] = 8433446305,
+	[5361032378] = 2339679896,
+	[4658598196] = 1271716847,
+	[6739698191] = 1789119063,
+	[5203828273] = 11438899718,
+	[10775182046] = 46442919,
+	[3647333358] = 9569499573,
+	[3808081382] = 19752152750,
+	[1451439645] = 4134503966,
+	[7529591378] = 180184429,
+	[6331902150] = 6013039915,
+	[10774784939] = 31004946,
+	[10772066587] = 121076919,
+	[4778845442] = 6288732258,
+	[10774071683] = 20341556,
+	[10770526777] = 52786630,
+	[6931042565] = 4223160990,
+	[2668101271] = 3803098605,
+	[7709344486] = 74652670443,
+	[10770604649] = 73478023,
+	[10770730129] = 116126285,
+	[4839802560] = 4181296331,
+	[1202096104] = 3494643783,
+	[8172250815] = 58126857,
+	[10773416193] = 46309222,
+	[0] = 0,
+	[10155360168] = 394097999,
+	[10701622575] = 34838306,
+	[10774051115] = 39533240,
+	[8178086002] = 219605822,
+	[10774303559] = 21399617,
+	[10762636904] = 185228278,
+	[3240075297] = 9055920292,
+	[703124385] = 29555012277,
+	[7436755782] = 36044155622,
+	[9167377564] = 467685936,
+	[2619619496] = 11884236299,
+	[1831550657] = 2327879848,
+	[7671049560] = 1071058362,
+	[5995470825] = 1466409093,
+	[10769851460] = 52590390,
+	[10769671316] = 211031906,
+	[10773149360] = 49221211,
+	[0] = 0,
+	[10764627709] = 338764755,
+	[10771421858] = 397453239,
+	[7089588429] = 722167258,
+	[10775759810] = 14431198,
+	[10774759040] = 7455025,
+	[10740316645] = 44915440,
+	[10773487349] = 30720002,
+	[10773971368] = 21948436,
+	[10771053183] = 30253197,
+	[4777817887] = 6573720631,
+	[9469309118] = 12654420,
+	[574085635] = 4813,
+	[9978329815] = 625437447,
+	[5595353122] = 166942395,
+	[10775016983] = 27949068,
+	[10774810800] = 57959112,
+	[2936053166] = 2423298373,
+	[10771533429] = 22706913,
+	[10769941703] = 61775434,
+	[7018190066] = 6690575618,
+	[10771881861] = 34538869,
+	[9584852943] = 6769171329,
+	[4342047058] = 647335606,
+	[10775160561] = 13041669,
+	[1176784616] = 5115384014,
+	[10222476236] = 108100009,
+	[10733617110] = 86841050,
+	[7554119808] = 546834904,
+	[10774497765] = 15138532,
+	[10638886777] = 74077162,
+	[10004244222] = 1989805168,
+	[6765805766] = 1371880063,
+	[9796898051] = 105459596,
+	[3310460039] = 4830646129,
+	[88070565] = 10184438839,
+	[65241] = 4574156551,
+	[10776342404] = 587820,
+	[10776692342] = 25969916,
+	[10780094796] = 638714,
+	[10773229738] = 31375389,
+	[10765771014] = 12208,
+	[10626746750] = 2243455,
+	[10495391267] = 10493784,
+	[10741302505] = 10261929,
+	[10268960646] = 50102328,
+}
+for _, profile in ipairs(profiles) do profile.visits = catalogVisits[profile.universeId] end
+
 local genres = { "All genres" }
 local seenGenres = {}
 for _, profile in ipairs(profiles) do
@@ -1650,22 +2356,25 @@ local function color(hex)
 	return Color3.fromHex(hex)
 end
 
-local theme = {
-	panel = color("#252238"),
-	deep = color("#151727"),
-	surface = color("#262638"),
-	border = color("#464258"),
-	ink = color("#F1F3FF"),
-	muted = color("#9CA9C8"),
-	accent = color("#FFC2B2"),
-	selected = color("#55405D"),
-	sidebar = color("#171624"),
+local dock = {
+    palettes = {
+        ["Vice Sunset"] = { panel="#251A35",deep="#161327",surface="#2C223C",border="#514160",ink="#FFF2F6",muted="#C4B4D0",accent="#FFB0C8",selected="#4D2D4C",sidebar="#21192F" },
+        Aurora = { panel="#24233D",deep="#111525",surface="#242A40",border="#434C69",ink="#F3F4FF",muted="#B1BCD8",accent="#C4B9FF",selected="#39334F",sidebar="#181D31" },
+        Green = { panel="#1A271E",deep="#0E1510",surface="#1D2B22",border="#3C5142",ink="#EEF6ED",muted="#B0C2B2",accent="#BCEB94",selected="#2D4026",sidebar="#17201A" },
+        Black = { panel="#101010",deep="#050505",surface="#161616",border="#333333",ink="#F3F3F3",muted="#B0B0B0",accent="#E6E6E6",selected="#292929",sidebar="#101010" },
+    },
+    utilities = { antiIdle=false, infiniteJump=false },
+    connections = {}, metadataStatus = "Play counts updated 5 Dec 2026",
+    universalStatus = {}, section = "Shooting",
 }
+local theme = {}
+for key, hex in pairs(dock.palettes["Vice Sunset"]) do theme[key] = color(hex) end
 
 local state = {
 	page = "Game library",
 	genre = "All genres",
-	sort = "Popular",
+	sort = "Most plays",
+	themeName = "Vice Sunset",
 	query = "",
 	favorites = {},
 	appearance = "Glass",
@@ -1739,14 +2448,17 @@ local restoredSettings = type(cachedSettings) == "table" and cachedSettings.vers
 	and cachedSettings.userId == player.UserId and cachedSettings or readSettings() or {}
 mergeSettings(state, restoredSettings.hub)
 local allowedPages = {
-	["Game library"] = true, Overview = true, Favorites = true, Universal = true,
+	["Game library"] = true, ["Universal scripts"] = true, Overview = true, Favorites = true, Universal = true,
 	["Basketball Duels"] = true, ["Throw Food Tools"] = true, ["Mining tools"] = true,
-	Editor = true, Settings = true, ["Ragdoll Soccer"] = true, ["Snipe For Animals"] = true,
+	Editor = true, Settings = true, ["Session tools"] = true, ["Ragdoll Soccer"] = true, ["Snipe For Animals"] = true,
 }
 if not allowedPages[state.page] then state.page = "Game library" end
 if state.appearance ~= "Glass" and state.appearance ~= "Solid" then state.appearance = "Glass" end
 if state.reopen ~= "Last page" and state.reopen ~= "Game library" and state.reopen ~= "Overview" then state.reopen = "Last page" end
-if state.sort ~= "Popular" and state.sort ~= "Name A-Z" and state.sort ~= "Favorites first" then state.sort = "Popular" end
+if state.sort == "Popular" then state.sort = "Most plays" end
+if not table.find({ "Most plays", "Name A-Z", "Favorites first" }, state.sort) then state.sort = "Most plays" end
+if not dock.palettes[state.themeName] then state.themeName = "Vice Sunset" end
+for key, hex in pairs(dock.palettes[state.themeName]) do theme[key] = color(hex) end
 if not table.find(genres, state.genre) then state.genre = "All genres" end
 if not table.find({ "8", "16", "24", "32" }, state.universal.walkSpeed) then state.universal.walkSpeed = "16" end
 if not table.find({ "25", "50", "75", "100" }, state.universal.jumpPower) then state.universal.jumpPower = "50" end
@@ -1850,29 +2562,40 @@ local function label(parent, text, size, weight, ink)
 	})
 end
 
-local function button(parent, name, text, callback, selected, quiet)
-	local control = decorate(make("TextButton", parent, {
-		Name = name,
-		Text = text,
-		TextColor3 = selected and theme.accent or theme.ink,
-		FontFace = Font.fromEnum(Enum.Font.GothamMedium),
-		TextSize = 13,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		AutoButtonColor = true,
-		BackgroundColor3 = selected and theme.selected or theme.surface,
-		BorderSizePixel = 0,
-	}), 9, not quiet and theme.border or nil)
-	control.Activated:Connect(callback)
-	local rest = quiet and 1 or 0.14
-	control.BackgroundTransparency = rest
-	control.AutoButtonColor = not quiet
-	control.MouseEnter:Connect(function()
-		tween(control, 0.18, { BackgroundTransparency = quiet and 0.65 or 0 })
-	end)
-	control.MouseLeave:Connect(function()
-		tween(control, 0.22, { BackgroundTransparency = rest })
-	end)
-	return control
+
+local function button(parent,name,text,callback,selected,quiet)
+    local binary=text=="On" or text=="Off"
+    local control=decorate(make("TextButton",parent,{
+        Name=name,Text=binary and "" or text,TextColor3=selected and theme.deep or theme.ink,
+        FontFace=Font.fromEnum(Enum.Font.GothamMedium),TextSize=12,
+        TextTruncate=Enum.TextTruncate.AtEnd,AutoButtonColor=false,
+        BackgroundColor3=selected and theme.accent or theme.surface,BorderSizePixel=0,
+    }),12,not quiet and not binary and theme.border or nil)
+    control.Activated:Connect(function(...)
+        if zeroHAccess:IsAllowed() then task.spawn(callback,...) end
+    end)
+    local rest=(quiet or binary) and 1 or 0
+    control.BackgroundTransparency=rest
+    if binary then
+        control:SetAttribute("ToggleState",text=="On")
+        local track=decorate(frame(control,"Switch track",text=="On" and theme.accent or theme.border),12)
+        track.Size=UDim2.fromOffset(38,24);track.AnchorPoint=Vector2.new(.5,.5);track.Position=UDim2.fromScale(.5,.5)
+        local thumb=decorate(frame(track,"Thumb",text=="On" and theme.deep or theme.ink),9)
+        thumb.Size=UDim2.fromOffset(18,18);thumb.Position=UDim2.fromOffset(text=="On" and 19 or 3,3)
+    end
+    if name:match("^Reset") or name:match("^Disable") or name:match("^Unload") then
+        make("UISizeConstraint",control,{MaxSize=Vector2.new(200,48)})
+    end
+    control.MouseEnter:Connect(function()
+        if not binary then
+            tween(control,.14,{BackgroundTransparency=quiet and .7 or 0,
+                BackgroundColor3=(selected and theme.accent or theme.surface):Lerp(theme.ink,.05)})
+        end
+    end)
+    control.MouseLeave:Connect(function()
+        if not binary then tween(control,.18,{BackgroundTransparency=rest,BackgroundColor3=selected and theme.accent or theme.surface}) end
+    end)
+    return control
 end
 
 local function position(object, x, y, width, height)
@@ -1922,12 +2645,11 @@ local function icon(parent, key, x, y, ink)
 end
 
 local function playCount(count)
-	if count >= 1e6 then
-		return ("%.1fM playing"):format(count / 1e6)
-	elseif count >= 1e3 then
-		return ("%.1fK playing"):format(count / 1e3)
-	end
-	return ("%d playing"):format(count)
+    if type(count) ~= "number" then return "Plays unavailable" end
+    if count >= 1e9 then return ("%.1fB plays"):format(count/1e9) end
+    if count >= 1e6 then return ("%.1fM plays"):format(count/1e6) end
+    if count >= 1e3 then return ("%.1fK plays"):format(count/1e3) end
+    return ("%d plays"):format(count)
 end
 
 local function profileIcon(parent, profile, x, y)
@@ -1982,18 +2704,24 @@ local screen = make("ScreenGui", playerGui, {
 	ResetOnSpawn = false,
 	ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 	SafeAreaCompatibility = Enum.SafeAreaCompatibility.None,
-	DisplayOrder = 10,
+	DisplayOrder = 100,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
 
 if game.GameId == 10776692342 then screen:SetAttribute("UiRole", "Always") end
-local runtimeState = getfenv().STATE
+local runtimeState = hubExecutionState
 if runtimeState and type(runtimeState.onCleanup) == "function" then
     runtimeState.onCleanup(function() if screen.Parent then screen:Destroy() end end)
 end
 screen:SetAttribute("CatalogCount", catalogCount)
 local cleanupTools = make("BindableFunction", screen, { Name = "Cleanup connected tools" })
-cleanupTools.OnInvoke = function()
+cleanupTools.OnInvoke = function(preserveHub)
+    screen:SetAttribute("AnimalSniperLoaded",false)
+    screen:SetAttribute("SoccerLoaded",false)
+    screen:SetAttribute("BasketballLoaded",false)
+    if dock.stopFood then dock.stopFood() end
+    if preserveHub and dock.resetUtilities then dock.resetUtilities()
+    elseif dock.cleanup then dock.cleanup() end
     flushSettings()
     if animalControl then animalControl.cleanup(); animalControl=nil end
     if soccerControl then soccerControl.cleanup(); soccerControl=nil end
@@ -2006,7 +2734,7 @@ end
 local viewport = frame(screen, "Safe area")
 viewport.Size = UDim2.fromScale(1, 1)
 
-local panel = decorate(frame(viewport, "Glass hub", Color3.new(1, 1, 1)), 20, color("#55658F"))
+local panel = decorate(frame(viewport, "Glass hub", Color3.new(1, 1, 1)), 26, theme.border)
 panel.Active = true
 panel.Visible = false
 panel.ClipsDescendants = true
@@ -2140,7 +2868,7 @@ local function dialog(name, description, details, options)
 		primary.Size = UDim2.new(1, stacked and 0 or -74, 0, 44)
 		primary.TextSize = 12
 	end
-	local done = button(actions, "Close dialog", "Close", closeDialog, not primary)
+	local done = button(actions, "Close dialog", options and options.cancelLabel or "Close", closeDialog, not primary)
 	done.Size = primary and not stacked and UDim2.fromOffset(66, 44) or UDim2.new(1, 0, 0, 44)
 	done.AnchorPoint = Vector2.new(1, 0)
 	done.Position = UDim2.new(1, 0, 0, stacked and 52 or 0)
@@ -2174,7 +2902,7 @@ local function teleportAction(profile)
 			joinPromptOpen = true
 			control.Text = "Opening Roblox..."
 			local ok = pcall(function()
-				TeleportService:PromptExperienceDetailsAsync(player, profile.universeId)
+				TeleportService:Teleport(profile.placeId, player)
 			end)
 			joinPromptOpen = false
 			if isCurrent() and control:IsDescendantOf(screen) then
@@ -2189,48 +2917,19 @@ local function teleportAction(profile)
 end
 
 local function showProfile(profile)
-    if profile.universeId == 10776692342 then
-        dialog(profile.name, "Training, target selection and cash upgrades.", "Snipe For Animals", {
-            action = game.GameId == 10776692342 and {label = "Open Snipe For Animals", activate = function() openAnimalTools(false) end} or teleportAction(profile),
-        })
+    local status = supportStatus(profile)
+    local metadata = profile.genre .. " / " .. playCount(profile.visits)
+    if profile ~= currentProfile then
+        dialog("Teleport to " .. profile.name .. "?", "Leave this experience and join " .. profile.name .. "?",
+            metadata .. " / " .. status, { action=teleportAction(profile), cancelLabel="Cancel" })
         return
     end
-    if profile.universeId == 10780094796 then
-        dialog(profile.name, "Ball tracking and camera controls.", "Ragdoll Soccer", {
-            action = game.GameId == 10780094796 and { label = "Open Ragdoll Soccer", activate = function() openSoccerTools(false) end } or teleportAction(profile),
-        })
-        return
-    end
-    if profile.universeId == 10773229738 then
-        dialog(profile.name, "Game controls share your ZeroH workspace.", "Basketball Duels", {
-            action = profile == currentProfile and { label = "Open Basketball Duels", activate = function() openBasketballTools(false) end } or teleportAction(profile),
-        })
-        return
-    end
-	if profile.id == "10766972131" then
-		dialog(profile.name, "Open game-specific controls in this experience.", "Live tools", {
-			action = { label = "Open game tools", activate = openFoodMock },
-			secondaryAction = profile ~= currentProfile and teleportAction(profile) or nil,
-		})
-		return
-	end
-	if profile == miningProfile then
-		dialog(profile.name, "Track ore, check upgrade costs, and set a sell threshold.", "Mining companion", {
-			action = { label = "Open mining tools", activate = openMiningTools },
-		})
-		return
-	end
-	local status = supportStatus(profile)
-	local savedMatch = status == "Supported" and "\nSaved script match. Hub launch unavailable." or ""
-	if profile == currentProfile then
-		dialog(profile.name, "You're in this game." .. savedMatch, supportStyles[status].detail)
-		return
-	end
-
-	local description = profile.genre .. " / " .. playCount(profile.players) .. savedMatch
-	dialog(profile.name, description, supportStyles[status].detail, {
-		action = teleportAction(profile),
-	})
+    local available = dock.canLaunch and dock.canLaunch(profile)
+    dialog(profile.name, available and "Your game controls open in this ZeroH workspace."
+        or (status=="Supported" and "Saved-script match. No bundled launcher is available." or "No game-specific script is available yet."),
+        metadata .. " / " .. status, available and {
+            action={label="Open game controls",activate=function() dock.launchGame(profile,false) end}
+        } or nil)
 end
 
 local channelUrl = "https://www.youtube.com/@zeroh.scripts"
@@ -2291,16 +2990,13 @@ drawerShade.Activated:Connect(function()
 end)
 
 local navItems = {
-	{ "Overview", "home" },
-	{ "Game library", "library" },
-	{ "Favorites", "star" },
-	{ "Universal", "sliders" },
-	{ "Basketball Duels", "sliders" },
-    { "Ragdoll Soccer", "sliders" },
-    { "Snipe For Animals", "sliders" },
-	{ "Editor", "editor" },
-	{ "Settings", "settings" },
+    { "Game library", "library", "Library" },
+    { "Game controls", "sliders", "Game tools" },
+    { "Startup", "sliders", "Startup" },
+    { "Universal scripts", "key", "Universal" },
+    { "More", "menu", "More" },
 }
+
 local browseHeading = label(navigation, "BROWSE", 10, Enum.Font.GothamBold, theme.muted)
 local toolsHeading = label(navigation, "TOOLS", 10, Enum.Font.GothamBold, theme.muted)
 local shortcut = label(sidebar, "Right Shift to hide", 11, nil, theme.muted)
@@ -2308,6 +3004,16 @@ for _, item in ipairs(navItems) do
 	local page = item[1]
 	local control = button(navigation, page, "", function()
 		setDrawer(false)
+        if page == "More" then dock.openMore(); return end
+        if page == "Game controls" then
+            if currentProfile and dock.canLaunch(currentProfile) then
+                dock.navigate(currentProfile.universeId==10776692342 and "Snipe For Animals" or
+                    currentProfile.universeId==10780094796 and "Ragdoll Soccer" or
+                    currentProfile.universeId==10773229738 and "Basketball Duels" or
+                    currentProfile==miningProfile and "Mining tools" or "Throw Food For Animals")
+            else dialog("Game tools", "This experience does not have a bundled game script yet.") end
+            return
+        end
 		if state.page == page then
 			return
 		end
@@ -2319,13 +3025,13 @@ for _, item in ipairs(navItems) do
 	local selection = decorate(frame(control, "Selection", theme.selected), 9)
 	selection.Size = UDim2.fromScale(1, 1)
 	selection.BackgroundTransparency = 0.12
-	decorate(position(frame(selection, "Accent", theme.accent), 0, 12, 3, 20), 2)
-	icon(control, item[2], 12, 12, theme.muted)
-	position(label(control, page, 13, Enum.Font.GothamBold), 40, 0, 112, 44)
+	decorate(position(frame(selection, "Accent", theme.accent), 24, 50, 40, 2), 1)
+	icon(control, item[2], 34, 7, theme.muted)
+	position(label(control, item[3], 11, Enum.Font.GothamMedium), 4, 29, 84, 18)
 end
 
 local function appearance()
-	panel.BackgroundTransparency = state.appearance == "Glass" and 0.18 or 0
+	panel.BackgroundTransparency = 0
 end
 
 local function addRow(parent, name, height, order)
@@ -2335,162 +3041,336 @@ local function addRow(parent, name, height, order)
 	return row
 end
 
-local function matchProfiles(onlyFavorites)
-	local results = {}
-	local query = string.lower(state.query:match("^%s*(.-)%s*$"))
-	for _, profile in ipairs(profiles) do
-		local searchable = string.lower(profile.name .. " " .. profile.genre)
-		local include
-		if onlyFavorites then
-			include = state.favorites[profile.id]
-		else
-			include = (state.genre == "All genres" or state.genre == profile.genre)
-				and string.find(searchable, query, 1, true) ~= nil
-		end
-		if include then
-			table.insert(results, profile)
-		end
-	end
-	if onlyFavorites then
-		return results
-	end
-	if state.sort == "Name A-Z" then
-		table.sort(results, function(a, b)
-			return a.name < b.name
-		end)
-	elseif state.sort == "Favorites first" then
-		table.sort(results, function(a, b)
-			local aFavorite = state.favorites[a.id] == true
-			local bFavorite = state.favorites[b.id] == true
-			if aFavorite ~= bFavorite then
-				return aFavorite
-			end
-			return a.name < b.name
-		end)
-	end
-	-- Keep the current game pinned, then preserve the selected sort in each group.
-	local ordered, remaining = {}, {}
-	if currentProfile and table.find(results, currentProfile) then
-		table.insert(ordered, currentProfile)
-	end
-	for _, profile in ipairs(results) do
-		if profile ~= currentProfile then
-			local group = (profile == miningProfile or supportStatus(profile) == "Supported") and ordered or remaining
-			table.insert(group, profile)
-		end
-	end
-	table.move(remaining, 1, #remaining, #ordered + 1, ordered)
-	return ordered
+
+-- Dock shell: one shared theme for the hub and all integrated game pages.
+brand.Parent=header
+brandTitle.Parent=header
+brandTitle.Text="ZEROH"
+brandTitle.Font=Enum.Font.GothamBold
+make("ImageLabel",brand,{Name="ZH logo",Image=zeroHAccess:Logo(),Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})
+dock.themeButton=button(header,"Choose theme",state.themeName,function() dock.openThemes() end)
+dock.themeButton.TextSize=11
+
+function dock.navigate(page)
+    closeDialog()
+    state.page=page
+    menu=nil
+    render(true)
 end
 
-local function cards(container, width, columns, onlyFavorites)
-	container:ClearAllChildren()
-	vertical(container, 9)
-	local results = matchProfiles(onlyFavorites)
-	local heading = addRow(container, "Results heading", 22, 1)
-	local count = label(heading, ("%d %s"):format(#results, #results == 1 and "game" or "games"), 12, Enum.Font.GothamBold, theme.muted)
-	position(count, 0, 0, width, 22)
-	if #results == 0 then
-		local row = addRow(container, "Empty results", 55, 2)
-		local message = label(row, onlyFavorites and "Star a game profile to save it here." or "No profiles match your filters.", 13, nil, theme.muted)
-		position(message, 0, 0, width, 44)
-		return
-	end
+function dock.sheet(name,entries)
+    closeDialog()
+    local body=decorate(scroll(overlay,name),20,theme.border)
+    body.BackgroundColor3=theme.surface;body.BackgroundTransparency=0
+    body.AnchorPoint=Vector2.new(.5,.5);body.Position=UDim2.fromScale(.5,.5)
+    body.Size=UDim2.fromOffset(math.min(360,panel.AbsoluteSize.X-24),math.min(100+#entries*54,panel.AbsoluteSize.Y-28))
+    pad(body,18);vertical(body,10)
+    local heading=label(body,name,20,Enum.Font.GothamBold)
+    heading.Size=UDim2.new(1,0,0,32)
+    for i,entry in ipairs(entries) do
+        local b=button(body,entry.name,entry.name,entry.action)
+        b.Size=UDim2.new(1,0,0,44);b.LayoutOrder=i
+    end
+    local done=button(body,"Close menu","Close",closeDialog)
+    done.Size=UDim2.new(1,0,0,40);done.LayoutOrder=#entries+1
+    overlay.Visible=true
+end
+function dock.openThemes()
+    local entries={}
+    for _,name in ipairs({"Vice Sunset","Aurora","Green","Black"}) do
+        table.insert(entries,{name=name,action=function()
+            state.themeName=name
+            for key,hex in pairs(dock.palettes[name]) do theme[key]=color(hex) end
+            closeDialog();render(false);flushSettings()
+        end})
+    end
+    dock.sheet("Choose your theme",entries)
+end
+function dock.openMore()
+    dock.sheet("More in ZeroH",{
+        {name="Settings",action=function() dock.navigate("Settings") end},
+        {name="Favorites",action=function() dock.navigate("Favorites") end},
+        {name="Overview",action=function() dock.navigate("Overview") end},
+        {name="Draft editor",action=function() dock.navigate("Editor") end},
+        {name="Session tools",action=function() dock.navigate("Session tools") end},
+        {name="YouTube channel",action=function()
+            dialog("Zeroh Scripts","Copy the channel link.",nil,{link=channelUrl})
+        end},
+    })
+end
+function dock.canLaunch(profile)
+    return profile and (scriptLaunchers[profile.universeId]~=nil or
+        profile.id=="10766972131" or profile==miningProfile)
+end
+function dock.unloadedPage(parent,width,name)
+    local row=decorate(addRow(parent,"Script unloaded",130,1),14,theme.border)
+    row.BackgroundColor3=theme.surface
+    position(label(row,name.." is unloaded",18,Enum.Font.GothamBold),16,16,width-32,26)
+    position(label(row,"Choose Execute in the library to start a new session.",12,nil,theme.muted),16,46,width-32,24)
+    position(button(row,"Back to library","Library",function() dock.navigate("Game library") end),16,82,100,34)
+end
+function dock.launchGame(profile,minimize)
+    if profile.universeId==10776692342 then return openAnimalTools(minimize) end
+    if profile.universeId==10780094796 then return openSoccerTools(minimize) end
+    if profile.universeId==10773229738 then return openBasketballTools(minimize) end
+    if profile.id=="10766972131" then openFoodMock()
+    elseif profile==miningProfile then openMiningTools()
+    else error("No bundled launcher for this experience") end
+    setVisible(true,true)
+end
+function dock.activeTab()
+    if state.page=="Startup" then return "Startup" end
+    if state.page=="Game library" or state.page=="Favorites" or state.page=="Overview" then return "Game library" end
+    if state.page=="Universal scripts" or state.page=="Universal" or state.page=="Session tools" then return "Universal scripts" end
+    if state.page=="Settings" or state.page=="Editor" then return "More" end
+    return "Game controls"
+end
+function dock.heading(parent,width)
+    local row=addRow(parent,"Dock page heading",44,0)
+    local kicker=label(row,state.page=="Game library" and "YOUR NEXT SESSION" or "GAME CONTROLS",10,Enum.Font.GothamBold,theme.accent)
+    position(kicker,0,0,width,16)
+    local text=label(row,state.page=="Game library" and "Library" or state.page,width<450 and 23 or 28,Enum.Font.GothamBold)
+    position(text,0,16,width,30)
+end
+function dock.recolor()
+    panel.BackgroundColor3=Color3.new(1,1,1)
+    local sky=panel:FindFirstChildOfClass("UIGradient")
+    if sky then sky.Color=ColorSequence.new(theme.panel,theme.deep);sky.Rotation=35 end
+    local border=panel:FindFirstChildOfClass("UIStroke")
+    if border then border.Color=theme.border end
+    sidebar.BackgroundColor3=theme.surface
+    local sb=sidebar:FindFirstChildOfClass("UIStroke")
+    if sb then sb.Color=theme.border end
+    brand.BackgroundColor3=theme.accent
+    brand.TextColor3=theme.deep
+    local g=brand:FindFirstChildOfClass("UIGradient")
+    if g then g.Enabled=false end
+    brandTitle.TextColor3=theme.ink
+    headerLine.BackgroundColor3=theme.border
+    dock.themeButton.Text=state.themeName
+    dock.themeButton.BackgroundColor3=theme.surface
+    dock.themeButton.TextColor3=theme.ink
+    local ts=dock.themeButton:FindFirstChildOfClass("UIStroke")
+    if ts then ts.Color=theme.border end
+    content.ScrollBarImageColor3=theme.accent
+    screen:SetAttribute("Layout","Studio")
+    screen:SetAttribute("Theme",state.themeName)
+end
 
-	local cardWidth = math.floor((width - 10 * (columns - 1)) / columns)
-	local row
-	local cardHeight = 90
-	for index, profile in ipairs(results) do
-		local column = (index - 1) % columns
-		local activeGame = profile == currentProfile
-		local status = supportStatus(profile)
-		local style = supportStyles[status]
-		if column == 0 then
-			row = addRow(container, "Profile row", cardHeight, math.ceil(index / columns) + 1)
-		end
-		local card = decorate(frame(row, profile.name, theme.surface), 12, activeGame and theme.accent or theme.border)
-		card:SetAttribute("SupportStatus", status)
-		card:SetAttribute("CurrentGame", activeGame)
-		position(card, column * (cardWidth + 10), 0, cardWidth, cardHeight)
-		local details = make("TextButton", card, {
-			Name = "View " .. profile.name,
-			Text = "",
-			BackgroundTransparency = 1,
-		})
-		position(details, 0, 0, cardWidth - 50, cardHeight)
-		details.Activated:Connect(function()
-			showProfile(profile)
-		end)
-		profileIcon(details, profile, 11, 24)
-		local textWidth = cardWidth - 118
-		local meta = activeGame and "Current game" or (playCount(profile.players) .. "  /  " .. profile.genre)
-		position(label(details, profile.name, 14, Enum.Font.GothamBold), 64, 10, textWidth, 22)
-		position(label(details, meta, 11, nil, activeGame and theme.accent or theme.muted), 64, 33, textWidth, 16)
-		local badge = decorate(label(details, status, 10, Enum.Font.GothamBold, color(style.ink)), 8)
-		badge.BackgroundColor3 = color(style.fill)
-		badge.BackgroundTransparency = 0
-		badge.TextXAlignment = Enum.TextXAlignment.Center
-		position(badge, 64, 56, math.min(textWidth, 86), 21)
+dock.scriptEntries={
+    {id="infinite-yield",name="Infinite Yield",description="Command console from the official EdgeIY project.",kind="Community / v6.5",icon="editor"},
+    {id="movement",name="ZeroH Movement Tools",description="Walk speed, jump power and infinite jump controls.",kind="Built in",icon="sliders"},
+    {id="anti-idle",name="ZeroH Anti-idle",description="Toggle idle prevention for this session.",kind="Built in",icon="key"},
+    {id="session",name="ZeroH Session Tools",description="Camera FOV, place link, rejoin and respawn.",kind="Built in",icon="settings"},
+}
+function dock.humanoid()
+    return player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+end
+function dock.applyMovement(key,value)
+    local h=dock.humanoid()
+    assert(h,"Wait for your character to spawn.")
+    dock.originalHumanoids=dock.originalHumanoids or {}
+    if not dock.originalHumanoids[h] then
+        dock.originalHumanoids[h]={walk=h.WalkSpeed,jump=h.JumpPower,height=h.JumpHeight}
+    end
+    if key=="walkSpeed" then h.WalkSpeed=value
+    elseif h.UseJumpPower then h.JumpPower=value
+    else h.JumpHeight=value*value/(2*workspace.Gravity) end
+end
+function dock.antiIdle(enabled)
+    dock.utilities.antiIdle=enabled
+    if dock.idleConnection then dock.idleConnection:Disconnect();dock.idleConnection=nil end
+    if enabled then
+        dock.idleConnection=player.Idled:Connect(function()
+            local vu=game:GetService("VirtualUser")
+            pcall(function()
+                vu:CaptureController()
+                vu:Button2Down(Vector2.zero,workspace.CurrentCamera.CFrame)
+                task.wait(.1)
+                vu:Button2Up(Vector2.zero,workspace.CurrentCamera.CFrame)
+            end)
+        end)
+    end
+end
+function dock.cleanup()
+    if dock.cleaned then return end
+    dock.cleaned=true
+    if dock.idleConnection then dock.idleConnection:Disconnect() end
+    for _,c in ipairs(dock.connections) do c:Disconnect() end
+    for h,saved in pairs(dock.originalHumanoids or {}) do
+        if h.Parent then h.WalkSpeed=saved.walk;h.JumpPower=saved.jump;h.JumpHeight=saved.height end
+    end
+    if dock.originalCamera and dock.originalCamera.Parent then dock.originalCamera.FieldOfView=dock.originalFov end
+end
+function dock.resetUtilities()
+    dock.utilities.antiIdle=false
+    dock.utilities.infiniteJump=false
+    if dock.idleConnection then dock.idleConnection:Disconnect();dock.idleConnection=nil end
+    for h,saved in pairs(dock.originalHumanoids or {}) do
+        if h.Parent then h.WalkSpeed=saved.walk;h.JumpPower=saved.jump;h.JumpHeight=saved.height end
+    end
+    if dock.originalCamera and dock.originalCamera.Parent then dock.originalCamera.FieldOfView=dock.originalFov end
+end
+table.insert(dock.connections,UserInputService.JumpRequest:Connect(function()
+    local h=dock.humanoid()
+    if dock.utilities.infiniteJump and h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+end))
+function dock.launchUniversal(entry,control)
+    if not zeroHAccess:Guard() then return end
+    if dock.universalStatus[entry.id]=="Loading" then return end
+    dock.universalStatus[entry.id]="Loading";control.Text="Loading..."
+    task.spawn(function()
+        local ok,message=pcall(function()
+            if entry.id=="infinite-yield" then
+                -- Optional third-party code is fetched only after its Execute click.
+                local code=game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/1ae716151b1e79c0314a5b24de3c212ede253f73/source",true)
+                local fn,compileError=loadstring(code)
+                assert(fn,compileError)
+                assert(zeroHAccess:IsAllowed(),"Validate your ZeroH key before execution.")
+                fn()
+            elseif entry.id=="movement" then state.page="Universal"
+            elseif entry.id=="session" then state.page="Session tools"
+            elseif entry.id=="anti-idle" then dock.antiIdle(not dock.utilities.antiIdle) end
+        end)
+        if not isCurrent() then return end
+        dock.universalStatus[entry.id]=ok and "Ready" or "Retry"
+        if not ok then
+            control.Text="Retry"
+            dialog(entry.name,"Could not load this script.",tostring(message))
+            return
+        end
+        open.Text="Open ZeroH Hub";open.Size=UDim2.fromOffset(150,44)
+        closeDialog();render(false);setVisible(true,true)
+    end)
+end
+function dock.universalSection(parent,width,order)
+    local section=addRow(parent,"Universal scripts section",0,order)
+    section.AutomaticSize=Enum.AutomaticSize.Y
+    vertical(section,12)
+    local head=addRow(section,"Universal scripts heading",53,0)
+    position(label(head,"UNIVERSAL SCRIPTS",19,Enum.Font.GothamBold),0,0,width,27)
+    position(label(head,"Useful tools that work across experiences.",12,nil,theme.muted),0,31,width,20)
+    for i,entry in ipairs(dock.scriptEntries) do
+        local narrow=width<450
+        local row=decorate(addRow(section,entry.name,narrow and 146 or 104,i),16,theme.border)
+        row.BackgroundColor3=theme.surface;row.BackgroundTransparency=0
+        icon(row,entry.icon,16,18,theme.accent)
+        local title=label(row,entry.name,14,Enum.Font.GothamBold)
+        title.TextWrapped=true;title.TextTruncate=Enum.TextTruncate.None
+        position(title,48,10,width-160,narrow and 44 or 26)
+        local desc=label(row,entry.description,12,nil,theme.muted)
+        desc.TextWrapped=true;desc.TextTruncate=Enum.TextTruncate.None
+        position(desc,16,narrow and 90 or 48,narrow and width-32 or width-132,narrow and 44 or 38)
+        position(label(row,entry.kind,10,nil,theme.accent),narrow and 16 or 48,narrow and 66 or 32,narrow and width-32 or width-160,17)
+        local run
+        run=button(row,"Execute "..entry.name,dock.universalStatus[entry.id]=="Retry" and "Retry" or "Execute",function()
+            dock.launchUniversal(entry,run)
+        end,true)
+        position(run,width-104,narrow and 14 or 30,88,44)
+        row:SetAttribute("ScriptId",entry.id)
+    end
+    return section
+end
 
-		if activeGame and profile ~= miningProfile then
-			local launcher = scriptLaunchers[profile.universeId]
-			local run = decorate(make("TextButton", card, {
-				Name = "Execute script",
-				Text = "Execute",
-				Font = Enum.Font.GothamMedium,
-				TextSize = 11,
-				TextColor3 = launcher and theme.deep or theme.muted,
-				BackgroundColor3 = launcher and theme.accent or theme.deep,
-				AutoButtonColor = launcher ~= nil,
-				Active = launcher ~= nil,
-				Selectable = launcher ~= nil,
-				Interactable = launcher ~= nil,
-			}), 9, theme.border)
-			position(run, cardWidth - 59, 44, 54, 44)
-			if launcher then
-				run.Activated:Connect(function()
-					run.Interactable = false
-					run.Text = "..."
-					local ok, message = pcall(function()
-                        if profile.universeId == 10776692342 then return openAnimalTools(true) end
-                        if profile.universeId == 10780094796 then return openSoccerTools(true) end
-                        return openBasketballTools(true)
-                    end)
-					if ok then
-						run.Text = "Loaded"
-					else
-						run.Text = "Retry"
-						run.Interactable = true
-						warn("ZeroH launch failed: " .. tostring(message))
-					end
-				end)
-			end
-		end
 
-		local favorite, favoriteIcon
-		local function updateFavorite()
-			local saved = state.favorites[profile.id]
-			favorite.BackgroundColor3 = saved and theme.selected or theme.surface
-			favorite:FindFirstChild("Saved").Visible = saved == true
-			for _, segment in ipairs(favoriteIcon:GetChildren()) do
-				segment.BackgroundColor3 = saved and theme.accent or theme.muted
-			end
-			favorite.Name = (saved and "Remove favorite " or "Favorite ") .. profile.name
-		end
-		favorite = button(card, "Favorite", "", function()
-			state.favorites[profile.id] = not state.favorites[profile.id]
-			if onlyFavorites or state.sort == "Favorites first" then
-				cards(container, width, columns, onlyFavorites)
-			else
-				updateFavorite()
-			end
-		end, false, true)
-		position(favorite, cardWidth - 49, activeGame and 0 or 23, 44, 44)
-		local saved = decorate(frame(favorite, "Saved", theme.selected), 9)
-		saved.Size = UDim2.fromScale(1, 1)
-		favoriteIcon = icon(favorite, "star", 12, 12)
-		updateFavorite()
-	end
+local function matchProfiles(onlyFavorites)
+    local results = {}
+    local query=string.lower(state.query:match("^%s*(.-)%s*$"))
+    for _,profile in ipairs(profiles) do
+        local include = onlyFavorites and state.favorites[profile.id] or
+            (not onlyFavorites and ((profile==currentProfile) or
+                ((state.genre=="All genres" or state.genre==profile.genre) and
+                string.find(string.lower(profile.name.." "..profile.genre),query,1,true)~=nil)))
+        if include then table.insert(results,profile) end
+    end
+    table.sort(results,function(a,b)
+        if a==b then return false end
+        if a==currentProfile then return true end
+        if b==currentProfile then return false end
+        if state.sort=="Name A-Z" then return a.name<b.name end
+        if state.sort=="Favorites first" and (state.favorites[a.id]==true)~=(state.favorites[b.id]==true) then return state.favorites[a.id]==true end
+        local av,bv=a.visits or -1,b.visits or -1
+        return av==bv and a.name<b.name or av>bv
+    end)
+    return results
+end
+
+
+local function cards(container,width,columns,onlyFavorites)
+    container:ClearAllChildren()
+    vertical(container,12)
+    local results=matchProfiles(onlyFavorites)
+    local heading=addRow(container,"Results heading",24,0)
+    position(label(heading,("%d experiences / most plays"):format(#results),12,Enum.Font.GothamMedium,theme.muted),0,0,width,24)
+    if #results==0 then
+        local empty=addRow(container,"Empty results",44,1)
+        position(label(empty,"No matching experiences.",13,nil,theme.muted),0,0,width,40)
+        return
+    end
+    local compact=width<600
+    local pinned=results[1]==currentProfile and results[1] or nil
+    local stage=addRow(container,"Dock game browser",compact and 560 or 300,1)
+    local featureWidth=compact and width or math.floor(width*.33)
+    local listX=pinned and not compact and featureWidth+24 or 0
+    local listY=pinned and compact and 280 or 0
+    if pinned then
+        local card=decorate(frame(stage,pinned.name,theme.surface),20,theme.border)
+        position(card,0,0,featureWidth,compact and 270 or 300)
+        card:SetAttribute("Rank",1);card:SetAttribute("CurrentGame",true)
+        card:SetAttribute("SupportStatus",supportStatus(pinned));card:SetAttribute("TotalPlays",pinned.visits)
+        position(label(card,"CURRENT EXPERIENCE",10,Enum.Font.GothamBold,theme.accent),20,17,featureWidth-40,18)
+        local art=profileIcon(card,pinned,20,48)
+        art.Size=UDim2.fromOffset(compact and 80 or 96,compact and 80 or 96)
+        local textY=compact and 135 or 148
+        local title=label(card,pinned.name,compact and 17 or 18,Enum.Font.GothamBold)
+        title.TextWrapped=true
+        position(title,20,textY,featureWidth-40,compact and 36 or 38)
+        position(label(card,playCount(pinned.visits),12,nil,theme.muted),20,textY+(compact and 40 or 42),featureWidth-40,20)
+        local status=label(card,supportStatus(pinned)=="Unsupported" and "Unsupported" or "Supported",11,Enum.Font.GothamMedium,theme.accent)
+        position(status,20,compact and 202 or 216,featureWidth-40,20)
+        local execute=button(card,"Execute script","Execute",function()
+            local ok,message=pcall(dock.launchGame,pinned,true)
+            if not ok then dialog("Game tools","Could not load controls.",tostring(message)) end
+        end,true)
+        local available=dock.canLaunch(pinned)
+        execute.Active=available;execute.Interactable=available;execute.Selectable=available
+        execute.BackgroundColor3=available and theme.accent or theme.deep
+        execute.TextColor3=available and theme.deep or theme.muted
+        execute.BackgroundTransparency=0
+        position(execute,20,compact and 229 or 248,featureWidth-40,38)
+    end
+    local list=scroll(stage,"Ranked games scroll")
+    local listWidth=width-listX
+    position(list,listX,listY,listWidth,compact and 280 or 300)
+    list.Active=true;list.ScrollingEnabled=true;list.ScrollBarThickness=4
+    list.ScrollBarImageColor3=theme.accent
+    vertical(list,0)
+    local rank=0
+    for _,profile in ipairs(results) do
+        if profile~=pinned then
+            rank+=1
+            local row=addRow(list,profile.name,70,rank)
+            row:SetAttribute("Rank",rank+(pinned and 1 or 0))
+            row:SetAttribute("CurrentGame",false);row:SetAttribute("SupportStatus",supportStatus(profile))
+            row:SetAttribute("TotalPlays",profile.visits)
+            local hit=make("TextButton",row,{Name="View "..profile.name,Text="",BackgroundTransparency=1,Size=UDim2.fromScale(1,1)})
+            hit.Activated:Connect(function() showProfile(profile) end)
+            position(label(hit,string.format("%02d",rank),10,nil,theme.muted),0,18,22,25)
+            local art=profileIcon(hit,profile,28,16)
+            art.Size=UDim2.fromOffset(46,46)
+            local copy=label(hit,profile.name,13,Enum.Font.GothamBold)
+            position(copy,88,13,listWidth-120,23)
+            position(label(hit,playCount(profile.visits),11,nil,theme.muted),88,40,listWidth-120,17)
+            local status=label(hit,supportStatus(profile)=="Unsupported" and "Unsupported" or "Supported",10,nil,supportStatus(profile)=="Unsupported" and theme.muted or theme.accent)
+            position(status,88,58,listWidth-120,15)
+            position(label(hit,">",15,nil,theme.accent),listWidth-26,25,18,25)
+            position(frame(row,"Divider",theme.border),0,69,listWidth-8,1)
+        end
+    end
+    if rank==0 then
+        local row=addRow(list,"No other matches",70,1)
+        position(label(row,"No other matching games.",13,nil,theme.muted),4,12,listWidth-8,40)
+    end
 end
 
 local function pageDescription(parent, width, description)
@@ -2559,67 +3439,81 @@ local function options(parent, titleText, values, current, onSelect, order)
 	end
 end
 
-local function library(parent, width, columns)
-	pageDescription(parent, width, "Popular games preview. Player counts are snapshots.")
 
-	local stacked = width < 510
-	local controls = addRow(parent, "Search and dropdowns", stacked and 96 or 44, 3)
-	local searchWidth = stacked and width or width - 276
-	local search = decorate(make("TextBox", controls, {
-		Name = "Search games",
-		Text = state.query,
-		PlaceholderText = "Search games",
-		PlaceholderColor3 = theme.muted,
-		TextColor3 = theme.ink,
-		FontFace = Font.fromEnum(Enum.Font.GothamMedium),
-		TextSize = 14,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ClearTextOnFocus = false,
-		BackgroundColor3 = theme.deep,
-		BorderSizePixel = 0,
-	}), 9, theme.border)
-	position(search, 0, 0, searchWidth, 44)
-	make("UIPadding", search, { PaddingLeft = UDim.new(0, 32), PaddingRight = UDim.new(0, 12) })
-	icon(controls, "search", 8, 12)
-	local genreWidth = stacked and math.floor((width - 8) / 2) or 128
-	dropdown(controls, "Genre", state.genre, stacked and 0 or width - 264, stacked and 52 or 0, genreWidth)
-	dropdown(controls, "Sort", state.sort, stacked and genreWidth + 8 or width - 128, stacked and 52 or 0, stacked and width - genreWidth - 8 or 128)
-	if menu == "Genre" then
-		options(parent, "Genre options", genres, state.genre, function(value)
-			state.genre = value
-		end, 4)
-	elseif menu == "Sort" then
-		options(parent, "Sort options", { "Popular", "Name A-Z", "Favorites first" }, state.sort, function(value)
-			state.sort = value
-		end, 4)
-	end
-	local results = addRow(parent, "Game profiles", 0, 5)
-	results.AutomaticSize = Enum.AutomaticSize.Y
-	cards(results, width, columns, false)
-	search:GetPropertyChangedSignal("Text"):Connect(function()
-		state.query = search.Text
-		cards(results, width, columns, false)
-		content.CanvasPosition = Vector2.zero
-	end)
+local function library(parent,width,columns)
+    pageDescription(parent,width,"Current experience first. Other games are ordered by total plays.")
+    local links=addRow(parent,"Library shortcuts",0,2)
+    links.Visible=false
+    position(button(links,"Jump to universal scripts","Universal scripts below",function()
+        local section=content:FindFirstChild("Universal scripts section")
+        if section then
+            local y=section.AbsolutePosition.Y-content.AbsolutePosition.Y+content.CanvasPosition.Y
+            tween(content,.3,{CanvasPosition=Vector2.new(0,math.max(0,y-12))})
+        end
+    end),0,0,math.min(width,220),38)
+    local stacked=width<550
+    local controls=addRow(parent,"Search and dropdowns",stacked and 96 or 44,3)
+    local searchWidth=stacked and width or width-276
+    local search=decorate(make("TextBox",controls,{
+        Name="Search games",Text=state.query,PlaceholderText="Search experiences",
+        PlaceholderColor3=theme.muted,TextColor3=theme.ink,
+        FontFace=Font.fromEnum(Enum.Font.GothamMedium),TextSize=14,
+        TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false,
+        BackgroundColor3=theme.deep,BorderSizePixel=0,
+    }),11,theme.border)
+    position(search,0,0,searchWidth,44)
+    make("UIPadding",search,{PaddingLeft=UDim.new(0,33),PaddingRight=UDim.new(0,12)})
+    icon(controls,"search",8,12)
+    local genreWidth=stacked and math.floor((width-8)/2) or 128
+    dropdown(controls,"Genre",state.genre,stacked and 0 or width-264,stacked and 52 or 0,genreWidth)
+    dropdown(controls,"Sort",state.sort,stacked and genreWidth+8 or width-128,stacked and 52 or 0,stacked and width-genreWidth-8 or 128)
+    if menu=="Genre" then
+        options(parent,"Genre options",genres,state.genre,function(value) state.genre=value end,4)
+    elseif menu=="Sort" then
+        options(parent,"Sort options",{"Most plays","Name A-Z","Favorites first"},state.sort,function(value) state.sort=value end,4)
+    end
+    local results=addRow(parent,"Game profiles",0,5)
+    results.AutomaticSize=Enum.AutomaticSize.Y
+    cards(results,width,columns,false)
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        state.query=search.Text
+        cards(results,width,columns,false)
+    end)
+    local status=addRow(parent,"Catalog metadata",30,6)
+    position(label(status,dock.metadataStatus,11,nil,theme.muted),0,0,width,24)
+    dock.universalSection(parent,width,8)
 end
 
 local function preferenceRow(parent, width, order, heading, description, controlWidth)
 	local row = addRow(parent, heading, 87, order)
 	row.BackgroundColor3 = theme.surface
 	row.BackgroundTransparency = 0
-	decorate(row, 12, theme.border)
-	local title = position(label(row, heading, 14, Enum.Font.GothamBold), 12, 9, width - controlWidth - 36, 44)
+    local grouped=parent:GetAttribute("GroupedTools")
+    if grouped then
+        row.BackgroundTransparency=1
+        position(frame(row,"Row divider",theme.border),0,86,width,1)
+    else decorate(row,12,theme.border) end
+	local title = position(label(row, heading, 13, Enum.Font.GothamBold), 12, 9, width - controlWidth - 36, 28)
 	local summary = label(row, description, 12, nil, theme.muted)
 	summary.TextWrapped = true
 	summary.TextTruncate = Enum.TextTruncate.None
-	position(summary, 12, 54, width - 24, 26)
+	position(summary, 12, 41, width - controlWidth - 28, 34)
 	return row, title, summary
+end
+function dock.groupControls(parent,width)
+    local group=decorate(addRow(parent,"Grouped game controls",0,2),16,theme.border)
+    group.BackgroundColor3=theme.surface
+    group.AutomaticSize=Enum.AutomaticSize.Y
+    group:SetAttribute("GroupedTools",true)
+    pad(group,16)
+    vertical(group,0)
+    return group,width-32
 end
 
 local function settings(parent, width)
 	pageDescription(parent, width, "Appearance, startup, and script safety")
-	local appearanceRow = preferenceRow(parent, width, 2, "Panel appearance", "Set the panel to glass or solid.", 127)
-	dropdown(appearanceRow, "Appearance", state.appearance, width - 139, 9, 127)
+	local appearanceRow = preferenceRow(parent, width, 2, "Dock layout", "Opaque surfaces keep the game from washing out the interface.", 127)
+	position(button(appearanceRow,"Choose palette",state.themeName,dock.openThemes),width-139,9,127,44)
 	if menu == "Appearance" then
 		options(parent, "Appearance options", { "Glass", "Solid" }, state.appearance, function(value)
 			state.appearance = value
@@ -2634,46 +3528,93 @@ local function settings(parent, width)
 		end, 5)
 	end
 	preferenceRow(parent, width, 6, "Settings autosave", settingsStatus, 0)
-	preferenceRow(parent, width, 7, "Script safety", "Zeroh runs built-in features only and never opens purchase prompts.", 0)
+	preferenceRow(parent, width, 7, "Script sources", "Built-in ZeroH tools and optional Infinite Yield from EdgeIY.", 0)
+    local themeRow=preferenceRow(parent,width,8,"Interface theme","Applies to the dock, library and all game tools.",127)
+    position(button(themeRow,"Theme settings",state.themeName,dock.openThemes),width-139,9,127,44)
 end
 
-local universalControls = {
-	{ name = "Anti-AFK", key = "antiAfk", description = "Default-on toggle preview." },
-	{ name = "Walk Speed", key = "walkSpeed", description = "Choose a speed preset.", values = { "8", "16", "24", "32" } },
-	{ name = "Jump Power", key = "jumpPower", description = "Choose a jump preset.", values = { "25", "50", "75", "100" } },
-	{ name = "Infinite Jump", key = "infiniteJump", description = "Toggle preview for repeated jumps." },
-}
 
-local function universal(parent, width)
-	pageDescription(parent, width, "Preview control preferences save automatically.")
-	local controlWidth = 88
-	for index, control in ipairs(universalControls) do
-		local order = index * 2
-		local value = state.universal[control.key]
-		local row = preferenceRow(parent, width, order, control.name, control.description, controlWidth)
-		local x = width - controlWidth - 12
-		if control.values then
-			dropdown(row, control.name, value, x, 9, controlWidth)
-			if menu == control.name then
-				options(parent, control.name .. " options", control.values, value, function(newValue)
-					state.universal[control.key] = newValue
-				end, order + 1)
-			end
-		else
-			local toggle = button(row, control.name .. " toggle", value and "On" or "Off", function()
-				state.universal[control.key] = not state.universal[control.key]
-				menu = nil
-				render(false)
-			end, value)
-			position(toggle, x, 9, controlWidth, 44)
-		end
-	end
+local function universal(parent,width)
+    pageDescription(parent,width,"Movement controls apply only when you change them.")
+    local controls={
+        {name="Walk Speed",key="walkSpeed",values={"8","16","24","32"},description="Apply a local walking speed preset."},
+        {name="Jump Power",key="jumpPower",values={"25","50","75","100"},description="Apply a local jump preset."},
+    }
+    for i,control in ipairs(controls) do
+        local row=preferenceRow(parent,width,i*2,control.name,control.description,100)
+        dropdown(row,control.name,state.universal[control.key],width-112,9,100)
+        if menu==control.name then
+            options(parent,control.name.." options",control.values,state.universal[control.key],function(value)
+                local ok,message=pcall(dock.applyMovement,control.key,tonumber(value))
+                if ok then state.universal[control.key]=value else dialog("Movement tools","Could not apply this value.",tostring(message)) end
+            end,i*2+1)
+        end
+    end
+    for i,info in ipairs({
+        {key="infiniteJump",name="Infinite Jump",description="Allow another jump whenever jump is pressed."},
+        {key="antiIdle",name="Anti-idle",description="Idle prevention remains off until enabled."},
+    }) do
+        local row=preferenceRow(parent,width,10+i,info.name,info.description,88)
+        position(button(row,info.name.." toggle",dock.utilities[info.key] and "On" or "Off",function()
+            if info.key=="antiIdle" then dock.antiIdle(not dock.utilities.antiIdle)
+            else dock.utilities[info.key]=not dock.utilities[info.key] end
+            render(false)
+        end,dock.utilities[info.key]),width-100,9,88,44)
+    end
+    local reset=addRow(parent,"Reset movement",44,15)
+    position(button(reset,"Reset movement defaults","Reset movement defaults",function()
+        local h=dock.humanoid()
+        local saved=h and dock.originalHumanoids and dock.originalHumanoids[h]
+        if h and saved then h.WalkSpeed=saved.walk;h.JumpPower=saved.jump;h.JumpHeight=saved.height end
+        dock.utilities.infiniteJump=false;render(false)
+    end),0,0,width,44)
+end
+function dock.sessionPage(parent,width)
+    pageDescription(parent,width,"Camera controls and actions for this session.")
+    local fovRow=preferenceRow(parent,width,2,"Camera FOV","Choose a camera field of view.",100)
+    local camera=workspace.CurrentCamera
+    local selected=camera and tostring(math.floor(camera.FieldOfView+.5)) or "70"
+    dropdown(fovRow,"Camera FOV",selected,width-112,9,100)
+    if menu=="Camera FOV" then
+        options(parent,"Camera FOV options",{"60","70","80","90","100","110"},selected,function(value)
+            local c=workspace.CurrentCamera
+            if c then
+                if not dock.originalCamera then dock.originalCamera=c;dock.originalFov=c.FieldOfView end
+                c.FieldOfView=tonumber(value)
+            end
+        end,3)
+    end
+    local function action(order,name,callback)
+        local row=addRow(parent,name,44,order)
+        position(button(row,name,name,callback),0,0,width,44)
+    end
+    action(4,"Current game link",function()
+        dialog("Current experience","Select and copy the Roblox game link.",nil,{link="https://www.roblox.com/games/"..tostring(game.PlaceId)})
+    end)
+    action(5,"Rejoin experience",function()
+        dialog("Rejoin this experience?","This will leave your current server.",nil,{
+            cancelLabel="Cancel",action={label="Rejoin",activate=function() TeleportService:Teleport(game.PlaceId,player) end}
+        })
+    end)
+    action(6,"Respawn character",function()
+        dialog("Respawn your character?","Your current character will reset.",nil,{
+            cancelLabel="Cancel",action={label="Respawn",activate=function()
+                local h=dock.humanoid();if h then h.Health=0 end;closeDialog()
+            end}
+        })
+    end)
+    action(7,"Reset camera FOV",function()
+        if dock.originalCamera and dock.originalCamera.Parent then dock.originalCamera.FieldOfView=dock.originalFov end
+        render(false)
+    end)
 end
 
 
 
 openAnimalTools = function(minimize)
+    if not zeroHAccess:Guard() then return end
     if not animalControl or not animalControl.active then animalControl = scriptLaunchers[10776692342](animalPreferences) end
+    if not zeroHAccess:IsAllowed() then animalControl.cleanup();animalControl=nil;return end
     closeDialog()
     state.page = "Snipe For Animals"
     menu = nil
@@ -2685,16 +3626,15 @@ end
 local function animalPage(parent, width)
     pageDescription(parent, width, "Training and sniping alternate when both are enabled.")
     local loaded = animalControl and animalControl.active
-    local row = preferenceRow(parent, width, 1, "Snipe For Animals", loaded and animalControl.status or "Execute to load the automation controls.", 100)
-    local launch = button(row, "Execute Animal Sniper", loaded and "Unload" or "Execute", function()
-        if loaded then
+    if not loaded then dock.unloadedPage(parent,width,"Snipe For Animals");return end
+    parent,width=dock.groupControls(parent,width)
+    local row = preferenceRow(parent, width, 1, "Snipe For Animals", animalControl.status, 100)
+    local launch = button(row, "Unload Animal Sniper", "Unload", function()
             flushSettings()
             animalControl.cleanup()
             animalControl = nil
             screen:SetAttribute("AnimalSniperLoaded", false)
             render(false)
-        elseif game.GameId == 10776692342 then openAnimalTools(true)
-        else showProfile({universeId = 10776692342, placeId = 134649509355224, name = "Snipe For Animals"}) end
     end, true)
     position(launch, width - 112, 9, 100, 44)
     for index, item in ipairs({
@@ -2770,7 +3710,9 @@ local function animalPage(parent, width)
 end
 
 openSoccerTools = function(minimize)
+    if not zeroHAccess:Guard() then return end
     if not soccerControl or not soccerControl.active then soccerControl = scriptLaunchers[10780094796](soccerPreferences) end
+    if not zeroHAccess:IsAllowed() then soccerControl.cleanup();soccerControl=nil;return end
     closeDialog()
     state.page = "Ragdoll Soccer"
     menu = nil
@@ -2782,16 +3724,15 @@ end
 local function soccerPage(parent, width)
     pageDescription(parent, width, "Ragdoll Soccer / Ball tracking and camera")
     local loaded = soccerControl and soccerControl.active
-    local row = preferenceRow(parent, width, 1, "Ragdoll Soccer", loaded and "Connected to the live match ball." or "Execute to load the match companion.", 100)
-    local launch = button(row, "Execute Ragdoll Soccer", loaded and "Unload" or "Execute", function()
-        if loaded then
+    if not loaded then dock.unloadedPage(parent,width,"Ragdoll Soccer");return end
+    parent,width=dock.groupControls(parent,width)
+    local row = preferenceRow(parent, width, 1, "Ragdoll Soccer", "Connected to the live match ball.", 100)
+    local launch = button(row, "Unload Ragdoll Soccer", "Unload", function()
             flushSettings()
             soccerControl.cleanup()
             soccerControl = nil
             screen:SetAttribute("SoccerLoaded", false)
             render(false)
-        elseif game.GameId == 10780094796 then openSoccerTools(true)
-        else showProfile({ universeId = 10780094796, placeId = 129433518977297, name = "Ragdoll Soccer" }) end
     end, true)
     position(launch, width - 112, 9, 100, 44)
     for index, item in ipairs({
@@ -2853,6 +3794,7 @@ local function soccerPage(parent, width)
     end
 end
 openBasketballTools = function(minimize)
+    if not zeroHAccess:Guard() then return end
     assert(game.PlaceId == 134954408729617, "Join Basketball Duels to use these controls.")
     if not basketballControl or not basketballControl.active then
         basketballControl = scriptLaunchers[10773229738]()
@@ -2860,6 +3802,7 @@ openBasketballTools = function(minimize)
     end
     closeDialog()
     state.page = "Basketball Duels"
+    if not zeroHAccess:IsAllowed() then basketballControl.cleanup();basketballControl=nil;return end
     menu = nil
     screen:SetAttribute("BasketballLoaded", true)
     open.Text = "Open Basketball Duels"
@@ -2872,46 +3815,71 @@ end
 local function basketballPage(parent, width)
     pageDescription(parent, width, "Basketball Duels / Connected to your ZeroH workspace")
     if not basketballControl or not basketballControl.active then
-        local row=preferenceRow(parent,width,2,"Basketball Duels","Execute to load your game controls.",100)
-        local canLaunch=game.PlaceId==134954408729617
-        local launch=button(row,"Execute Basketball Duels",canLaunch and "Execute" or "Join game",function()
-            if canLaunch then
-                local ok,message=pcall(openBasketballTools,true)
-                if not ok then dialog("Basketball Duels","Could not load controls.",tostring(message)) end
-            else showProfile({universeId=10773229738,placeId=134954408729617,name="Basketball Duels"}) end
-        end,true)
-        position(launch,width-112,9,100,44)
+        dock.unloadedPage(parent,width,"Basketball Duels")
         return
     end
     local control=basketballControl
-    local order=1
-    local function section(name)
-        order+=1
-        local row=addRow(parent,name,24,order)
-        position(label(row,name,11,Enum.Font.GothamBold,theme.accent),0,0,width,24)
+    local order=3
+    local tabs=addRow(parent,"Basketball categories",44,2)
+    position(frame(tabs,"Category divider",theme.border),0,42,width,1)
+    for i,name in ipairs({"Shooting","Handling","Defense","Session"}) do
+        local selected=dock.section==name
+        local tab=button(tabs,"Basketball "..name,name,function() dock.section=name;render(true) end,false,true)
+        position(tab,(i-1)*86,0,82,40)
+        tab.TextColor3=selected and theme.accent or theme.muted
+        tab.TextSize=12
+        if selected then position(frame(tabs,"Active category underline",theme.accent),(i-1)*86,41,80,2) end
     end
+    local sideBySide=width>=550 and control.showHUD
+    local inspectorWidth=sideBySide and 184 or width
+    local mainWidth=sideBySide and width-inspectorWidth-16 or width
+    local workspaceRow=addRow(parent,"Basketball workspace",430,3)
+    local group=decorate(frame(workspaceRow,"Grouped game controls",theme.surface),16,theme.border)
+    group.Size=UDim2.fromOffset(mainWidth,0)
+    group.AutomaticSize=Enum.AutomaticSize.Y
+    pad(group,18)
+    vertical(group,0)
+    local fieldIndex=0
+    local function tile(name,description,controlWidth)
+        fieldIndex+=1
+        local fieldWidth=mainWidth-36
+        local card=addRow(group,name,78,fieldIndex)
+        local heading=label(card,name,13,Enum.Font.GothamBold,theme.ink)
+        position(heading,0,10,fieldWidth-controlWidth-8,24)
+        local summary=label(card,description,11,nil,theme.muted)
+        position(summary,0,37,fieldWidth-8,28)
+        summary.TextWrapped=true
+        position(frame(card,"Control divider",theme.border),0,76,fieldWidth,1)
+        return card,fieldWidth
+    end
+    local function section() end
     local function toggle(key,name,description)
-        order+=1
-        local row=preferenceRow(parent,width,order,name,description,88)
+        local row,fieldWidth=tile(name,description,88)
+        local width=fieldWidth
         local value=control[key]
-        local switch=button(row,name.." toggle",value and "On" or "Off",function()
-            control[key]=not control[key]
-            render(false)
-        end,value)
-        position(switch,width-100,9,88,44)
+        local switch=button(row,name.." toggle","",function()
+            control[key]=not control[key];render(false)
+        end,false,true)
+        position(switch,width-64,6,44,44)
+        switch:SetAttribute("ToggleState",value)
+        local track=decorate(frame(switch,"Switch track",value and theme.accent or theme.border),12)
+        position(track,3,10,38,24)
+        local thumb=decorate(frame(track,"Thumb",value and theme.deep or theme.ink),9)
+        position(thumb,value and 19 or 3,3,18,18)
     end
     local function slider(key,name,description,low,high,step,suffix)
-        order+=1
-        local row=preferenceRow(parent,width,order,name,description,90)
-        row.Size=UDim2.new(1,0,0,106)
+        local row,fieldWidth=tile(name,description,90)
+        local width=fieldWidth
+        row.Size=UDim2.fromOffset(width,110)
+        row:FindFirstChild("Control divider").Position=UDim2.fromOffset(0,108)
         local box=decorate(make("TextBox",row,{
             Name=key.." value",Text="",ClearTextOnFocus=false,
             BackgroundColor3=theme.deep,TextColor3=theme.accent,
             Font=Enum.Font.GothamMedium,TextSize=13,
         }),9,theme.border)
-        position(box,width-100,9,88,36)
+        position(box,width-68,8,68,30)
         local rail=decorate(frame(row,key.." rail",theme.border),3)
-        position(rail,20,91,width-40,5)
+        position(rail,0,83,width,4)
         local fill=decorate(frame(rail,"Fill",theme.accent),3)
         local knob=decorate(frame(rail,"Thumb",theme.ink),7)
         knob.Size=UDim2.fromOffset(14,14);knob.AnchorPoint=Vector2.new(0.5,0.5)
@@ -2919,6 +3887,7 @@ local function basketballPage(parent, width)
         local function set(value)
             value=math.clamp(math.floor((value-low)/step+0.5)*step+low,low,high)
             control[key]=value
+            if key=="percentage" then control.usePercentage=value<100 end
             local ratio=(value-low)/(high-low)
             fill.Size=UDim2.fromScale(ratio,1);knob.Position=UDim2.fromScale(ratio,0.5)
             box.Text=(step<1 and string.format("%.2f",value) or tostring(value))..suffix
@@ -2937,36 +3906,62 @@ local function basketballPage(parent, width)
             if input==dragging or input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=nil end
         end))
     end
+    if dock.section=="Shooting" then
     section("SHOOTING")
     toggle("enabled","Auto Green","Hold shoot; release at the green target.")
-    toggle("usePercentage","Use Percentage","Use Green Chance instead of assisting every shot.")
-    slider("percentage","Green Chance","Chance of assisting each shot.",0,100,1,"%")
-    slider("timingOffset","Release Adjustment","Negative values release earlier.",-100,100,5," ms")
+        slider("percentage","Green Chance","Chance of assisting each shot.",0,100,1,"%")
     toggle("preserveFakes","Preserve Pump Fakes","Quick taps under 160 ms stay manual.")
-    toggle("jumpersOnly","Jump Shots Only","Keep layups and dunks under manual control.")
+    slider("timingOffset","Release Adjustment","Negative values release earlier.",-100,100,5," ms")
+        end
+    if dock.section=="Handling" then
     section("BALL HANDLING")
     toggle("autoDribble","Auto Dribble","Repeat crossovers; pause for shots and manual actions.")
     slider("dribbleInterval","Dribble Interval","Time between automatic crossovers.",0.35,1.5,0.05," s")
+    end
+    if dock.section=="Defense" then
     section("DEFENSE")
     toggle("autoBlock","Auto Block","Block nearby shot gathers.")
     toggle("autoSteal","Auto Steal","Attempt steals near the opposing ball handler.")
     slider("defenseRange","Defense Distance","Range for defensive assistance.",2,8,0.5," ft")
     slider("stealInterval","Steal Interval","Minimum time between steal attempts.",0.75,2,0.05," s")
-    section("FEEDBACK")
+    end
+    if dock.section=="Session" then
+    section("SESSION")
+    toggle("jumpersOnly","Jump Shots Only","Keep layups and dunks under manual control.")
     toggle("showHUD","Shot Feedback","Show timing, contest and recent releases here.")
+    end
     if control.showHUD then
-        order+=1
-        local row=decorate(addRow(parent,"Shot feedback",156,order),12,theme.border)
-        row.BackgroundColor3=theme.surface;row.BackgroundTransparency=0
-        basketballFeedback=position(label(row,control.feedback(),12,nil,theme.muted),12,10,width-24,136)
+        local row=decorate(frame(workspaceRow,"Shot feedback",theme.deep),16,theme.border)
+        position(row,sideBySide and mainWidth+16 or 0,sideBySide and 0 or 440,inspectorWidth,350)
+        position(label(row,"Shot feedback",13,Enum.Font.GothamBold),16,18,inspectorWidth-32,24)
+        position(label(row,"LATEST SHOT",9,Enum.Font.GothamBold,theme.muted),16,44,inspectorWidth-32,18)
+        dock.shotGrade=position(label(row,control.lastResult and tostring(control.lastResult.grade) or "Waiting",26,Enum.Font.GothamBold,theme.accent),16,82,inspectorWidth-32,40)
+        for i=1,7 do
+            local segment=decorate(frame(row,"Timing segment "..i,(i==4 or i==5) and theme.accent or theme.border),3)
+            position(segment,16+(i-1)*((inspectorWidth-32)/7),151,(inspectorWidth-44)/7,(i==4 or i==5) and 20 or 12)
+        end
+        basketballFeedback=position(label(row,control.feedback(),11,nil,theme.muted),16,190,inspectorWidth-32,142)
         basketballFeedback.TextYAlignment=Enum.TextYAlignment.Top
         basketballFeedback.TextWrapped=true
         basketballFeedback.TextTruncate=Enum.TextTruncate.None
     end
+    local function resizeGroup()
+        if not workspaceRow.Parent then return end
+        local groupHeight=group.AbsoluteSize.Y
+        workspaceRow.Size=UDim2.new(1,0,0,math.max(groupHeight,control.showHUD and (sideBySide and 350 or groupHeight+366) or 0))
+        local feedback=workspaceRow:FindFirstChild("Shot feedback")
+        if feedback and not sideBySide then feedback.Position=UDim2.fromOffset(0,groupHeight+16) end
+    end
+    table.insert(basketballPageConnections,group:GetPropertyChangedSignal("AbsoluteSize"):Connect(resizeGroup))
+    task.defer(resizeGroup)
+    local actionRow
+    local actionIndex=0
     local function action(name,callback)
-        order+=1
-        local row=addRow(parent,name,44,order)
-        position(button(row,name,name,callback),0,0,width,44)
+        if not actionRow then order+=1;actionRow=addRow(parent,"Basketball actions",40,order) end
+        local captions={["Reset Session Stats"]="Reset stats",["Disable All Automation"]="Disable all",["Unload Basketball Duels"]="Unload"}
+        local bw=math.min(126,math.floor((width-16)/3))
+        position(button(actionRow,name,captions[name] or name,callback),actionIndex*(bw+8),0,bw,36)
+        actionIndex+=1
     end
     action("Reset Session Stats",function() control.resetStats();render(false) end)
     action("Disable All Automation",function() control.disableAll();render(false) end)
@@ -2986,6 +3981,7 @@ local basketballHeartbeat=RunService.Heartbeat:Connect(function(dt)
     feedbackElapsed=0
     if basketballControl and basketballControl.active and basketballFeedback and basketballFeedback.Parent and panel.Visible then
         basketballFeedback.Text=basketballControl.feedback()
+        if dock.shotGrade and dock.shotGrade.Parent then dock.shotGrade.Text=basketballControl.lastResult and tostring(basketballControl.lastResult.grade) or "Waiting" end
     end
 end)
 
@@ -2995,6 +3991,7 @@ local foodToolsReturnPage = "Game library"
 local foodPlaceId = 120219252362013
 
 local function foodRemote(name, ...)
+    if name ~= "Training_Stop" and not zeroHAccess:IsAllowed() then return false,"Validate your ZeroH key." end
 	if game.PlaceId ~= foodPlaceId then return false, "Join Throw Food For Animals first" end
 	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
 	local remote = folder and folder:FindFirstChild(name)
@@ -3003,6 +4000,11 @@ local function foodRemote(name, ...)
 	if not ok then return false, tostring(result) end
 	if result == false then return false, name .. " rejected" end
 	return true, tostring(result)
+end
+
+function dock.stopFood()
+    for key in pairs(foodTools.enabled) do foodTools.enabled[key]=false end
+    foodRemote("Training_Stop")
 end
 
 local function foodPlot()
@@ -3046,6 +4048,7 @@ local foodControls = {
 }
 
 openFoodMock = function()
+    if not zeroHAccess:Guard() then return end
 	closeDialog()
 	foodToolsReturnPage = state.page
 	state.page = "Throw Food Tools"
@@ -3153,6 +4156,7 @@ local miningInputs = { ore = "", threshold = "", balance = "", cost = "" }
 mergeSettings(miningInputs, restoredSettings.mining)
 
 openMiningTools = function()
+    if not zeroHAccess:Guard() then return end
 	closeDialog()
 	miningReturnPage = state.page
 	state.page = "Mining tools"
@@ -3428,123 +4432,110 @@ local function sunsetArtwork(parent)
 	local heading = label(art, "Zeroh Scripts", 32, Enum.Font.GothamBold, color("#FFF0E7"))
 	heading.Position = UDim2.fromOffset(18, 57)
 	heading.Size = UDim2.new(1, -36, 0, 42)
+    if state.themeName~="Vice Sunset" then
+        sky.Color=ColorSequence.new(theme.deep,theme.selected)
+        for _,object in ipairs(art:GetDescendants()) do
+            if object:IsA("Frame") then
+                object.BackgroundColor3=object.Name=="Sun" and theme.accent or theme.selected
+            elseif object:IsA("UIGradient") then object.Color=ColorSequence.new(theme.deep,theme.selected)
+            elseif object:IsA("UIStroke") then object.Color=theme.border
+            elseif object:IsA("TextLabel") then object.TextColor3=theme.ink end
+        end
+        mark.BackgroundColor3=theme.accent;mark.TextColor3=theme.deep
+        heading.TextColor3=theme.ink
+    end
 	return art, heading
 end
 
-local function createStartup(parent, onEnter)
-	local startup = make("Frame", parent, {
-		Name = "Startup", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
-		Active = true, ZIndex = 9, BorderSizePixel = 0,
-	})
-	local stage = scroll(startup, "Startup scroll")
-	stage.AutomaticCanvasSize = Enum.AutomaticSize.None
-	stage.AnchorPoint = Vector2.new(0.5, 0.5)
-	stage.Position = UDim2.fromScale(0.5, 0.5)
-	local shell = decorate(frame(stage, "Startup glass panel", Color3.new(1, 1, 1)), 24, color("#AA809B"))
-	shell.BackgroundTransparency = 0.16
-	gradient(shell, color("#493349"), color("#182338"), 35)
-	local art, artTitle = sunsetArtwork(shell)
-	artTitle.Text = "ZEROH"
-	local form = frame(shell, "Loading form")
-	local eyebrow = label(form, "YOUR NEXT SESSION STARTS HERE", 10, Enum.Font.GothamBold, theme.accent)
-	local title = label(form, "Set the atmosphere.", 28, Enum.Font.GothamBold)
-	local subtitle = label(form, "Your scripts. Your space. One seamless hub.", 13, nil, theme.muted)
-	subtitle.TextWrapped = true
-	subtitle.TextTruncate = Enum.TextTruncate.None
-	local status = label(form, "Preparing your workspace", 13, nil, theme.ink)
-	local percent = label(form, "00%", 12, Enum.Font.GothamBold, theme.accent)
-	percent.TextXAlignment = Enum.TextXAlignment.Right
-	local track = decorate(frame(form, "Loading track", theme.deep), 999)
-	track.ClipsDescendants = true
-	local progress = decorate(frame(track, "Loading progress", Color3.new(1, 1, 1)), 999)
-	progress.Size = UDim2.fromScale(0, 1)
-	gradient(progress, color("#FFA990"), color("#B7A8FF"), 0)
-	local sheen = frame(track, "Moving highlight", color("#FFFFFF"))
-	sheen.BackgroundTransparency = 0.6
-	sheen.Size = UDim2.fromScale(0.15, 1)
-	local hint = label(form, "A moment to get everything in place.", 11, nil, theme.muted)
-	hint.TextWrapped = true
-	hint.TextTruncate = Enum.TextTruncate.None
-	local dots = {}
-	for i = 1, 3 do
-		dots[i] = decorate(frame(form, "Loading dot " .. i, theme.accent), 999)
-	end
-	-- Animate position rather than scaling or flattening text into a texture.
-	shell.Position = UDim2.fromOffset(0, 12)
-	local entrance = tween(shell, 0.5, { Position = UDim2.fromOffset(0, 0) })
-	local started = os.clock()
-	local minimumSeconds = 5
-	screen:SetAttribute("LoadingStarted", started)
-	screen:SetAttribute("MinimumLoadingSeconds", minimumSeconds)
-	screen:SetAttribute("LoadingState", "Loading")
-	local pulse, fade
-	pulse = RunService.Heartbeat:Connect(function()
-		if not isCurrent() or not startup.Parent then
-			pulse:Disconnect()
-			return
-		end
-		local elapsed = os.clock() - started
-		local fraction = math.clamp(elapsed / minimumSeconds, 0, 1)
-		progress.Size = UDim2.fromScale(fraction, 1)
-		percent.Text = string.format("%02d%%", math.floor(fraction * 100))
-		sheen.Position = UDim2.fromScale((elapsed * 0.45) % 1.3 - 0.15, 0)
-		for i, dot in ipairs(dots) do
-			dot.BackgroundTransparency = 0.2 + 0.65 * (0.5 + 0.5 * math.sin(elapsed * 4 - i))
-		end
-		status.Text = fraction < 0.34 and "Preparing your workspace" or fraction < 0.7 and "Arranging your library" or "Finishing touches"
-		if elapsed >= minimumSeconds and game:IsLoaded() then
-			pulse:Disconnect()
-			status.Text = "Everything is ready"
-			screen:SetAttribute("LoadingElapsed", elapsed)
-			screen:SetAttribute("LoadingState", "Transition")
-			fade = tween(shell, 0.25, { Position = UDim2.fromOffset(0, -12) })
-			fade.Completed:Once(function(playback)
-				fade = nil
-				if playback == Enum.PlaybackState.Completed and isCurrent() and startup.Parent then
-					onEnter()
-				end
-			end)
-		end
-	end)
-	local function stop()
-		pulse:Disconnect()
-		entrance:Cancel()
-		if fade then
-			fade:Cancel()
-			fade = nil
-		end
-	end
-	startup.Destroying:Connect(stop)
-	local function fit()
-		if not isCurrent() or not startup.Parent then
-			return
-		end
-		local size = parent.AbsoluteSize
-		if size.X < 250 or size.Y < 145 then return end
-		local width = math.min(900, size.X - 24)
-		local compact = width < 670
-		local height = compact and 510 or 460
-		stage.Size = UDim2.fromOffset(width, math.min(height, size.Y - 24))
-		stage.CanvasSize = UDim2.fromOffset(0, height)
-		shell.Size = UDim2.fromOffset(width, height)
-		local artWidth = compact and width - 16 or math.floor(width * 0.53) - 8
-		local artHeight = compact and 220 or height - 16
-		position(art, 8, 8, artWidth, artHeight)
-		local x = compact and 22 or artWidth + 32
-		local y = compact and 251 or 104
-		local w = width - x - 24
-		position(form, x, y, w, 235)
-		position(eyebrow, 0, 0, w, 20)
-		position(title, 0, 30, w, 40)
-		title.TextSize = compact and 24 or 28
-		position(subtitle, 0, 77, w, 38)
-		position(status, 0, 138, w - 48, 24)
-		position(percent, w - 48, 138, 48, 24)
-		position(track, 0, 176, w, 5)
-		position(hint, 0, 195, w - 52, 32)
-		for i, dot in ipairs(dots) do position(dot, w - 40 + (i - 1) * 14, 208, 5, 5) end
-	end
-	return startup, fit, stop
+
+function dock.startupSurface(parent)
+    local logo=make("ImageLabel",parent,{Name="Startup ZH logo",Image=zeroHAccess:Logo(),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})
+    local kicker=label(parent,"YOUR NEXT SESSION",10,Enum.Font.GothamBold,theme.accent)
+    local name=label(parent,"ZEROH",38,Enum.Font.GothamBold,theme.ink)
+    local status=label(parent,"Preparing your workspace",13,Enum.Font.GothamMedium,theme.muted)
+    local percent=label(parent,"0%",11,Enum.Font.GothamMedium,theme.muted)
+    for _,item in ipairs({kicker,name,status,percent}) do item.TextXAlignment=Enum.TextXAlignment.Center end
+    local track=decorate(frame(parent,"Workspace loading track",theme.border),3)
+    local progress=decorate(frame(track,"Workspace loading progress",theme.accent),3)
+    progress.Size=UDim2.fromScale(0,1)
+    local function arrange(width,height)
+        local top=math.max(20,math.floor(height*.15))
+        local barWidth=math.min(320,width-40)
+        position(logo,width/2-70,top,140,95)
+        position(kicker,0,top+112,width,20)
+        position(name,0,top+150,width,48)
+        position(status,0,top+218,width,26)
+        position(track,(width-barWidth)/2,top+266,barWidth,4)
+        position(percent,0,top+286,width,20)
+    end
+    return status,percent,progress,arrange
+end
+function dock.startupPreview(parent,width)
+    local row=addRow(parent,"Startup inside workspace",math.max(410,panel.Size.Y.Offset-120),1)
+    local status,percent,progress,arrange=dock.startupSurface(row)
+    status.Text="Your workspace is ready"
+    percent.Text="100%"
+    progress.Size=UDim2.fromScale(1,1)
+    arrange(width,row.Size.Y.Offset)
+end
+
+local function createStartup(parent,onEnter)
+    dock.loading=true
+    dock.renderReady=false
+    dock.iconReady=false
+    task.spawn(function()
+        local ok=pcall(function()
+            game:GetService("ContentProvider"):PreloadAsync({
+                "rbxthumb://type=GameIcon&id="..tostring(game.GameId).."&w=150&h=150"
+            })
+        end)
+        dock.iconReady=true
+        if screen.Parent then screen:SetAttribute("LoadingIconResult",ok and "Loaded" or "Fallback") end
+    end)
+    panel.Visible=true
+    local startup=make("Frame",parent,{Name="Startup",BackgroundTransparency=1,
+        BorderSizePixel=0,Active=true,ZIndex=9})
+    local status,percent,progress,arrange=dock.startupSurface(startup)
+    local function fit()
+        local w=panel.Size.X.Offset
+        local h=panel.Size.Y.Offset
+        if w<100 or h<150 then return end
+        local sidebarWidth=dock.sidebarWidth or (w<620 and 108 or 148)
+        startup.Position=UDim2.fromOffset(sidebarWidth+20,80)
+        startup.Size=UDim2.fromOffset(w-sidebarWidth-40,h-100)
+        arrange(startup.Size.X.Offset,startup.Size.Y.Offset)
+    end
+    dock.fitLoading=fit
+    local started=os.clock()
+    local minimumSeconds=1
+    screen:SetAttribute("LoadingStarted",started)
+    screen:SetAttribute("MinimumLoadingSeconds",minimumSeconds)
+    screen:SetAttribute("LoadingState","Loading")
+    screen:SetAttribute("LoadingPlacement","Inside Dock window")
+    local pulse
+    pulse=RunService.Heartbeat:Connect(function()
+        if not isCurrent() or not startup.Parent then pulse:Disconnect();return end
+        local elapsed=os.clock()-started
+        local gameReady=game:IsLoaded()
+        local complete=(gameReady and 1 or 0)+(dock.renderReady and 1 or 0)+(dock.iconReady and 1 or 0)
+        local fraction=complete/3
+        progress.Size=UDim2.fromScale(fraction,1)
+        percent.Text=string.format("%02d%%",math.floor(fraction*100))
+        status.Text=not gameReady and "Waiting for Roblox" or not dock.renderReady and "Building your workspace" or not dock.iconReady and "Loading your game icon" or "Your workspace is ready"
+        screen:SetAttribute("LoadingElapsed",elapsed)
+        if elapsed>=minimumSeconds and complete==3 then
+            pulse:Disconnect()
+            progress.Size=UDim2.fromScale(1,1)
+            dock.loading=false;dock.fitLoading=nil
+            screen:SetAttribute("LoadingState","Transition")
+            onEnter()
+        end
+    end)
+    fit()
+    return startup,fit,function()
+        if pulse then pulse:Disconnect() end
+        dock.loading=false;dock.fitLoading=nil
+    end
 end
 
 local previousWidth, previousHeight
@@ -3552,117 +4543,99 @@ local renderedPage
 local pageTween
 local visibilityVersion = 0
 render = function(resetScroll)
-	if not isCurrent() then
-		return
-	end
-	local available = viewport.AbsoluteSize
-	if available.X < 250 or available.Y < 145 then
-		return
-	end
-	local width = math.min(1060, math.floor(available.X) - 24)
-	local height = math.min(660, math.floor(available.Y) - 24)
-	local compact = width < 750 or height < 385
-	local headerHeight = compact and 60 or 74
-	local sidebarWidth = 202
-	local contentX = compact and 0 or sidebarWidth
-	local inset = compact and 12 or 24
-	local oldScroll = content.CanvasPosition
-	previousWidth, previousHeight = available.X, available.Y
-
-	panel.Size = UDim2.fromOffset(width, height)
-	placeWindow(windowOffset)
-	appearance()
-	local contentWidth = width - contentX
-	position(header, contentX, 0, contentWidth, headerHeight)
-	position(menuButton, 10, 8, 44, 44)
-	menuButton.Visible = compact
-	local titleX = compact and 64 or inset
-	local titleWidth = contentWidth - titleX - (compact and 60 or 76)
-	position(dragHandle, titleX, 0, titleWidth, headerHeight)
-	title.Size = UDim2.fromScale(1, 1)
-	title.Text = state.page
-	title.TextSize = compact and 21 or 27
-	position(hide, contentWidth - (compact and 54 or 68), (headerHeight - 44) / 2, 44, 44)
-	position(headerLine, contentX + inset, headerHeight, contentWidth - inset * 2, 1)
-
-	if compactNavigation ~= compact then
-		compactNavigation = compact
-		setDrawer(false)
-	end
-	position(sidebar, 0, 0, sidebarWidth, height)
-	position(brand, 15, 17, 38, 38)
-	position(brandTitle, 63, 17, compact and 100 or 126, 38)
-	brandTitle.Text = compact and "Zeroh Hub" or "Zeroh Script Hub"
-	position(drawerClose, sidebarWidth - 46, 14, 44, 44)
-	drawerClose.Visible = compact
-	position(navLine, sidebarWidth - 1, 0, 1, height)
-	local navHeight = math.max(1, height - 72 - (compact and 4 or 46))
-	position(navigation, 0, 72, sidebarWidth - 2, navHeight)
-	local channelY = math.max(428, navHeight - 48)
-	navigation.CanvasSize = UDim2.fromOffset(0, channelY + 44)
-	position(channel, 10, channelY, sidebarWidth - 22, 44)
-	position(browseHeading, 22, 4, 135, 22)
-	position(toolsHeading, 22, 176, 135, 22)
-	position(shortcut, 22, height - 37, sidebarWidth - 44, 22)
-	shortcut.Visible = not compact
-	for index, item in ipairs(navItems) do
-		local page = item[1]
-		local control = buttons[page]
-		local selected = page == state.page
-		local rowY = index < 4 and 30 + (index - 1) * 46 or 202 + (index - 4) * 46
-		position(control, 10, rowY, sidebarWidth - 22, 44)
-		control:FindFirstChild("Selection").Visible = selected
-		control:FindFirstChildOfClass("TextLabel").TextColor3 = selected and theme.accent or theme.ink
-		for _, stroke in ipairs(control:FindFirstChild(item[2] .. " icon"):GetChildren()) do
-			stroke.BackgroundColor3 = selected and theme.accent or theme.muted
-		end
-	end
-
-	local contentTop = headerHeight + 1
-	local pagePosition = UDim2.fromOffset(contentX, contentTop)
-	if pageTween then pageTween:Cancel() end
-	pageMotion.Position = pagePosition
-	pageMotion.Size = UDim2.fromOffset(contentWidth, math.max(1, height - contentTop))
-	content.Size = UDim2.fromScale(1, 1)
-	local changingPage = renderedPage ~= state.page
-	local innerWidth = contentWidth - inset * 2 - content.ScrollBarThickness
-	local columns = innerWidth >= 540 and 2 or 1
-	for _,connection in ipairs(basketballPageConnections) do connection:Disconnect() end
-    table.clear(basketballPageConnections)
-    basketballFeedback=nil
-    content:ClearAllChildren()
-	pad(content, inset)
-	vertical(content, compact and 12 or 16)
-	if state.page == "Game library" then
-		library(content, innerWidth, columns)
-	elseif state.page == "Overview" then
-		overview(content, innerWidth, compact)
-	elseif state.page == "Favorites" then
-		favorites(content, innerWidth, columns)
-	elseif state.page == "Snipe For Animals" then
-        animalPage(content, innerWidth)
-    elseif state.page == "Ragdoll Soccer" then
-        soccerPage(content, innerWidth)
-    elseif state.page == "Basketball Duels" then
-        basketballPage(content, innerWidth)
-	elseif state.page == "Universal" then
-		universal(content, innerWidth)
-	elseif state.page == "Mining tools" then
-		miningTools(content, innerWidth)
-	elseif state.page == "Throw Food Tools" then
-		foodToolsPage(content, innerWidth)
-	elseif state.page == "Editor" then
-		editor(content, innerWidth)
-	else
-		settings(content, innerWidth)
-	end
-	content.CanvasPosition = resetScroll and Vector2.zero or oldScroll
-	if changingPage then
-		pageMotion.Position = pagePosition + UDim2.fromOffset(18, 0)
-		pageTween = tween(pageMotion, 0.32, { Position = pagePosition })
-	end
-	renderedPage = state.page
-	screen:SetAttribute("CurrentPage", state.page)
+    if not isCurrent() then return end
+    local available=viewport.AbsoluteSize
+    if available.X<250 or available.Y<220 then return end
+    local width=math.min(1000,math.floor(available.X)-24)
+    local height=math.min(760,math.floor(available.Y)-24)
+    local compact=width<620
+    local inset=compact and 14 or 24
+    local headerHeight=64
+    local sidebarWidth=compact and 108 or 148
+    local oldScroll=content.CanvasPosition
+    previousWidth,previousHeight=available.X,available.Y
+    panel.Size=UDim2.fromOffset(width,height);placeWindow(windowOffset)
+    appearance();dock.recolor();zeroHAccess:SetTheme(theme)
+    compactNavigation=false;drawerOpen=false;drawerShade.Visible=false
+    sidebar.Visible=true;sidebarFill.Visible=false;navLine.Visible=true
+    sidebar.BackgroundColor3=theme.sidebar
+    local rounding=sidebar:FindFirstChildOfClass("UICorner")
+    if rounding then rounding.CornerRadius=UDim.new(0,0) end
+    drawerClose.Visible=false;menuButton.Visible=false
+    channel.Visible=false;toolsHeading.Visible=false
+    browseHeading.Parent=sidebar;browseHeading.Text="WORKSPACE";browseHeading.Visible=true
+    position(browseHeading,14,18,sidebarWidth-28,18)
+    shortcut.Visible=true;shortcut.TextSize=10;shortcut.TextWrapped=true
+    position(shortcut,14,height-headerHeight-58,sidebarWidth-28,40)
+    position(header,0,0,width,headerHeight)
+    position(brand,22,14,44,36);brand.Text="";brand.BackgroundTransparency=1
+    position(brandTitle,76,14,130,36)
+    brandTitle.TextSize=15;brandTitle.Visible=true
+    title.Visible=false
+    position(dragHandle,220,0,math.max(0,width-430),headerHeight)
+    position(hide,width-58,13,40,40)
+    position(dock.themeButton,width-198,15,126,36)
+    position(headerLine,0,headerHeight,width,1)
+    position(sidebar,0,headerHeight+1,sidebarWidth,height-headerHeight-1)
+    position(navLine,sidebarWidth-1,0,1,height-headerHeight)
+    position(navigation,8,54,sidebarWidth-16,height-headerHeight-120)
+    navigation.ScrollBarThickness=0;navigation.ScrollingEnabled=false;navigation.CanvasSize=UDim2.fromOffset(0,0)
+    local active=dock.loading and "Startup" or dock.activeTab()
+    for i,item in ipairs(navItems) do
+        local b=buttons[item[1]]
+        position(b,0,(i-1)*48,sidebarWidth-16,42)
+        local selected=item[1]==active
+        local selection=b:FindFirstChild("Selection")
+        selection.Visible=selected;selection.BackgroundColor3=theme.selected
+        local accent=selection:FindFirstChild("Accent")
+        if accent then accent.Visible=false end
+        local caption=b:FindFirstChildOfClass("TextLabel")
+        position(caption,36,0,sidebarWidth-54,42)
+        caption.TextXAlignment=Enum.TextXAlignment.Left;caption.TextSize=compact and 10 or 12
+        caption.TextColor3=selected and theme.accent or theme.muted
+        local mark=b:FindFirstChild(item[2].." icon")
+        position(mark,10,12,18,18)
+        for _,segment in ipairs(mark:GetChildren()) do segment.BackgroundColor3=selected and theme.accent or theme.muted end
+    end
+    dock.sidebarWidth=sidebarWidth
+    local pagePosition=UDim2.fromOffset(sidebarWidth,headerHeight+1)
+    if pageTween then pageTween:Cancel() end
+    pageMotion.Position=pagePosition
+    pageMotion.Size=UDim2.fromOffset(width-sidebarWidth,math.max(1,height-headerHeight-1))
+    content.Size=UDim2.fromScale(1,1)
+    content.Active=true;content.ScrollingEnabled=true;content.ScrollBarThickness=6
+    local changing=renderedPage~=state.page
+    local innerWidth=width-sidebarWidth-inset*2-content.ScrollBarThickness
+    local columns=innerWidth>=620 and 2 or 1
+    for _,c in ipairs(basketballPageConnections) do c:Disconnect() end
+    table.clear(basketballPageConnections);basketballFeedback=nil;dock.shotGrade=nil
+    content:ClearAllChildren();pad(content,inset);vertical(content,compact and 10 or 10)
+    if state.page~="Startup" then dock.heading(content,innerWidth) end
+    if state.page=="Startup" then dock.startupPreview(content,innerWidth)
+    elseif state.page=="Game library" then library(content,innerWidth,columns)
+    elseif state.page=="Overview" then overview(content,innerWidth,compact)
+    elseif state.page=="Favorites" then favorites(content,innerWidth,columns)
+    elseif state.page=="Snipe For Animals" then animalPage(content,innerWidth)
+    elseif state.page=="Ragdoll Soccer" then soccerPage(content,innerWidth)
+    elseif state.page=="Basketball Duels" then basketballPage(content,innerWidth)
+    elseif state.page=="Universal scripts" then dock.universalSection(content,innerWidth,2)
+    elseif state.page=="Universal" then universal(content,innerWidth)
+    elseif state.page=="Session tools" then dock.sessionPage(content,innerWidth)
+    elseif state.page=="Mining tools" then miningTools(content,innerWidth)
+    elseif state.page=="Throw Food Tools" then foodToolsPage(content,innerWidth)
+    elseif state.page=="Editor" then editor(content,innerWidth)
+    else settings(content,innerWidth) end
+    content.CanvasPosition=resetScroll and Vector2.zero or oldScroll
+    if changing then
+        pageMotion.Position=pagePosition+UDim2.fromOffset(14,0)
+        pageTween=tween(pageMotion,.24,{Position=pagePosition})
+    end
+    pageMotion.Visible=not dock.loading
+    dock.themeButton.Interactable=not dock.loading
+    for _,tab in pairs(buttons)do tab.Interactable=not dock.loading end
+    if dock.fitLoading then dock.fitLoading() end
+    renderedPage=state.page;screen:SetAttribute("CurrentPage",state.page)
+    dock.renderReady=true
 end
 
 local startup, fitStartup, stopStartup
@@ -3675,7 +4648,7 @@ setVisible = function(visible, keepPage)
 	if visible and not keepPage and not resumeBasketball and state.reopen ~= "Last page" then
 		state.page = state.reopen
 	end
-	if visible then resumeBasketball=false else resumeBasketball=state.page=="Basketball Duels" end
+	if visible then resumeBasketball=false else resumeBasketball=state.page~="Game library" and state.page~="Settings" end
 	menu = nil
 	setDrawer(false)
 	closeDialog()
@@ -3696,12 +4669,13 @@ setVisible = function(visible, keepPage)
 		end)
 	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = visible and (compactNavigation and menuButton or buttons[state.page]) or open
+		GuiService.SelectedObject = visible and buttons[dock.activeTab()] or open
 	end
 end
 
 local startupBackdrop = make("ScreenGui", playerGui, {
 	Name = backdropName,
+	Enabled = false,
 	ResetOnSpawn = false,
 	ScreenInsets = Enum.ScreenInsets.None,
 	ClipToDeviceSafeArea = false,
@@ -3713,7 +4687,7 @@ wash.Size = UDim2.fromScale(1, 1)
 wash.BackgroundTransparency = 0.28
 gradient(wash, color("#382343"), color("#10192C"), 32)
 
-startup, fitStartup, stopStartup = createStartup(viewport, function()
+startup, fitStartup, stopStartup = createStartup(panel, function()
 	startup:Destroy()
 	startup = nil
 	tween(wash, 0.6, { BackgroundTransparency = 1 }).Completed:Once(function() startupBackdrop:Destroy() end)
@@ -3837,6 +4811,7 @@ end)
 screen:SetAttribute("SettingsSaveStatus", settingsStatus)
 
 screen.Destroying:Connect(function()
+    dock.cleanup()
     flushSettings()
     if animalControl then animalControl.cleanup(); animalControl=nil end
     settingsHeartbeat:Disconnect()
@@ -3868,6 +4843,7 @@ viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 	end
 end)
 task.defer(fitStartup)
+zeroHAccess:Attach(screen,panel)
 task.defer(render, true)
 
 if currentOutsideCatalog then
