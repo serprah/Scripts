@@ -217,6 +217,10 @@ scriptLaunchers[10776692342] = function(preferences)
     local ScreenFade = module(client, "ScreenFade")
     local Takeover = module(client, "Takeover")
     local control: any = { active = true, status = "Ready", shots = 0, catches = 0, boosts = 0, purchases = 0, sold = 0 }
+    local Quests = module(shared, "Quests")
+    local sessionAt, pointsAt = os.clock(), player:GetAttribute("ScopePoints") or 0
+    local questState, pendingReward, nextReward = nil, nil, 0
+    local knownSpecies = {}
     local connections, entries, cooldowns = {}, {}, {}
     local worker, listingTask
     local phase, phaseAt = "Train", os.clock()
@@ -249,6 +253,49 @@ scriptLaunchers[10776692342] = function(preferences)
     local function connect(signal, callback)
         local connection = signal:Connect(callback)
         table.insert(connections, connection)
+    end
+    local function readQuests()
+        local raw = player:GetAttribute(Quests.Attribute)
+        local ok, value = pcall(function() return game:GetService("HttpService"):JSONDecode(raw or "") end)
+        questState = ok and type(value) == "table" and value or nil
+        if pendingReward and questState and questState.Day == pendingReward.day
+            and (questState.Claimed or 0) >= pendingReward.index then
+            control.rewards = (control.rewards or 0) + 1
+            pendingReward = nil
+        end
+    end
+    local function readSpecies()
+        table.clear(knownSpecies)
+        for name in string.gmatch(player:GetAttribute("UnlockedAnimals") or "", "[^,]+") do knownSpecies[name] = true end
+    end
+    readQuests()
+    readSpecies()
+    connect(player:GetAttributeChangedSignal(Quests.Attribute), readQuests)
+    connect(player:GetAttributeChangedSignal("UnlockedAnimals"), readSpecies)
+    function control.resetStats()
+        sessionAt, pointsAt = os.clock(), player:GetAttribute("ScopePoints") or 0
+        control.shots, control.catches, control.boosts, control.purchases, control.sold, control.rewards = 0, 0, 0, 0, 0, 0
+    end
+    local function claimRewards()
+        if not preferences.autoRewards or os.clock() < nextReward then return end
+        nextReward = os.clock() + 2
+        if pendingReward then
+            if os.clock() - pendingReward.at < 8 then return end
+            pendingReward = nil
+            nextReward = os.clock() + 15
+            return
+        end
+        local remote = remotes:FindFirstChild("Bounty")
+        if not remote or not remote:IsA("RemoteEvent") or not questState or type(questState.Slots) ~= "table" then return end
+        if (player:GetAttribute("ReachStage") or 0) < Quests.UnlockStage then return end
+        local completed = 0
+        for _, quest in ipairs(questState.Slots) do
+            if type(quest.Got) == "number" and type(quest.Goal) == "number" and quest.Got >= quest.Goal then completed += 1 end
+        end
+        local index = (questState.Claimed or 0) + 1
+        if index > completed or not Quests.Rewards[index] then return end
+        pendingReward = {day = questState.Day, index = index, at = os.clock()}
+        remote:FireServer("Reward", index)
     end
 
     connect(UserInputService.InputBegan, function(input)
@@ -373,7 +420,9 @@ scriptLaunchers[10776692342] = function(preferences)
                 local odds = Herd.catchOdds(entry.Name)
                 local superior = not best
                 if best then
-                    if preferences.priority == "Rarest" then superior = odds > bestOdds or (odds == bestOdds and cash > bestCash)
+                    if preferences.priority == "Uncaught species" and knownSpecies[entry.Name] ~= knownSpecies[best.Name] then
+                        superior = not knownSpecies[entry.Name]
+                    elseif preferences.priority == "Rarest" then superior = odds > bestOdds or (odds == bestOdds and cash > bestCash)
                     else superior = cash > bestCash or (cash == bestCash and odds > bestOdds) end
                 end
                 if cash >= preferences.minimumIncome and superior then best, bestCash, bestOdds = entry, cash, odds end
@@ -793,6 +842,7 @@ scriptLaunchers[10776692342] = function(preferences)
             return
         end
         equipBest()
+        claimRewards()
         if sellUnequipped() then return end
         if purchase() then return end
         if preferences.autoTrain and preferences.autoSnipe then
@@ -852,7 +902,14 @@ scriptLaunchers[10776692342] = function(preferences)
                 gui:SetAttribute("Boosts", control.boosts)
                 gui:SetAttribute("Purchases", control.purchases)
                 gui:SetAttribute("Sold", control.sold)
-                hud.Text = control.status
+                local minutes = math.max((os.clock() - sessionAt) / 60, 1 / 60)
+                local gained = math.max((player:GetAttribute("ScopePoints") or pointsAt) - pointsAt, 0)
+                gui:SetAttribute("Rewards", control.rewards or 0)
+                gui:SetAttribute("SessionPoints", gained)
+                gui:SetAttribute("CatchesPerMinute", control.catches / minutes)
+                gui:SetAttribute("Target", control.target or "")
+                gui:SetAttribute("TargetPriority", preferences.priority)
+                hud.Text = preferences.sessionStats and string.format("%s\n%d catches / %d sold / +%d points / %.1f catches per minute", control.status, control.catches, control.sold, gained, control.catches / minutes) or control.status
                 hud.Visible = preferences.showHUD
             end
             task.wait(0.2)
@@ -1681,6 +1738,7 @@ local animalPreferences = {
     autoBuyDummy = false, autoBuyGun = false, autoBuySlots = false,
     autoEquip = false, autoEquipGun = false, autoSell = false, showHUD = true, fastCatches = true,
     fpsBoost = false, disable3D = false,
+    autoRewards = false, sessionStats = true,
     priority = "Income", zone = "Best reachable", upgradeOrder = "Dummy first",
     trainSeconds = 30, snipeSeconds = 30, shotInterval = 0.35, minimumIncome = 0, reserve = 0,
 }
@@ -1688,7 +1746,7 @@ mergeSettings(animalPreferences, restoredSettings.animals)
 for key, bounds in pairs({trainSeconds = {5, 300}, snipeSeconds = {5, 300}, shotInterval = {0.35, 5}, minimumIncome = {0, 1e30}, reserve = {0, 1e30}}) do
     animalPreferences[key] = math.clamp(animalPreferences[key], bounds[1], bounds[2])
 end
-if not table.find({"Income", "Rarest"}, animalPreferences.priority) then animalPreferences.priority = "Income" end
+if not table.find({"Income", "Rarest", "Uncaught species"}, animalPreferences.priority) then animalPreferences.priority = "Income" end
 if not table.find({"Dummy first", "Gun first", "Slots first"}, animalPreferences.upgradeOrder) then animalPreferences.upgradeOrder = "Dummy first" end
 
 local soccerPreferences = { highlight = false, hud = false, trail = false, camera = false, fov = 85, color = "Peach", autoPoke = false, autoSteal = false, autoDribble = false, autoShoot = false, pokeRange = 6, chaseRange = 30, dribbleInterval = 1.5, chargeTime = 0.44, shotRange = 150, goalAssist = true, autoCurve = true, shootKey = "MouseButton1" }
@@ -2624,6 +2682,8 @@ local function animalPage(parent, width)
         {"fastCatches", "Fast catch scenes", "Use native skip and continue callbacks, with focused-key fallback."},
         {"fpsBoost", "FPS boost", "Reduce shadows and visual effects. Restore them on disable or unload."},
         {"disable3D", "Disable 3D rendering", "Hide the 3D scene while farming. UI stays available. Restore on unload."},
+        {"autoRewards", "Auto claim daily rewards", "Claim completed bounty rewards in order and confirm the server result."},
+        {"sessionStats", "Session statistics", "Show confirmed catches, sales, training gains and catches per minute."},
     }) do
         local key = item[1]
         local preference = preferenceRow(parent, width, index + 1, item[2], item[3], 88)
@@ -2644,12 +2704,12 @@ local function animalPage(parent, width)
         end
     end
     for index, item in ipairs({
-        {"priority", "Target priority", {"Income", "Rarest"}, "Income uses the animal's base cash per second."},
+        {"priority", "Target priority", {"Income", "Rarest", "Uncaught species"}, "Uncaught species fills the index, then falls back to base income."},
         {"zone", "Target zone", zones, "Unavailable zones wait until your range reaches them."},
         {"upgradeOrder", "Upgrade priority", {"Dummy first", "Gun first", "Slots first"}, "Purchases are serialized and confirmed before continuing."},
     }) do
         local key, name, values = item[1], item[2], item[3]
-        local order = 15 + index * 2
+        local order = 17 + index * 2
         local settingRow = preferenceRow(parent, width, order, name, item[4], 140)
         dropdown(settingRow, "Animal " .. key, animalPreferences[key], width - 152, 9, 140)
         if menu == "Animal " .. key then
@@ -2664,7 +2724,7 @@ local function animalPage(parent, width)
         {"reserve", "Cash reserve", 0, 1e30},
     }) do
         local key = item[1]
-        local settingRow = preferenceRow(parent, width, 22 + index, item[2], "Saved automatically", 110)
+        local settingRow = preferenceRow(parent, width, 24 + index, item[2], "Saved automatically", 110)
         local box = decorate(make("TextBox", settingRow, {Name = "Animal " .. key .. " value", Text = tostring(animalPreferences[key]), ClearTextOnFocus = false, Font = Enum.Font.GothamMedium, TextSize = 13, TextColor3 = theme.ink, BackgroundColor3 = theme.deep}), 9, theme.border)
         position(box, width - 122, 9, 110, 44)
         box.FocusLost:Connect(function()
@@ -2673,6 +2733,11 @@ local function animalPage(parent, width)
             box.Text = tostring(animalPreferences[key])
         end)
     end
+    local statsRow = preferenceRow(parent, width, 30, "Session counters", "Reset displayed statistics without changing your inventory or settings.", 100)
+    local resetStats = button(statsRow, "Reset animal session statistics", "Reset", function()
+        if animalControl and animalControl.active then animalControl.resetStats() end
+    end, false)
+    position(resetStats, width - 112, 9, 100, 44)
 end
 
 openSoccerTools = function(minimize)
