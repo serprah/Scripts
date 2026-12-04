@@ -709,6 +709,7 @@ scriptLaunchers[10776692342] = function(preferences)
         end
     end
     local promptCallbacks, nextPromptResolve = nil, 0
+    local catchStarted, lastCatchProgress = nil, 0
     local function fastCatch()
         if not preferences.fastCatches or (not preferences.autoSnipe and not preferences.autoTrain) or os.clock() < nextContinue then return end
         nextContinue = os.clock() + 0.8
@@ -717,8 +718,8 @@ scriptLaunchers[10776692342] = function(preferences)
         if type(filtergc) == "function" and type(debug.getprotos) == "function"
             and type(debug.getconstants) == "function" and type(debug.getupvalues) == "function" then
             local ok, handled = pcall(function()
-                if not promptCallbacks and os.clock() >= nextPromptResolve then
-                    nextPromptResolve = os.clock() + 5
+                if os.clock() >= nextPromptResolve then
+                    nextPromptResolve = os.clock() + 3
                     local found = {}
                     for _, name in ipairs({"clickToContinue", "offerSkip"}) do
                         for _, builder in ipairs(filtergc("function", {Name = name}, false)) do
@@ -732,21 +733,32 @@ scriptLaunchers[10776692342] = function(preferences)
                             end
                         end
                     end
-                    if #found > 0 then promptCallbacks = found end
+                    promptCallbacks = #found > 0 and found or nil
                 end
                 local accepted = false
                 for _, descriptor in ipairs(promptCallbacks or {}) do
                     for _, callback in ipairs(filtergc("function", {StartLine = descriptor.line}, false)) do
                         if getfenv(callback).script == client:FindFirstChild("ShotCutscene") then
-                            local live = not descriptor.skip
-                            if not live then
-                                for _, value in pairs(debug.getupvalues(callback)) do
-                                    if type(value) == "table" and typeof(value.prompt) == "Instance" and value.prompt.Parent then live = true end
+                            local before = debug.getupvalues(callback)
+                            local live, prompt, flag = false, nil, nil
+                            for index, value in pairs(before) do
+                                if descriptor.skip then
+                                    if type(value) == "table" and typeof(value.prompt) == "Instance"
+                                        and value.prompt.Parent and not value.cover then
+                                        live, prompt = true, value
+                                    end
+                                elseif value == false then
+                                    -- Finished continue listeners retain true and must not
+                                    -- suppress a fresh lookup or native input fallback.
+                                    live, flag = true, index
                                 end
                             end
                             if live then
                                 local called = pcall(callback, {KeyCode = Enum.KeyCode.Space, UserInputType = Enum.UserInputType.Keyboard}, false)
-                                accepted = called or accepted
+                                local progressed = called and (descriptor.skip and prompt and prompt.cover ~= nil
+                                    or not descriptor.skip and flag ~= nil and debug.getupvalues(callback)[flag] == true)
+                                if progressed then control.skipState = descriptor.skip and "Skip requested" or "Continue requested" end
+                                accepted = progressed or accepted
                             end
                         end
                     end
@@ -755,12 +767,19 @@ scriptLaunchers[10776692342] = function(preferences)
             end)
             if ok and handled then
                 control.continues = (control.continues or 0) + 1
-                return
+                lastCatchProgress = os.clock()
+                -- A state change is useful evidence, but only the game ending the
+                -- scene confirms completion. Keep a focused-key watchdog active.
+                if not catchStarted or os.clock() - catchStarted < 6 then return end
             end
         end
         if type(keypress) ~= "function" or type(keyrelease) ~= "function" then return end
         if type(isrbxactive) == "function" and not isrbxactive() then return end
+        if UserInputService:GetFocusedTextBox() then return end
+        if not Cutscene.isPlaying() then return end
         keypress(32)
+        control.skipState = "Retrying native continue input"
+        control.skipFallbacks = (control.skipFallbacks or 0) + 1
         spaceHeld = true
         task.wait(0.04)
         keyrelease(32)
@@ -835,10 +854,16 @@ scriptLaunchers[10776692342] = function(preferences)
             clickBoost()
         end
 
-        if Cutscene.isPlaying() then fastCatch() end
+        if Cutscene.isPlaying() then
+            if not catchStarted then
+                catchStarted = os.clock(); lastCatchProgress = os.clock()
+                control.skipState = "Waiting for skip or continue prompt"
+            end
+            fastCatch()
+        else catchStarted = nil end
         if os.clock() < manualUntil and Scope.isActive() then control.status = "Manual shooting"; return end
         if Cutscene.isPlaying() or ScreenFade.isBlack() or (Takeover.active() and not player:GetAttribute("AfkTraining") and not Scope.isActive()) or os.clock() < settleUntil then
-            control.status = "Waiting for the game to return control"
+            control.status = Cutscene.isPlaying() and (control.skipState or "Catch animation") or "Waiting for the game to return control"
             return
         end
         equipBest()
@@ -896,6 +921,10 @@ scriptLaunchers[10776692342] = function(preferences)
                 gui:SetAttribute("AutoSnipe", preferences.autoSnipe)
                 gui:SetAttribute("FastCatches", preferences.fastCatches)
                 gui:SetAttribute("Continues", control.continues or 0)
+                gui:SetAttribute("SkipFallbacks", control.skipFallbacks or 0)
+                gui:SetAttribute("CatchSeconds", catchStarted and os.clock() - catchStarted or 0)
+                gui:SetAttribute("SkipIdleSeconds", catchStarted and os.clock() - lastCatchProgress or 0)
+                gui:SetAttribute("SkipState", control.skipState or "")
                 gui:SetAttribute("Status", control.status)
                 gui:SetAttribute("Shots", control.shots)
                 gui:SetAttribute("Catches", control.catches)
