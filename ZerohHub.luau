@@ -2679,7 +2679,7 @@ openAnimalTools = function(minimize)
     menu = nil
     screen:SetAttribute("AnimalSniperLoaded", true)
     render(true)
-    setVisible(not minimize, true)
+    setVisible(true, true)
     return animalControl
 end
 local function animalPage(parent, width)
@@ -2776,7 +2776,7 @@ openSoccerTools = function(minimize)
     menu = nil
     screen:SetAttribute("SoccerLoaded", true)
     render(true)
-    setVisible(not minimize, true)
+    setVisible(true, true)
     return soccerControl
 end
 local function soccerPage(parent, width)
@@ -2865,7 +2865,7 @@ openBasketballTools = function(minimize)
     open.Text = "Open Basketball Duels"
     open.Size = UDim2.fromOffset(190, 44)
     render(true)
-    setVisible(not minimize, true)
+    setVisible(true, true)
     return basketballControl
 end
 
