@@ -308,7 +308,7 @@ scriptLaunchers[10776692342] = function(preferences)
         if automatic then targetId = nil end
         if userId == player.UserId then
             if automatic then control.catches += 1 end
-            settleUntil = os.clock() + 5
+            settleUntil = os.clock() + 0.5
             nextEquip = 0
         end
     end)
@@ -563,7 +563,8 @@ scriptLaunchers[10776692342] = function(preferences)
             return
         end
         local stage = stageNumber()
-        if #Inventory.state.Pets >= Eggs.MaxPets then control.status = "Animal inventory is full"; return end
+        local capacity = Eggs.MaxPets or Eggs.BagHolds
+        if type(capacity) == "number" and #Inventory.state.Pets >= capacity then control.status = "Animal inventory is full"; return end
         if not stage then control.status = "Selected zone is out of range"; return end
         control.zone = stage
         refreshEntries(stage)
@@ -634,9 +635,56 @@ scriptLaunchers[10776692342] = function(preferences)
             end
         end
     end
+    local promptCallbacks, nextPromptResolve = nil, 0
     local function fastCatch()
         if not preferences.fastCatches or not preferences.autoSnipe or os.clock() < nextContinue then return end
         nextContinue = os.clock() + 0.8
+        -- Resolve the game's live input closures from its named prompt builders.
+        -- Real can expose signal callbacks as opaque wrappers, so use their prototypes.
+        if type(filtergc) == "function" and type(debug.getprotos) == "function"
+            and type(debug.getconstants) == "function" and type(debug.getupvalues) == "function" then
+            local ok, handled = pcall(function()
+                if not promptCallbacks and os.clock() >= nextPromptResolve then
+                    nextPromptResolve = os.clock() + 5
+                    local found = {}
+                    for _, name in ipairs({"clickToContinue", "offerSkip"}) do
+                        for _, builder in ipairs(filtergc("function", {Name = name}, false)) do
+                            if getfenv(builder).script == client:FindFirstChild("ShotCutscene") then
+                                for _, proto in ipairs(debug.getprotos(builder)) do
+                                    local constants = debug.getconstants(proto)
+                                    if table.find(constants, "KeyCode") and table.find(constants, "MouseButton1") then
+                                        table.insert(found, {line = debug.info(proto, "l"), skip = name == "offerSkip"})
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    if #found > 0 then promptCallbacks = found end
+                end
+                local accepted = false
+                for _, descriptor in ipairs(promptCallbacks or {}) do
+                    for _, callback in ipairs(filtergc("function", {StartLine = descriptor.line}, false)) do
+                        if getfenv(callback).script == client:FindFirstChild("ShotCutscene") then
+                            local live = not descriptor.skip
+                            if not live then
+                                for _, value in pairs(debug.getupvalues(callback)) do
+                                    if type(value) == "table" and typeof(value.prompt) == "Instance" and value.prompt.Parent then live = true end
+                                end
+                            end
+                            if live then
+                                local called = pcall(callback, {KeyCode = Enum.KeyCode.Space, UserInputType = Enum.UserInputType.Keyboard}, false)
+                                accepted = called or accepted
+                            end
+                        end
+                    end
+                end
+                return accepted
+            end)
+            if ok and handled then
+                control.continues = (control.continues or 0) + 1
+                return
+            end
+        end
         if type(keypress) ~= "function" or type(keyrelease) ~= "function" then return end
         if type(isrbxactive) == "function" and not isrbxactive() then return end
         keypress(32)
@@ -702,6 +750,7 @@ scriptLaunchers[10776692342] = function(preferences)
                 gui:SetAttribute("AutoTrain", preferences.autoTrain)
                 gui:SetAttribute("AutoSnipe", preferences.autoSnipe)
                 gui:SetAttribute("FastCatches", preferences.fastCatches)
+                gui:SetAttribute("Continues", control.continues or 0)
                 gui:SetAttribute("Status", control.status)
                 gui:SetAttribute("Shots", control.shots)
                 gui:SetAttribute("Catches", control.catches)
