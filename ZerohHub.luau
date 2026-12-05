@@ -1559,6 +1559,401 @@ return function(state)
 end
 
 end)()
+local SoccerAutomationPolicy = (function()
+-- Pure decisions shared by the runtime and standalone acceptance tests.
+local Policy={}
+function Policy.canRejoin(state)
+    if not state.known then return false,"Team availability is not ready; staying in the match" end
+    if state.capacity~=nil and state.count>=state.capacity then
+        return false,state.capacity==0 and "Teams are locked; staying in the match" or "Your team is full; staying in the match"
+    end
+    if state.keeper and (not state.keeperJoin or (state.keeperTaken and not state.alreadyKeeper)) then
+        return false,"Your team's goalkeeper slot is unavailable"
+    end
+    local afterLeave=state.count-(state.inMatch and 1 or 0)
+    if not state.keeper and state.even and afterLeave-state.otherCount>=state.gap then
+        return false,"Team balance would block your return; staying in the match"
+    end
+    return true
+end
+function Policy.dribble(state)
+    if not state.ownsBall or not state.ready or state.busy or state.cooling then return nil,"Waiting for control" end
+    if not state.threat or state.time>0.7 or state.miss>(state.maxMiss or 3.8)then return nil,"No approaching tackle" end
+    if state.left<3 and state.right<3 then return nil,"No clear escape lane" end
+    local side=state.left>state.right and "Left" or "Right"
+    return {kind="Flick",dir=side},state.sliding and "Evading an incoming slide" or "Moving away from pressure"
+end
+function Policy.keeper(state)
+    if not state.ready or state.manual or state.busy or state.ownsBall then return nil,"Waiting for control" end
+    if not state.threat or state.time<=0 or state.time>1.6 then return nil,"Covering the shooting angle" end
+    if state.time>state.lead then return nil,"Tracking the incoming shot" end
+    if math.abs(state.lateral)<1.5 and state.height>6.5 then return "Jump","High central shot" end
+    if state.height<2.8 then
+        return math.abs(state.lateral)<2.2 and "Smother" or "Low","Low shot interception"
+    end
+    return state.height>6.5 and "High" or "Mid","Timed dive toward the predicted ball"
+end
+function Policy.smother(state)
+    return state.ready and state.opponent and state.distance<=6.5 and state.height<3 and not state.cooling
+end
+function Policy.trick(state)
+    return state.enabled and state.ready and state.inRange and state.freeBall and not state.busy
+        and not state.repeated and state.nearBall and state.predictedGoal and state.contactTime>=.08
+        and state.contactTime<=.8
+end
+return Policy
+
+end)()
+local newSoccerAutoplay = (function()
+-- Native movement, dive and skill actions; no remotes, teleports or cooldown overrides.
+return function(control,preferences,access)
+    local Players=game:GetService("Players")
+    local Run=game:GetService("RunService")
+    local Input=game:GetService("UserInputService")
+    local Collection=game:GetService("CollectionService")
+    local player=Players.LocalPlayer
+    local shared=game.ReplicatedStorage.Shared.Game
+    local client=player.PlayerScripts.Client.Game
+    local Mannequin=require(client.MannequinClient)
+    local BallView=require(client.BallView)
+    local Dribble=require(client.DribbleClient)
+    local KeeperRules=require(shared.KeeperRules)
+    local GoalLine=require(shared.GoalLine)
+    local Kick=require(shared.Kick)
+    local Skill=require(shared.SkillMoves)
+    local Playback=require(client.SkillMoves.Playback)
+    local PokeLegs=require(shared.MannequinAnimation.PokeLegs)
+    local Dives=require(shared.KeeperDives)
+    local Camera=require(client.GameCamera)
+    local api={keeperStatus="Off",dribbleStatus="Off",dives=0,moves=0}
+    local target,updated,appliedManager,appliedDirection
+    local nextMove,nextDive=0,0
+    local lastDiveFlight
+    local challenged=setmetatable({},{__mode="k"})
+    local trackedMotion=setmetatable({},{__mode="k"})
+    local keeperFaults,dribbleFaults=0,0
+    local keeperElapsed=0
+    local renderName="ZeroH Soccer keeper movement"
+    local function flat(v)return Vector3.new(v.X,0,v.Z)end
+    local function rootOf(model)return model and (model:FindFirstChild("Root")or model.PrimaryPart)end
+    local function ownsBall(character,ball)
+        local id=character and character:GetAttribute("DribbleId")
+        return ball and type(id)=="number"and id~=0 and ball:GetAttribute("Possessor")==id or false
+    end
+    local function manualInput()
+        local context=player.PlayerScripts:FindFirstChild("Mannequin")
+        local move=context and context:FindFirstChild("Move")
+        if move then local ok,state=pcall(function()return move:GetState()end)
+            if ok and typeof(state)=="Vector2"and state.Magnitude>.12 then return true end
+        end
+        return Input:GetFocusedTextBox()~=nil
+    end
+    local function findUpvalue(fn,name)
+        for _,value in pairs(debug.getupvalues(fn))do
+            if type(value)=="function"and debug.info(value,"n")==name then return value end
+        end
+    end
+    local function dive(kind,offset,face)
+        if kind=="Jump"then return Mannequin.keeperJump() end
+        local stick=findUpvalue(Mannequin.keeperDiveTo,"stickDive")
+        local key=stick and findUpvalue(stick,"keeperKeyDive")
+        if not key then return false end
+        for _,fn in pairs(debug.getupvalues(key))do
+            if type(fn)=="function"then return fn(kind,offset,face) end
+        end
+        return false
+    end
+    function api.canRejoin(team,keeper)
+        local lobby=workspace:FindFirstChild("Lobby")
+        local character=player.Character
+        local count=lobby and lobby:GetAttribute(team)
+        local other=lobby and lobby:GetAttribute(team=="Red"and "Blue"or "Red")
+        local capacity=lobby and lobby:GetAttribute("TeamCap")
+        return SoccerAutomationPolicy.canRejoin({known=type(count)=="number"and type(other)=="number",
+            count=count,otherCount=other,capacity=type(capacity)=="number"and capacity or nil,
+            even=lobby and lobby:GetAttribute("TeamsEven")==true,
+            gap=math.max(1,tonumber(lobby and lobby:GetAttribute("TeamsEvenGap"))or 1),
+            inMatch=character and character:GetAttribute("Team")==team,
+            keeper=keeper,keeperJoin=lobby and lobby:GetAttribute("TeamsKeeperJoin")==true,
+            keeperTaken=lobby and lobby:GetAttribute(team.."Keeper")==true,
+            alreadyKeeper=character and character:GetAttribute("Role")=="Goalkeeper"})
+    end
+    local function ownGoal(character)
+        local side=KeeperRules.ownSide(character:GetAttribute("Team"))
+        if not side then return end
+        for _,goal in ipairs(GoalLine.goals())do if goal.side==side then return goal end end
+    end
+    local function intercept(path,line,side)
+        for index=2,path.n do
+            local a,b=path.pos[index-1],path.pos[index]
+            if (a.X-line)*side<=0 and (b.X-line)*side>0 then
+                local ratio=(line-a.X)/(b.X-a.X)
+                return a:Lerp(b,ratio),(index-2+ratio)*Kick.Flight.STEP
+            end
+        end
+    end
+    local function keeperStep()
+        target=nil
+        if not preferences.autoKeeper then keeperFaults=0;api.keeperStatus="Off";return end
+        local character=player.Character
+        local root=rootOf(character)
+        if not root or character:GetAttribute("Role")~="Goalkeeper"then api.keeperStatus="Join as goalkeeper";return end
+        local ball=BallView.getBall()
+        local goal=ownGoal(character)
+        if not ball or not goal then api.keeperStatus="Waiting for the pitch";return end
+        if ownsBall(character,ball)or Mannequin.keeperBusy()then api.keeperStatus="Holding the ball";return end
+        local manual=manualInput()
+        local animator=Mannequin.getAnimator(character)
+        if character:GetAttribute("BodyState")~="Animated"or not animator or (animator.body and animator.body.active)then
+            api.keeperStatus="Recovering";return
+        end
+        local position,velocity=BallView.freeState()
+        if typeof(position)~="Vector3"then position=ball.Position end
+        velocity=typeof(velocity)=="Vector3"and velocity or Vector3.zero
+        local ground=BallView.groundBallY(position)-.84
+        local depth=math.clamp(math.abs(position.X-goal.lineX)*.055,4,9)
+        local defendX=goal.lineX-goal.side*depth
+        local dx=math.max(5,math.abs(position.X-goal.lineX))
+        local z=goal.z+math.clamp((position.Z-goal.z)*depth/dx,-goal.halfWidth*.78,goal.halfWidth*.78)
+        local closeDistance=flat(position-root.Position).Magnitude
+        if closeDistance<=6.5 and position.Y-ground<3 and os.clock()>=nextDive and Mannequin.keeperReady()then
+            local owner=ball:GetAttribute("Possessor")
+            local opponent=false
+            for _,model in ipairs(Collection:GetTagged("MannequinCharacter"))do
+                if type(owner)=="number"and owner~=0 and model:GetAttribute("DribbleId")==owner
+                    and model:GetAttribute("Team")~=character:GetAttribute("Team")and model:GetAttribute("Role")~="Goalkeeper"then opponent=true;break end
+            end
+            if control.active and preferences.autoKeeper and SoccerAutomationPolicy.smother({ready=true,opponent=opponent,distance=closeDistance,
+                height=position.Y-ground,cooling=false})and type(Mannequin.smother)=="function"then
+                local offset=flat(position-root.Position)
+                if offset.Magnitude>.05 then
+                    Mannequin.smother(character,offset.Unit)
+                    nextDive=os.clock()+.2
+                    if animator.body and animator.body.active then
+                        api.dives+=1;nextDive=os.clock()+.75;api.keeperStatus="Close-range smother";return
+                    end
+                end
+            end
+        end
+        local crossing,flightTime,path
+        local state=BallView.freeSim()
+        local free=ball:GetAttribute("Possessor")==0 and state~=nil
+        if free and velocity.X*goal.side>2 then
+            path=Kick.Flight.simulate(state.pos,state.vel,state.spin,0,Kick.Flight.params(ball),BallView.groundBallY(position),2)
+            local goalPoint=intercept(path,goal.lineX,goal.side)
+            if goalPoint and math.abs(goalPoint.Z-goal.z)<goal.halfWidth+.84
+                and goalPoint.Y-ground<goal.height+.84 then
+                crossing,flightTime=intercept(path,defendX,goal.side)
+                if not crossing then crossing,flightTime=intercept(path,root.Position.X,goal.side)end
+                if not crossing then crossing,flightTime=intercept(path,goal.lineX,goal.side)end
+            end
+        end
+        if crossing then z=math.clamp(crossing.Z,goal.z-goal.halfWidth+1,goal.z+goal.halfWidth-1)end
+        target=Vector3.new(defendX,root.Position.Y,z)
+        updated=os.clock()
+        api.target=target;api.predictedPoint=crossing;api.flightTime=flightTime
+        if manual then target=nil end
+        local height=crossing and crossing.Y-ground or 0
+        local lateral=crossing and crossing.Z-root.Position.Z or 0
+        local kind=height<2.8 and "Low"or height>6.5 and "High"or "Mid"
+        local tr=Dives.track(kind)
+        local lead=math.clamp(tr and tr.touch or .45,.25,.8)
+        -- Walking handles small lateral errors; leave the dive for the final reachable window.
+        if math.abs(lateral)<3 then lead=math.min(lead,.28)end
+        local flight=ball:GetAttribute("KickFlight")
+        local action,status=SoccerAutomationPolicy.keeper({ready=Mannequin.keeperReady(),manual=false,
+            busy=os.clock()<nextDive or (flight~=nil and flight==lastDiveFlight),ownsBall=false,
+            threat=crossing~=nil,time=flightTime or 0,lead=lead,lateral=lateral,height=height})
+        api.keeperStatus=manual and not crossing and "Manual position; automatic saves ready"or status
+        if not action or not control.active or not preferences.autoKeeper or not access:IsAllowed()then return end
+        local offset=flat(crossing-root.Position)
+        local face=Vector3.new(-goal.side,0,0)
+        if offset.Magnitude<.1 then offset=face end
+        local before=animator.body and animator.body.active
+        local result=dive(action,offset.Unit,face)
+        local started=result==true or (not before and animator.body and animator.body.active)
+        if started then
+            api.dives+=1;lastDiveFlight=flight;nextDive=os.clock()+.75
+            api.keeperStatus=action.." save attempt";target=nil
+        else nextDive=os.clock()+.2 end
+    end
+    local function opponentRoots(character)
+        local result={}
+        local team=character:GetAttribute("Team")
+        for _,model in ipairs(Collection:GetTagged("MannequinCharacter"))do
+            local root=rootOf(model)
+            if model~=character and root and model:GetAttribute("Team")and model:GetAttribute("Team")~=team then
+                local now=os.clock()
+                local previous=trackedMotion[root]
+                local velocity=flat(root.AssemblyLinearVelocity)
+                if previous and now-previous.at>=.08 then
+                    local measured=flat(root.Position-previous.position)/(now-previous.at)
+                    if measured.Magnitude>40 then measured=measured.Unit*40 end
+                    if velocity.Magnitude<1 then velocity=measured end
+                end
+                trackedMotion[root]={at=now,position=root.Position}
+                table.insert(result,{model=model,root=root,velocity=velocity})
+            end
+        end
+        return result
+    end
+    local function escapeScore(root,gesture,speed,opponents)
+        local name,mirror=Skill.forGesture(gesture,speed>Skill.SPRINT_SPEED)
+        name=name and Skill.forSpeed(name,speed)
+        if name and Camera.isLocked()then name=Skill.forLock(name)end
+        local tr=name and Skill.track(name)
+        if not tr then return 0 end
+        local side=Skill.side(tr,mirror)
+        local initial=Skill.rootAt(tr,side,0)
+        local clearance=20
+        local start=root.Position
+        local field=workspace:FindFirstChild("Field_Roblox")
+        local lines=field and field:FindFirstChild("FieldLines")
+        local ray=RaycastParams.new();ray.FilterType=Enum.RaycastFilterType.Exclude
+        local excluded={player.Character}
+        for _,other in ipairs(opponents)do table.insert(excluded,other.model)end
+        local ball=BallView.getBall();if ball then table.insert(excluded,ball)end
+        ray.FilterDescendantsInstances=excluded
+        for _,t in ipairs({.18,.3,.45,.6})do
+            local delta=Skill.rootAt(tr,side,math.min(t,tr.duration))-initial
+            local world=root.CFrame:VectorToWorldSpace(delta)
+            local future=start+world
+            if lines and lines:IsA("BasePart")then
+                local localPoint=lines.CFrame:PointToObjectSpace(future)
+                if math.abs(localPoint.X)>lines.Size.X*.5-2 or math.abs(localPoint.Z)>lines.Size.Z*.5-2 then return 0 end
+            end
+            if world.Magnitude>.3 and workspace:Raycast(start,world,ray)then return 0 end
+            for _,other in ipairs(opponents)do
+                clearance=math.min(clearance,flat(future-(other.root.Position+other.velocity*t)).Magnitude)
+            end
+        end
+        return clearance
+    end
+    local function dribbleStep()
+        if not preferences.autoDribble then dribbleFaults=0;api.dribbleStatus="Off";return end
+        local character=player.Character
+        local root=rootOf(character)
+        local ball=BallView.getBall()
+        if not root or not ownsBall(character,ball)or character:GetAttribute("Role")=="Goalkeeper"then
+            api.dribbleStatus="Waiting for possession";return
+        end
+        api.possessionSamples=(api.possessionSamples or 0)+1
+        if Playback.busy()or os.clock()<nextMove or Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)then
+            api.dribbleStatus="Letting the current action finish";return
+        end
+        local animator=Mannequin.getAnimator(character)
+        if not animator or character:GetAttribute("BodyState")~="Animated"or not Dribble.kickState()then return end
+        local speed=flat(root.AssemblyLinearVelocity).Magnitude
+        api.speed=speed
+        if speed<Skill.MIN_SPEED then api.dribbleStatus="Move with the ball to evade";return end
+        local opponents=opponentRoots(character)
+        api.nearestOpponent=nil
+        local threat,bestTime
+        for _,other in ipairs(opponents)do
+            local relative=flat(other.root.Position-ball.Position)
+            local motion=other.velocity-flat(root.AssemblyLinearVelocity)
+            local d=relative.Magnitude
+            local closing=d>.01 and -relative.Unit:Dot(motion)or 0
+            local t=motion.Magnitude>.1 and math.clamp(-relative:Dot(motion)/motion:Dot(motion),0,.7)or .7
+            local miss=(relative+motion*t).Magnitude
+            local anim=Mannequin.getAnimator(other.model)
+            local bodyState=other.model:GetAttribute("BodyState")
+            local sliding=bodyState=="Slide"or bodyState=="Sliding"or
+                (anim and anim.body and anim.body.active and anim.body.mode=="Slide")
+            local poking=anim and PokeLegs.active(anim)
+            if poking then t=.14;miss=(relative+motion*t).Magnitude end
+            local attacking=sliding or poking or (closing>4 and d<15)
+            if not api.nearestOpponent or d<api.nearestOpponent.distance then
+                api.nearestOpponent={distance=d,closing=closing,time=t,miss=miss}
+            end
+            local maxMiss=sliding and 3.8 or 6.5
+            if attacking and d<(sliding and 18 or 16)and (closing>1 or poking)and miss<maxMiss
+                and (not challenged[other.model]or os.clock()-challenged[other.model]>2)
+                and (not bestTime or t<bestTime)then
+                threat=other;bestTime=t;threat.miss=miss;threat.sliding=sliding;threat.maxMiss=maxMiss
+            end
+        end
+        if not threat then api.dribbleStatus="No approaching tackle";return end
+        api.threatsSeen=(api.threatsSeen or 0)+1
+        local choices={}
+        for _,dir in ipairs({"Left","Right"})do
+            local best
+            for _,kind in ipairs({"Flick","Hold","Elastico"})do
+                local gesture={kind=kind,dir=dir}
+                local score=escapeScore(root,gesture,speed,opponents)
+                if not best or score>best.score then best={gesture=gesture,score=score}end
+            end
+            choices[dir]=best
+        end
+        local left,right=choices.Left.score,choices.Right.score
+        api.lastEscape={left=left,right=right,time=bestTime,sliding=threat.sliding}
+        local gesture,status=SoccerAutomationPolicy.dribble({ownsBall=true,ready=true,busy=false,cooling=false,
+            threat=true,time=bestTime,miss=threat.miss,maxMiss=threat.maxMiss,left=left,right=right,sliding=threat.sliding})
+        api.dribbleStatus=status
+        if not gesture or not control.active or not preferences.autoDribble or not access:IsAllowed()then return end
+        gesture=choices[gesture.dir].gesture
+        local label=Playback.request(gesture,speed)
+        nextMove=os.clock()+.4
+        if label then
+            api.moves+=1;challenged[threat.model]=os.clock();nextMove=os.clock()+1.1
+            api.dribbleStatus=status.." / "..label
+        end
+    end
+    function api.step()
+        if not control.active or not access:IsAllowed()or control.cycling or Input:GetFocusedTextBox()then target=nil;return end
+        local previousIdentity=type(getthreadidentity)=="function"and getthreadidentity()or nil
+        if previousIdentity and type(setthreadidentity)=="function"then setthreadidentity(2)end
+        if dribbleFaults<3 or not preferences.autoDribble then
+            local ok,message=pcall(dribbleStep)
+            if not ok then dribbleFaults+=1;control.lastAutomationError=tostring(message)
+                api.dribbleStatus="Dribble paused; toggle off and on to retry"end
+        end
+        if previousIdentity and type(setthreadidentity)=="function"then setthreadidentity(previousIdentity)end
+    end
+    function api.fastStep(dt)
+        keeperElapsed+=dt
+        if keeperElapsed<.04 then return end
+        keeperElapsed=0
+        if not control.active or not access:IsAllowed()or control.cycling or Input:GetFocusedTextBox()then target=nil;return end
+        if keeperFaults>=3 and preferences.autoKeeper then return end
+        local identity=type(getthreadidentity)=="function"and getthreadidentity()or nil
+        if identity and type(setthreadidentity)=="function"then setthreadidentity(2)end
+        local ok,message=pcall(keeperStep)
+        if identity and type(setthreadidentity)=="function"then setthreadidentity(identity)end
+        if not ok then keeperFaults+=1;target=nil;control.lastAutomationError=tostring(message)
+            api.keeperStatus="Keeper paused; toggle off and on to retry"end
+    end
+    local function releaseMovement()
+        if appliedManager and appliedManager.Parent and appliedManager.MovingDirection==appliedDirection then
+            appliedManager.MovingDirection=Vector3.zero
+        end
+        appliedManager,appliedDirection=nil,nil
+    end
+    Run:BindToRenderStep(renderName,Enum.RenderPriority.Input.Value+7,function()
+        if not target or not preferences.autoKeeper or not control.active or os.clock()-(updated or 0)>.3
+            or manualInput()or not access:IsAllowed()then releaseMovement();return end
+        local character=player.Character
+        local root=rootOf(character)
+        local manager=character and character:FindFirstChild("ControllerManager")
+        if not root or not manager or character:GetAttribute("Role")~="Goalkeeper"or character:GetAttribute("BodyState")~="Animated"then
+            releaseMovement();return
+        end
+        local delta=flat(target-root.Position)
+        local direction=delta.Magnitude>.65 and delta.Unit*math.clamp(delta.Magnitude/3,.2,1)or Vector3.zero
+        if Mannequin.limitMove then direction=Mannequin.limitMove(character,direction)end
+        local side=KeeperRules.ownSide(character:GetAttribute("Team"))
+        manager.MovingDirection=direction;manager.FacingDirection=Vector3.new(-side,0,0)
+        appliedManager,appliedDirection=manager,direction
+    end)
+    function api.feedback(kind)
+        if kind=="Keeper"then return string.format("%s\n\nSave attempts  %d\n\nManual movement controls positioning; saves stay automatic.\n\nRecovery stays native.",api.keeperStatus,api.dives)end
+        return string.format("%s\n\nEvasive moves  %d\n\nOne response per threat; native skill recovery.\n\nZ/C: side chop\nX: cutback (sprint: knock-on)\nXX: rainbow",api.dribbleStatus,api.moves)
+    end
+    function api.cleanup()target=nil;Run:UnbindFromRenderStep(renderName);releaseMovement()end
+    return api
+end
+
+end)()
 	-- Real Ragdoll Soccer, universe 10770730129. Bundled by the Hub builder.
 	assert(game.GameId == 10770730129, "Join the real Ragdoll Soccer first.")
 	local Players = game:GetService("Players")
@@ -1583,10 +1978,29 @@ end)()
 	local control = { active = true, status = "Ready", candidates = 0, assisted = 0, cycleStatus = "Ready" }
 	env.ZeroHRealSoccerControl = control
 	local connections = {}
+	local autoplay
 	local pending, cached, workerBusy
+	local aimedTargets={}
 	local lastTeam, nextCycle = nil, 0
+	local nextTrick,lastTrickFlight=0,nil
+	local trickRoot,trickPlanner,trickBegin
 	local capturingKey = false
 	local npcRoots, nextNpcScan = {}, 0
+	local opponentMotion=setmetatable({},{__mode="k"})
+	local function velocityOf(root)
+	    local now=os.clock()
+	    local previous=opponentMotion[root]
+	    if not previous then
+	        previous={at=now,position=root.Position,velocity=root.AssemblyLinearVelocity};opponentMotion[root]=previous
+	    elseif now-previous.at>=.08 then
+	        local measured=(root.Position-previous.position)/(now-previous.at)
+	        if measured.Magnitude>40 then measured=measured.Unit*40 end
+	        previous.position=root.Position;previous.at=now
+	        previous.velocity=previous.velocity:Lerp(measured,.65)
+	    end
+	    local physical=root.AssemblyLinearVelocity
+	    return physical.Magnitude>1 and physical or previous.velocity
+	end
 	
 	local function native(name)
 	    for _, fn in ipairs(filtergc("function", { Name = name }, false)) do
@@ -1739,7 +2153,8 @@ end)()
 	        table.clear(npcRoots)
 	        nextNpcScan=os.clock()+1
 	        for _,model in ipairs(workspace:GetDescendants()) do
-	            if model:IsA("Model") and (model.Name:lower():find("goalie") or model:GetAttribute("Goalkeeper")==true) then
+	            if model:IsA("Model") and (model.Name:lower():find("goalie") or model:GetAttribute("Goalkeeper")==true
+	                or model:GetAttribute("AIKeeperAct")~=nil or model:GetAttribute("Role")=="Goalkeeper") then
 	                local root=model:FindFirstChild("Root") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
 	                if root then table.insert(npcRoots,root) end
 	            end
@@ -1751,10 +2166,10 @@ end)()
 	    return result
 	end
 	local function targetAt(goal, side, height)
-	    return Vector3.new(goal.x + goal.out * 1.2, goal.ground + height, goal.z + side * math.max(1, goal.halfWidth - 2))
+	    return Vector3.new(goal.x + goal.out * 1.2, goal.ground + height, goal.z + side * math.max(1, goal.halfWidth - 1.5))
 	end
 	local function targetHeight(goal)
-	    local percent=preferences.automatic and 74 or (preferences.targetHeight or 72)
+	    local percent=preferences.automatic and 86 or (preferences.targetHeight or 72)
 	    return math.clamp((goal.top-goal.ground)*percent/100,2,goal.top-goal.ground-1.5)
 	end
 	local function pointAim(from, target)
@@ -1779,6 +2194,9 @@ end)()
 	    end
 	    local target = targetAt(goal, side, targetHeight(goal))
 	    control.aimTarget = target
+	    local previous=aimedTargets[#aimedTargets]
+	    if previous and (previous.point-target).Magnitude<.05 then previous.at=os.clock()
+	    else table.insert(aimedTargets,{point=target,at=os.clock()});if #aimedTargets>8 then table.remove(aimedTargets,1)end end
 	    control.status = "Aiming at the opponent's goal"
 	    return pointAim(from, target)
 	end
@@ -1808,14 +2226,24 @@ end)()
 	    if not crossingPoint or crossingPoint.Y < goal.ground + radius
 	        or crossingPoint.Y > goal.top - radius
 	        or math.abs(crossingPoint.Z - goal.z) > goal.halfWidth - radius then return nil end
-	    local clearance = 20
+	    local clearance,keeperMargin = 20,20
 	    if preferences.automatic or preferences.avoidKeeper then
 	        for _, root in ipairs(opponents(goal)) do
-	            local predicted = root.Position + root.AssemblyLinearVelocity * math.min(crossingTime, .6)
+	            local velocity=velocityOf(root)
+	            local predicted = root.Position + velocity * math.min(crossingTime, .45)
+	            local model=root.Parent
+	            local keeper=model and (model:GetAttribute("Role")=="Goalkeeper"or model:GetAttribute("AIKeeperAct")~=nil
+	                or model:GetAttribute("Goalkeeper")==true or model.Name:lower():find("goalie"))
+	            if keeper and math.abs(root.Position.X-goal.x)<40 then
+	                -- A moving/reaching keeper covers more than its current torso position.
+	                local hands=Vector3.new(predicted.X,math.clamp(crossingPoint.Y,predicted.Y-2.8,predicted.Y+3.2),predicted.Z)
+	                local reach=2+math.clamp((crossingTime-.18)*7,0,9)
+	                keeperMargin=math.min(keeperMargin,(crossingPoint-hands).Magnitude-reach)
+	            end
 	            clearance = math.min(clearance, (crossingPoint - predicted).Magnitude)
 	            for index=2,math.min(path.n,math.ceil(crossingTime/Kick.Flight.STEP)),6 do
 	                local time=(index-1)*Kick.Flight.STEP
-	                local body=root.Position+root.AssemblyLinearVelocity*math.min(time,.6)
+	                local body=root.Position+velocity*math.min(time,.45)
 	                local point=path.pos[index]
 	                local nearest=Vector3.new(body.X,math.clamp(point.Y,body.Y-2.2,body.Y+2.3),body.Z)
 	                clearance=math.min(clearance,(point-nearest).Magnitude)
@@ -1823,20 +2251,24 @@ end)()
 	        end
 	        if clearance<ballRadius+1.25 then return nil end
 	    end
-	    return crossingPoint, crossingTime, clearance, path
+	    return crossingPoint, crossingTime, clearance, path,keeperMargin
 	end
 	function control.evaluate(parameters, yieldBetween, quick)
 	    local goal = goalFor(parameters.from)
 	    if not goal or parameters.family.header or parameters.family.bicycle or parameters.family.dive then return nil end
 	    local automatic=preferences.automatic
 	    local longRange=(Vector3.new(goal.x,parameters.from.Y,goal.z)-parameters.from).Magnitude>=75
-	    local strength=automatic and Kick.Rules.Curve.Spin or math.clamp(preferences.curveStrength,0,Kick.Rules.Curve.Spin)
-	    local curves=(automatic or preferences.autoCurve) and {0,-strength*.5,strength*.5,-strength,strength} or {0}
-	    local heights=automatic and {.74,.48,.18} or {(preferences.targetHeight or 72)/100}
+	    local wideOffset=parameters.from.Z-goal.z
+	    local wide=automatic and math.abs(wideOffset)>goal.halfWidth*.6
+	    local farSide=wideOffset>0 and -1 or 1
+	    local maximumCurve=math.min(70,Kick.Rules.Server.MaxSpin-5)
+	    local strength=automatic and maximumCurve or math.clamp(preferences.curveStrength,0,maximumCurve)
+	    local curves=(automatic or preferences.autoCurve) and {0,-strength*.5,strength*.5,-strength*.75,strength*.75,-strength,strength} or {0}
+	    local heights=automatic and {.86,.65,.18} or {(preferences.targetHeight or 72)/100}
 	    local targets={-1,1,0}
 	    if quick then
-	        curves=(automatic or preferences.autoCurve) and {0,-strength,strength} or {0}
-	        heights={automatic and .74 or heights[1]}
+	        curves=(automatic or preferences.autoCurve) and {0,-strength*.5,strength*.5,-strength,strength} or {0}
+	        heights={automatic and .86 or heights[1]}
 	        targets={-1,1}
 	    end
 	    local best, bestCurve
@@ -1849,21 +2281,36 @@ end)()
 	            local input = parametersFor(parameters, target, curve)
 	            local ok, result = pcall(registry.solve, input)
 	            if ok and result and result.vel.Magnitude > .1 then
-	                local point, time, clearance, path = crossing(input, result, goal)
+	                local point, time, clearance, path,keeperMargin = crossing(input, result, goal)
 	                control.candidates += 1
 	                if point then
 	                    local heightAtGoal=(point.Y-goal.ground)/(goal.top-goal.ground)
 	                    local airborne=not path.landT or path.landT>=time-.025
 	                    local rollingTime=path.rollAt and math.max(0,time-path.rollAt) or 0
 	                    local score=automatic and math.min(clearance,10)*.35-time*4 or clearance-time*1.5-math.abs(curve)*.008
+	                    if automatic and keeperMargin<20 then score+=math.clamp(keeperMargin,-6,12)*.45 end
+	                    if automatic and longRange and keeperMargin<20 and curve==0 then score-=1.4 end
+	                    if automatic and heightAtGoal>=.8 then score+=.6 end
 	                    if automatic and longRange then
 	                        score-=rollingTime*5+(airborne and 0 or .9)
 	                        if airborne and heightAtGoal>=.65 then score+=.35 end
 	                    end
+	                    local bend=0
+	                    if wide then
+	                        local midIndex=math.clamp(math.floor(time*.5/Kick.Flight.STEP)+1,1,path.n)
+	                        local sample=path.pos[midIndex]
+	                        local fraction=math.clamp((sample.X-parameters.from.X)/(point.X-parameters.from.X),0,1)
+	                        local chordZ=parameters.from.Z+(point.Z-parameters.from.Z)*fraction
+	                        bend=(chordZ-sample.Z)*math.sign(wideOffset)
+	                        -- Prefer the open far corner and arcs toward pitch space, mirrored on either flank.
+	                        if side==farSide then score+=1.15 end
+	                        score+=math.clamp(bend,-4,4)*.12
+	                    end
 	                    local candidate = { target = target, curve = curve, point = point, time = time, clearance = clearance,
 	                            score = score, path = path, from = parameters.from, family = parameters.family.name,
 	                            charge = parameters.charge, created = os.clock(),
-	                            height=heightAtGoal,requestedHeight=height,airborne=airborne,rollingTime=rollingTime }
+	                            height=heightAtGoal,requestedHeight=height,airborne=airborne,rollingTime=rollingTime,
+	                            side=side,farCorner=side==farSide,bend=bend,keeperMargin=keeperMargin }
 	                    table.insert(candidates,candidate)
 	                    if not best or score > best.score then best = candidate end
 	                    if curve ~= 0 and (not bestCurve or score > bestCurve.score) then bestCurve = candidate end
@@ -1910,12 +2357,18 @@ end)()
 	    control.solveCalls=(control.solveCalls or 0)+1
 	    control.lastAimKind=type(parameters)=="table" and type(parameters.aim)=="table" and parameters.aim.kind or "Unknown"
 	    if not preferences.silentGoal or not control.aimTarget or type(parameters) ~= "table"
-	        or type(parameters.aim) ~= "table" or typeof(parameters.aim.point) ~= "Vector3"
-	        or (parameters.aim.point - control.aimTarget).Magnitude > .05 then return nil end
+	        or type(parameters.aim) ~= "table" or typeof(parameters.aim.point) ~= "Vector3"then return nil end
+	    local recognized=false
+	    for _,target in ipairs(aimedTargets)do
+	        if os.clock()-target.at<4 and (parameters.aim.point-target.point).Magnitude<.05 then recognized=true;break end
+	    end
+	    if not recognized then return nil end
 	    pending = table.clone(parameters)
+	    local seeded=false
 	    if not matches(cached,parameters) and (not control.lastSeed or os.clock()-control.lastSeed>.25) then
 	        control.lastSeed=os.clock()
 	        cached=control.evaluate(parameters,false,true)
+	        seeded=true
 	    end
 	    if matches(cached, parameters) then
 	        local goal = goalFor(parameters.from)
@@ -1930,7 +2383,16 @@ end)()
 	            return result
 	        end
 	    end
-	    return registry.solve(parametersFor(parameters, control.aimTarget, 0))
+	    local fallback
+	    if not seeded and (not control.lastFallback or os.clock()-control.lastFallback>.12)then
+	        control.lastFallback=os.clock()
+	        fallback=control.evaluate(parameters,false,true)
+	    end
+	    if fallback then
+	        control.lastPlan=fallback
+	        return registry.solve(parametersFor(parameters,fallback.target,fallback.curve))
+	    end
+	    return registry.solve(parametersFor(parameters, parameters.aim.point, 0))
 	end
 	
 	local leaveRemote = MatchLink.route(Net:RemoteEvent("ReturnLobby"))
@@ -1944,14 +2406,10 @@ end)()
 	        control.cycleStatus = "Team cycling is unavailable in club matches"; return false
 	    end
 	    local character = player.Character
-	    local alreadyKeeper=character and character:GetAttribute("Role")=="Goalkeeper"
 	    local keeper = asKeeper==true
 	    local requestedRole=keeper and "Goalkeeper" or "Outfield"
-	    local lobby=workspace:FindFirstChild("Lobby")
-	    if keeper and lobby and (lobby:GetAttribute("TeamsKeeperJoin")==false
-	        or (not alreadyKeeper and lobby:GetAttribute(team.."Keeper")==true)) then
-	        control.cycleStatus="Your team's goalkeeper slot is unavailable";return false
-	    end
+	    local available,message=autoplay.canRejoin(team,keeper)
+	    if not available then control.cycleStatus=message;return false end
 	    control.cycling = true
 	    nextCycle = os.clock() + 3
 	    local ok = pcall(function()
@@ -2014,6 +2472,69 @@ end)()
 	local function rootOf(model)
 	    return model and (model:FindFirstChild("Root") or model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
 	end
+	local function currentNative(name,root)
+	    for _,fn in ipairs(filtergc("function",{Name=name},false))do
+	        local ok,environment=pcall(getfenv,fn)
+	        if ok and environment.script==clientScript then
+	            for _,value in pairs(debug.getupvalues(fn))do if value==root then return fn end end
+	        end
+	    end
+	end
+	function control.trickStep()
+	    if not preferences.autoTricks then control.trickStatus="Off";return end
+	    if os.clock()<nextTrick then return end
+	    nextTrick=os.clock()+.3
+	    local character=player.Character
+	    local root=rootOf(character)
+	    local ball=BallView.getBall()
+	    if not root or not ball or character:GetAttribute("Role")=="Goalkeeper"or not characterTeam()then
+	        control.trickStatus="Waiting for an outfield ball";return
+	    end
+	    if not control.inShootingRange()or ball:GetAttribute("Possessor")~=0 then
+	        control.trickStatus="Waiting for a loose ball in range";return
+	    end
+	    if (ball.Position-root.Position).Magnitude>28 then control.trickStatus="Ball is out of contact range";return end
+	    local animator=Mannequin.getAnimator(character)
+	    local kickClient=require(client.KickClient)
+	    if not animator or character:GetAttribute("BodyState")~="Animated"or kickClient.cancellable()
+	        or (animator.body and animator.body.active)or require(client.SkillMoves.Playback).busy()
+	        or Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)then return end
+	    for _,state in pairs(debug.getupvalues(registry.releaseTarget))do
+	        if type(state)=="table"and state.intent and (state.button or state.untilT)then return end
+	    end
+	    local flight=ball:GetAttribute("KickFlight")
+	    if flight==lastTrickFlight then control.trickStatus="One finish attempt per ball";return end
+	    if trickRoot~=root then
+	        trickRoot=root;trickPlanner=currentNative("planFree",root);trickBegin=currentNative("begin",root)
+	    end
+	    if not trickPlanner or not trickBegin then control.trickStatus="Waiting for contact controls";return end
+	    local now=workspace:GetServerTimeNow()
+	    local context=trickPlanner({intent="Shoot",charge=1,maxLead=.8,
+	        families={"Bicycle","SideVolley","Volley","DivingHeader","JumpHeader","RunningHeader","Header"}},now,.016)
+	    if not context then control.trickStatus="No suitable trick contact";return end
+	    local goal=goalFor(context.plan.ball)
+	    if not goal then return end
+	    if not context.aim then
+	        local side=root.Position.Z>goal.z and -1 or 1
+	        context.aim=pointAim(context.plan.ball,targetAt(goal,side,targetHeight(goal)))
+	    end
+	    local parameters={family=context.family,charge=1,foot=context.plan.leg,from=context.plan.ball,
+	        groundY=BallView.groundBallY(context.plan.ball),aim=context.aim,P=Kick.Flight.params(ball),
+	        exact=context.pick.exact,straight=context.pick.straight,errorScale=0,rng=Random.new(42),maxLaunch=context.pick.maxLaunch}
+	    local solution=registry.solve(parameters)
+	    local point=crossing(parameters,solution,goal)
+	    local allowed=SoccerAutomationPolicy.trick({enabled=true,ready=true,inRange=true,freeBall=true,busy=false,
+	        repeated=false,nearBall=true,predictedGoal=point~=nil,contactTime=context.plan.t-now})
+	    if not allowed then control.trickStatus="No safe trick goal path";return end
+	    if not control.active or not preferences.autoTricks or control.cycling or not zeroHAccess:IsAllowed()then return end
+	    trickBegin(context)
+	    control.trickAttempts=(control.trickAttempts or 0)+1
+	    control.lastTrickFamily=context.family.name
+	    control.trickStatus="Attempting "..context.family.label
+	    lastTrickFlight=flight;nextTrick=os.clock()+1.5
+	end
+	autoplay=newSoccerAutoplay(control,preferences,zeroHAccess)
+	control.autoplay=autoplay
 	function control.defenseStep()
 	    if not control.active or not zeroHAccess:IsAllowed() or os.clock()<nextDefense
 	        or not (preferences.autoPoke or preferences.autoSlide) or Input:GetFocusedTextBox() or control.cycling then return end
@@ -2114,11 +2635,20 @@ end)()
 	    end
 	end
 	table.insert(connections, Run.Heartbeat:Connect(function(dt)
+	    autoplay.fastStep(dt)
 	    elapsed += dt
 	    if elapsed < .1 then return end
 	    elapsed = 0
 	    lastTeam = characterTeam() or lastTeam
 	    control.updateRange()
+	    autoplay.step()
+	    if not control.cycling and zeroHAccess:IsAllowed()and not Input:GetFocusedTextBox()then
+	        local previousIdentity=type(getthreadidentity)=="function"and getthreadidentity()or nil
+	        if previousIdentity and type(setthreadidentity)=="function"then setthreadidentity(2)end
+	        local ok,message=pcall(control.trickStep)
+	        if previousIdentity and type(setthreadidentity)=="function"then setthreadidentity(previousIdentity)end
+	        if not ok then control.trickStatus="Trick contact unavailable";control.lastTrickError=tostring(message);nextTrick=os.clock()+2 end
+	    end
 	    control.defenseStep()
 	    if pending and not workerBusy then
 	        local parameters = pending
@@ -2137,8 +2667,9 @@ end)()
 	end))
 	function control.feedback()
 	    local plan = control.lastPlan or cached
-	    if not plan then return control.status .. "\n\nTap Shoot to plan its trajectory." end
-	    return string.format("Curve  %+.0f / 50\n\nFlight  %.2f s - %s\n\nGoal height  %.0f%%\n\nClearance  %.1f studs\n\nCandidates  %d",
+	    if not plan then return control.status .. "\n\nTap Shoot to plan its trajectory."..
+	        (preferences.autoTricks and "\n\nTricks: "..(control.trickStatus or "Waiting")or "") end
+	    return string.format("Curve  %+.0f / 70\n\nFlight  %.2f s - %s\n\nGoal height  %.0f%%\n\nClearance  %.1f studs\n\nCandidates  %d",
 	        plan.curve, plan.time, plan.airborne and "airborne" or "bounce / roll",plan.height*100,plan.clearance, control.candidates)
 	end
 	function control.defenseFeedback()
@@ -2149,6 +2680,7 @@ end)()
 	    if not control.active then return end
 	    control.active = false
 	    destroyRange()
+	    autoplay.cleanup()
 	    pending, cached = nil, nil
 	    if registry.handler == control then registry.handler = nil end
 	    for _, connection in ipairs(connections) do connection:Disconnect() end
@@ -2742,11 +3274,11 @@ if not table.find({"Dummy first", "Gun first", "Slots first"}, animalPreferences
 local soccerPreferences = {
     silentGoal=false, automatic=true, precision=true, autoCurve=true, avoidKeeper=true, preferCurve=true,
     shotRange=220, curveStrength=35, targetHeight=72, cycleEnabled=true, cycleKey="F6", goalieCycleKey="F7",
-    autoPoke=false, autoSlide=false, showRange=true,
+    autoPoke=false, autoSlide=false, showRange=true, autoKeeper=false, autoDribble=false, autoTricks=false,
 }
 mergeSettings(soccerPreferences, restoredSettings.soccer)
 soccerPreferences.shotRange=math.clamp(tonumber(soccerPreferences.shotRange) or 220,20,300)
-soccerPreferences.curveStrength=math.clamp(tonumber(soccerPreferences.curveStrength) or 35,0,50)
+soccerPreferences.curveStrength=math.clamp(tonumber(soccerPreferences.curveStrength) or 35,0,70)
 soccerPreferences.targetHeight=math.clamp(tonumber(soccerPreferences.targetHeight) or 72,25,85)
 local validCycleKey, cycleKey=pcall(function() return Enum.KeyCode[soccerPreferences.cycleKey] end)
 if not validCycleKey or not cycleKey or cycleKey==Enum.KeyCode.Unknown then soccerPreferences.cycleKey="F6" end
@@ -3985,7 +4517,7 @@ local function soccerPage(parent,width)
     if soccerPreferences.automatic and selected=="Trajectory" then selected="Shooting";dock.soccerSection=selected end
     local tabs=addRow(parent,"Soccer categories",44,2)
     position(frame(tabs,"Category divider",theme.border),0,42,width,1)
-    local categories=soccerPreferences.automatic and {"Shooting","Defense","Session"} or {"Shooting","Trajectory","Defense","Session"}
+    local categories=soccerPreferences.automatic and {"Shooting","Dribbling","Defense","Keeper","Session"} or {"Shooting","Trajectory","Dribbling","Defense","Keeper","Session"}
     local categoryWidth=math.min(100,width/#categories)
     for i,name in ipairs(categories) do
         local tab=button(tabs,"Soccer "..name,name,function()dock.soccerSection=name;render(true)end,false,true)
@@ -4029,9 +4561,10 @@ local function soccerPage(parent,width)
         end)
     end
     if selected=="Shooting" then
-        toggle("silentGoal","Silent goal aim","Instant full power in shooting range. Aim and curve without turning the camera.")
+        toggle("silentGoal","Best scoring shot","Choose the goal path, height and curve automatically. Instant power inside your range.")
         toggle("showRange","Show shooting range","A pitch marker shows where instant full power and silent aim are active.")
         number("shotRange","Shooting range","Active distance from the opponent's goal, in studs.",20,300)
+        toggle("autoTricks","Smart auto tricks","Attempt native bicycles, volleys and headers only with a safe contact and goal path.")
         local mode=row("Shot settings",soccerPreferences.automatic and "Automatic: prefer high curves; use quicker or safer alternatives when needed." or "Manual: tune height, curve and range in Trajectory.")
         position(button(mode,"Soccer settings mode",soccerPreferences.automatic and "Automatic" or "Manual",function()
             soccerPreferences.automatic=not soccerPreferences.automatic;render(false)
@@ -4043,8 +4576,14 @@ local function soccerPage(parent,width)
         end
     elseif selected=="Trajectory" then
         toggle("autoCurve","Automatic curves","Compare straight, left and right curve trajectories.")
-        number("curveStrength","Maximum curve","Spin limit for candidate trajectories.",0,50)
+        number("curveStrength","Maximum curve","Spin limit for candidate trajectories.",0,70)
         number("targetHeight","Target height","Percentage of goal height to aim at.",25,85)
+    elseif selected=="Dribbling" then
+        toggle("autoDribble","Smart auto dribble","Evade approaching tackles into a clear lane. Let each move finish.")
+        row("Native skill combinations","Z/C: side chop. X: cutback; sprinting X: knock-on. XX: rainbow.")
+    elseif selected=="Keeper" then
+        toggle("autoKeeper","Smart auto goalkeeper","Cover shooting angles and time native saves. Only active as goalkeeper.")
+        row("Manual control","Movement input takes over positioning. Automatic saves stay ready.")
     elseif selected=="Defense" then
         toggle("autoPoke","Smart auto poke","Challenge reachable opponent possession. Prefer a poke to a risky slide.")
         toggle("autoSlide","Smart slide tackle","Intercept aligned runs with a clear lane. Avoid tackles from behind.")
@@ -4069,9 +4608,12 @@ local function soccerPage(parent,width)
     group.Size=UDim2.fromOffset(mainWidth,index*82+16)
     local feedback=decorate(frame(workspaceRow,"Shot inspector",theme.deep),16,theme.border)
     position(feedback,sideBySide and mainWidth+16 or 0,sideBySide and 0 or group.Size.Y.Offset+16,inspectorWidth,340)
-    position(label(feedback,selected=="Defense" and "Challenge feedback" or "Shot feedback",13,Enum.Font.GothamBold),16,18,inspectorWidth-32,24)
-    position(label(feedback,selected=="Defense" and "LIVE DECISIONS" or "PREDICTED FLIGHT",9,Enum.Font.GothamBold,theme.accent),16,46,inspectorWidth-32,18)
-    dock.soccerFeedback=position(label(feedback,selected=="Defense" and control.defenseFeedback() or control.feedback(),11,nil,theme.muted),16,84,inspectorWidth-32,220)
+    local liveFeedback=selected=="Defense" or selected=="Keeper" or selected=="Dribbling"
+    position(label(feedback,liveFeedback and "Live feedback" or "Shot feedback",13,Enum.Font.GothamBold),16,18,inspectorWidth-32,24)
+    position(label(feedback,liveFeedback and "LIVE DECISIONS" or "PREDICTED FLIGHT",9,Enum.Font.GothamBold,theme.accent),16,46,inspectorWidth-32,18)
+    local feedbackText=selected=="Defense" and control.defenseFeedback() or
+        (selected=="Keeper" or selected=="Dribbling") and control.autoplay.feedback(selected) or control.feedback()
+    dock.soccerFeedback=position(label(feedback,feedbackText,11,nil,theme.muted),16,84,inspectorWidth-32,220)
     dock.soccerFeedback.TextWrapped=true
     dock.soccerFeedback.TextYAlignment=Enum.TextYAlignment.Top
     workspaceRow.Size=UDim2.new(1,0,0,sideBySide and math.max(group.Size.Y.Offset,340) or group.Size.Y.Offset+356)
@@ -4268,7 +4810,9 @@ local basketballHeartbeat=RunService.Heartbeat:Connect(function(dt)
     feedbackElapsed=0
     if soccerControl and soccerControl.active then
         if dock.soccerFeedback and dock.soccerFeedback.Parent then
-            dock.soccerFeedback.Text=dock.soccerSection=="Defense" and soccerControl.defenseFeedback() or soccerControl.feedback()
+            local section=dock.soccerSection
+            dock.soccerFeedback.Text=section=="Defense" and soccerControl.defenseFeedback() or
+                (section=="Keeper" or section=="Dribbling") and soccerControl.autoplay.feedback(section) or soccerControl.feedback()
         end
         if dock.soccerBindButton and dock.soccerBindButton.Parent then dock.soccerBindButton.Text=soccerControl.binding=="team" and "Press key..." or soccerPreferences.cycleKey end
         if dock.soccerGoalieBindButton and dock.soccerGoalieBindButton.Parent then dock.soccerGoalieBindButton.Text=soccerControl.binding=="goalie" and "Press key..." or soccerPreferences.goalieCycleKey end
