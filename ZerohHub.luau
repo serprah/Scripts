@@ -1604,6 +1604,52 @@ end
 return Policy
 
 end)()
+local ShotGeometry = (function()
+-- Pure geometry: swept ball clearance against the two front posts and crossbar.
+local Geometry={}
+function Geometry.tight(goal,from)
+    local depth=(goal.x-from.X)*goal.out
+    local lateral=math.abs(from.Z-goal.z)
+    return depth>=0 and depth<=100 and lateral>=goal.halfWidth*.9 and (depth<=28 or lateral>=depth*.9)
+end
+function Geometry.segmentDistance(a,b,c,d)
+    local ux,uy,uz=b.X-a.X,b.Y-a.Y,b.Z-a.Z
+    local vx,vy,vz=d.X-c.X,d.Y-c.Y,d.Z-c.Z
+    local wx,wy,wz=a.X-c.X,a.Y-c.Y,a.Z-c.Z
+    local aa=ux*ux+uy*uy+uz*uz
+    local bb=ux*vx+uy*vy+uz*vz
+    local cc=vx*vx+vy*vy+vz*vz
+    local dd=ux*wx+uy*wy+uz*wz
+    local ee=vx*wx+vy*wy+vz*wz
+    local s,t=0,0
+    if aa<1e-9 and cc<1e-9 then return math.sqrt(wx*wx+wy*wy+wz*wz)end
+    if aa<1e-9 then t=math.clamp(ee/cc,0,1)
+    elseif cc<1e-9 then s=math.clamp(-dd/aa,0,1)
+    else
+        local denominator=aa*cc-bb*bb
+        s=denominator>1e-9 and math.clamp((bb*ee-cc*dd)/denominator,0,1)or 0
+        t=(bb*s+ee)/cc
+        if t<0 then t=0;s=math.clamp(-dd/aa,0,1)
+        elseif t>1 then t=1;s=math.clamp((bb-dd)/aa,0,1)end
+    end
+    local x,y,z=wx+ux*s-vx*t,wy+uy*s-vy*t,wz+uz*s-vz*t
+    return math.sqrt(x*x+y*y+z*z)
+end
+function Geometry.frameMargin(a,b,goal,ballRadius)
+    local post=(goal.top-goal.ground)/40.8
+    local low=goal.ground
+    local high=goal.top+post
+    local z1,z2=goal.z-goal.halfWidth-post,goal.z+goal.halfWidth+post
+    local leftLow={X=goal.x,Y=low,Z=z1}
+    local leftHigh={X=goal.x,Y=high,Z=z1}
+    local rightLow={X=goal.x,Y=low,Z=z2}
+    local rightHigh={X=goal.x,Y=high,Z=z2}
+    return math.min(Geometry.segmentDistance(a,b,leftLow,leftHigh),Geometry.segmentDistance(a,b,rightLow,rightHigh),
+        Geometry.segmentDistance(a,b,leftHigh,rightHigh))-ballRadius-post
+end
+return Geometry
+
+end)()
 local newSoccerAutoplay = (function()
 -- Native movement, dive and skill actions; no remotes, teleports or cooldown overrides.
 return function(control,preferences,access)
@@ -2213,19 +2259,34 @@ end)()
 	    local path = Kick.Flight.simulate(parameters.from, solution.vel, solution.spin, 0, parameters.P, parameters.groundY, 4)
 	    local radius = ballRadius
 	    local line = goal.x + goal.out * radius
-	    local crossingPoint, crossingTime
+	    local crossingPoint, crossingTime,crossingIndex
 	    for i = 2, path.n do
 	        local first, second = path.pos[i - 1], path.pos[i]
 	        if (first.X - line) * goal.out <= 0 and (second.X - line) * goal.out > 0 then
 	            local ratio = (line - first.X) / (second.X - first.X)
 	            crossingPoint = first:Lerp(second, ratio)
 	            crossingTime = (i - 2 + ratio) * Kick.Flight.STEP
+	            crossingIndex=i
 	            break
 	        end
 	    end
 	    if not crossingPoint or crossingPoint.Y < goal.ground + radius
 	        or crossingPoint.Y > goal.top - radius
 	        or math.abs(crossingPoint.Z - goal.z) > goal.halfWidth - radius then return nil end
+	    local frameMargin=math.huge
+	    local tightEntry=ShotGeometry.tight(goal,parameters.from)
+	    if tightEntry then
+	        local nearFrame=radius+(goal.top-goal.ground)/40.8+.2
+	        for index=2,crossingIndex do
+	            local first=path.pos[index-1]
+	            local second=index==crossingIndex and crossingPoint or path.pos[index]
+	            if math.min(math.abs(first.X-goal.x),math.abs(second.X-goal.x))<nearFrame
+	                or (first.X-goal.x)*(second.X-goal.x)<=0 then
+	                frameMargin=math.min(frameMargin,ShotGeometry.frameMargin(first,second,goal,radius))
+	            end
+	        end
+	        if frameMargin<.12 then return nil end
+	    end
 	    local clearance,keeperMargin = 20,20
 	    if preferences.automatic or preferences.avoidKeeper then
 	        for _, root in ipairs(opponents(goal)) do
@@ -2247,16 +2308,22 @@ end)()
 	                local point=path.pos[index]
 	                local nearest=Vector3.new(body.X,math.clamp(point.Y,body.Y-2.2,body.Y+2.3),body.Z)
 	                clearance=math.min(clearance,(point-nearest).Magnitude)
+	                if tightEntry and keeper then
+	                    local hands=Vector3.new(body.X,math.clamp(point.Y,body.Y-2.8,body.Y+3.2),body.Z)
+	                    local reach=2+math.clamp((time-.18)*7,0,9)
+	                    keeperMargin=math.min(keeperMargin,(point-hands).Magnitude-reach)
+	                end
 	            end
 	        end
 	        if clearance<ballRadius+1.25 then return nil end
 	    end
-	    return crossingPoint, crossingTime, clearance, path,keeperMargin
+	    return crossingPoint, crossingTime, clearance, path,keeperMargin,frameMargin
 	end
 	function control.evaluate(parameters, yieldBetween, quick)
 	    local goal = goalFor(parameters.from)
 	    if not goal or parameters.family.header or parameters.family.bicycle or parameters.family.dive then return nil end
 	    local automatic=preferences.automatic
+	    local tight=automatic and ShotGeometry.tight(goal,parameters.from)
 	    local longRange=(Vector3.new(goal.x,parameters.from.Y,goal.z)-parameters.from).Magnitude>=75
 	    local wideOffset=parameters.from.Z-goal.z
 	    local wide=automatic and math.abs(wideOffset)>goal.halfWidth*.6
@@ -2266,10 +2333,20 @@ end)()
 	    local curves=(automatic or preferences.autoCurve) and {0,-strength*.5,strength*.5,-strength*.75,strength*.75,-strength,strength} or {0}
 	    local heights=automatic and {.86,.65,.18} or {(preferences.targetHeight or 72)/100}
 	    local targets={-1,1,0}
+	    if tight then
+	        curves={0,-strength*.25,strength*.25,-strength*.5,strength*.5,-strength,strength}
+	        heights={.86,.65,.35}
+	        targets={farSide,farSide*.75,farSide*.35,-farSide,-farSide*.75,0}
+	    end
 	    if quick then
 	        curves=(automatic or preferences.autoCurve) and {0,-strength*.5,strength*.5,-strength,strength} or {0}
 	        heights={automatic and .86 or heights[1]}
 	        targets={-1,1}
+	        if tight then
+	            curves={0,-strength*.5,strength*.5,-strength,strength}
+	            heights={.82,.5}
+	            targets={farSide,farSide*.65,-farSide,0}
+	        end
 	    end
 	    local best, bestCurve
 	    local candidates={}
@@ -2281,7 +2358,7 @@ end)()
 	            local input = parametersFor(parameters, target, curve)
 	            local ok, result = pcall(registry.solve, input)
 	            if ok and result and result.vel.Magnitude > .1 then
-	                local point, time, clearance, path,keeperMargin = crossing(input, result, goal)
+	                local point, time, clearance, path,keeperMargin,frameMargin = crossing(input, result, goal)
 	                control.candidates += 1
 	                if point then
 	                    local heightAtGoal=(point.Y-goal.ground)/(goal.top-goal.ground)
@@ -2291,6 +2368,7 @@ end)()
 	                    if automatic and keeperMargin<20 then score+=math.clamp(keeperMargin,-6,12)*.45 end
 	                    if automatic and longRange and keeperMargin<20 and curve==0 then score-=1.4 end
 	                    if automatic and heightAtGoal>=.8 then score+=.6 end
+	                    if tight then score+=math.min(frameMargin,1.25)*.35 end
 	                    if automatic and longRange then
 	                        score-=rollingTime*5+(airborne and 0 or .9)
 	                        if airborne and heightAtGoal>=.65 then score+=.35 end
@@ -2303,14 +2381,15 @@ end)()
 	                        local chordZ=parameters.from.Z+(point.Z-parameters.from.Z)*fraction
 	                        bend=(chordZ-sample.Z)*math.sign(wideOffset)
 	                        -- Prefer the open far corner and arcs toward pitch space, mirrored on either flank.
-	                        if side==farSide then score+=1.15 end
-	                        score+=math.clamp(bend,-4,4)*.12
+	                        if math.sign(side)==farSide then score+=tight and .45 or 1.15 end
+	                        score+=math.clamp(bend,-4,4)*(tight and .04 or .12)
 	                    end
 	                    local candidate = { target = target, curve = curve, point = point, time = time, clearance = clearance,
 	                            score = score, path = path, from = parameters.from, family = parameters.family.name,
 	                            charge = parameters.charge, created = os.clock(),
 	                            height=heightAtGoal,requestedHeight=height,airborne=airborne,rollingTime=rollingTime,
-	                            side=side,farCorner=side==farSide,bend=bend,keeperMargin=keeperMargin }
+	                            side=side,farCorner=math.sign(side)==farSide,bend=bend,keeperMargin=keeperMargin,
+	                            tightAngle=tight,frameMargin=frameMargin }
 	                    table.insert(candidates,candidate)
 	                    if not best or score > best.score then best = candidate end
 	                    if curve ~= 0 and (not bestCurve or score > bestCurve.score) then bestCurve = candidate end
@@ -2321,6 +2400,7 @@ end)()
 	        end
 	    end
 	    if automatic and best then
+	        if tight then best.created=os.clock();return best end
 	        local preferred,fullCurve
 	        for _,candidate in ipairs(candidates) do
 	            if candidate.curve~=0 and candidate.height>=.65 and candidate.score>=best.score-.4
@@ -2348,10 +2428,13 @@ end)()
 	    return best
 	end
 	local function matches(plan, parameters)
+	    local goal=goalFor(parameters.from)
+	    local tight=preferences.automatic and goal and ShotGeometry.tight(goal,parameters.from)or false
 	    return plan and plan.family == parameters.family.name
 	        and math.abs(plan.charge - parameters.charge) < .08
 	        and (plan.from - parameters.from).Magnitude < 5
 	        and os.clock() - plan.created < .5
+	        and (plan.tightAngle or false)==tight
 	end
 	function control.solve(parameters)
 	    control.solveCalls=(control.solveCalls or 0)+1
