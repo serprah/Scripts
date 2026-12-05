@@ -1650,6 +1650,309 @@ end
 return Geometry
 
 end)()
+local SetupPolicy = (function()
+local Policy={}
+-- Match horizontal player travel without sacrificing the vertical setup lift.
+function Policy.pop(horizontalSpeed,minSpeed,maxSpeed)
+    local horizontal=horizontalSpeed>=.75 and math.min(horizontalSpeed,40)or 0
+    local vertical=42
+    local speed=math.sqrt(horizontal*horizontal+vertical*vertical)
+    local charge=math.clamp((speed-minSpeed)/math.max(maxSpeed-minSpeed,.001),0,1)
+    local nativeSpeed=minSpeed+(maxSpeed-minSpeed)*charge
+    return {horizontal=horizontal,vertical=vertical,launch=math.atan2(vertical,horizontal),
+        charge=charge,pace=math.min(1,speed/nativeSpeed)}
+end
+function Policy.allowed(state)
+    if not state.active or not state.allowed then return false,"Validate your ZeroH key" end
+    if not state.outfield then return false,"Join as an outfield player" end
+    if state.typing then return false,"Finish typing first" end
+    if state.busy or state.cooling then return false,"Let the current setup finish" end
+    if not state.possession and not state.ownFreeBall then return false,"Get possession first" end
+    if state.rainbow and not state.possession then return false,"Rainbow needs possession" end
+    if state.rainbow and state.speed<10 then return false,"Move with the ball before a rainbow" end
+    return true
+end
+function Policy.chain(state)
+    if state.interrupted then return "stop","Setup interrupted" end
+    if state.finish then return "ready","Ready for a finish" end
+    if state.expired or state.touches>=4 then return "stop","Setup limit reached; take control" end
+    if state.busy or state.cooling then return "wait" end
+    if state.possession then return state.rainbow and "rainbow"or "lob"end
+    if state.ownFreeBall and state.near then return "pop"end
+    return "wait"
+end
+return Policy
+
+end)()
+local newSoccerSelfSetup = (function()
+return function(control,preferences,access,currentNative,gameplay)
+    local player=game:GetService("Players").LocalPlayer
+    local Input=game:GetService("UserInputService")
+    local gameModules=game.ReplicatedStorage.Shared.Game
+    local client=player.PlayerScripts.Client.Game
+    local Kick=require(gameModules.Kick)
+    local BallView=require(client.BallView)
+    local Dribble=require(client.DribbleClient)
+    local Playback=require(client.SkillMoves.Playback)
+    local Mannequin=require(client.MannequinClient)
+    local api={status="Ready",busy=false,chain=false,touches=0,lobs=0,rainbows=0,holdUntil=0}
+    local nextAt,nextTick=0,0
+    local generation=0
+    local actor,phase,started,expectedAt,flightBefore
+    local contactFrom
+    local planner,freePlanner,begin,plannerRoot
+    local function flat(v)return Vector3.new(v.X,0,v.Z)end
+    local function rootOf(c)return c and (c:FindFirstChild("Root")or c.PrimaryPart)end
+    local function context()
+        local c=player.Character;local r=rootOf(c);local b=BallView.getBall()
+        local id=c and c:GetAttribute("DribbleId")
+        local possession=b and type(id)=="number"and id~=0 and b:GetAttribute("Possessor")==id
+        local owner=b and b:GetAttribute("Possessor")
+        local _,_,event=BallView.freeSim()
+        local ownFree=b and owner==0 and event and event.by==id
+        return c,r,b,possession,ownFree
+    end
+    local function identityCall(fn)
+        local previous=type(getthreadidentity)=="function"and getthreadidentity()or nil
+        if previous and type(setthreadidentity)=="function"then setthreadidentity(2)end
+        local packed=table.pack(pcall(fn))
+        if previous and type(setthreadidentity)=="function"then setthreadidentity(previous)end
+        if not packed[1]then control.lastSetupError=tostring(packed[2]);return false,"Setup unavailable; try again"end
+        return table.unpack(packed,2,packed.n)
+    end
+    local function refresh(root)
+        if plannerRoot==root and planner and freePlanner and begin then return end
+        plannerRoot=root;planner=currentNative("planKick",root);freePlanner=currentNative("planFree",root)
+        begin=currentNative("begin",root)
+    end
+    local function clear(status)
+        api.busy=false;phase=nil;api.status=status or "Ready"
+    end
+    function api.cancel(status)
+        generation+=1;api.checking=false
+        api.chain=false;api.holdUntil=os.clock()+2
+        clear(status or "Setup stopped")
+    end
+    function api.blocksFinishes()return api.busy or api.chain or os.clock()<api.holdUntil end
+    local function setupParameters(parameters,root,following)
+        local velocity=flat(root.AssemblyLinearVelocity)
+        local direction=flat(root.CFrame.LookVector)
+        local horizontal=following and velocity.Magnitude or 11.6
+        if velocity.Magnitude>=.75 then direction=velocity.Unit end
+        if direction.Magnitude<.01 then direction=Vector3.new(0,0,-1)end
+        direction=direction.Unit
+        local minimum=Kick.Strike.speedFor(parameters.family,0,false)
+        local maximum=Kick.Strike.speedFor(parameters.family,1,false)
+        local pop=SetupPolicy.pop(horizontal,minimum,maximum)
+        local result=table.clone(parameters)
+        result.aim={kind="Loft",dir=direction,launch=pop.launch,loft=1}
+        result.charge=pop.charge;result.pace=pop.pace;result.curve=0
+        result.straight=true;result.exact=false;result.errorScale=0;result.maxLaunch=nil
+        return result,pop
+    end
+    -- Native free contacts may re-plan; keep only the pending setup contact soft.
+    -- Manual Shoot cancels this phase before normal scoring calls the solver.
+    function api.solve(parameters)
+        if phase~="contact"or not control.active or not access:IsAllowed()or not actor
+            or player.Character~=actor or os.clock()-started>2 then return end
+        local root=rootOf(actor)
+        if not root or type(parameters)~="table"or not parameters.family or not parameters.aim
+            or parameters.family.header or parameters.family.bicycle or parameters.family.dive
+            or typeof(parameters.from)~="Vector3"or not contactFrom
+            or flat(parameters.from-contactFrom).Magnitude>12 then return end
+        local changed,pop=setupParameters(parameters,root,api.chain)
+        local result=gameplay.solve(changed)
+        result.spin=Vector3.zero
+        api.lastLaunch={horizontal=pop.horizontal,vertical=pop.vertical,following=api.chain,
+            direction=changed.aim.dir,family=parameters.family.name}
+        return result
+    end
+    local function prepareLob(free)
+        local c,root,ball,owns,ownFree=context()
+        if not root or not ball or (not owns and not(free and ownFree))then return false,"Get possession first"end
+        refresh(root)
+        if not begin or not planner or not freePlanner then return false,"Waiting for the game's contact controls"end
+        local manager=c:FindFirstChild("ControllerManager")
+        local direction=manager and flat(manager.MovingDirection)or Vector3.zero
+        if direction.Magnitude<.1 then direction=flat(root.CFrame.LookVector)end
+        if direction.Magnitude<.1 then return false,"Choose a direction first"end
+        direction=direction.Unit
+        local view=CFrame.lookAt(root.Position,root.Position+direction*.3+Vector3.yAxis)
+        local now=workspace:GetServerTimeNow()
+        local ctx
+        if owns then
+            local state=Dribble.kickState()
+            if state then ctx=planner({intent="Lob",charge=0,view=view},state,now,.016)end
+        elseif free then
+            ctx=freePlanner({intent="Lob",charge=0,view=view,maxLead=.7,
+                families={"VolleyPass","VolleyPush","Volley","SideVolley"}},now,.016)
+        end
+        if not ctx then return false,"No reachable lob contact yet"end
+        if ctx.family.header or ctx.family.bicycle or ctx.family.dive then return false,"Wait for a foot contact"end
+        local parameters={family=ctx.family,charge=0,foot=ctx.plan.leg,from=ctx.plan.ball,
+            groundY=BallView.groundBallY(ctx.plan.ball),P=Kick.Flight.params(ball),rng=Random.new(42)}
+        parameters=setupParameters(parameters,root,api.chain)
+        ctx.aim=parameters.aim;ctx.charge=parameters.charge
+        ctx.pick.straight=true;ctx.pick.exact=false;ctx.pick.errorScale=0;ctx.pick.maxLaunch=nil
+        ctx.paceAs=parameters.pace<.999 and parameters.pace or false
+        local result=gameplay.solve(parameters)
+        result.spin=Vector3.zero
+        local path=Kick.Flight.simulate(parameters.from,result.vel,result.spin,0,parameters.P,parameters.groundY,3)
+        local peak=0;local dropTime,dropPosition
+        for index=2,path.n do
+            local height=path.pos[index].Y-(parameters.groundY-.84)
+            peak=math.max(peak,height)
+            if not dropTime and path.vel[index].Y<0 and height<=9.6 and height>=8 then
+                dropTime=(index-1)*Kick.Flight.STEP;dropPosition=path.pos[index]
+            end
+        end
+        if not dropTime or peak>31 or peak<9 then return false,"No controlled self-lob path"end
+        local distance=flat(dropPosition-ctx.plan.ball).Magnitude
+        local followDistance=flat(root.AssemblyLinearVelocity).Magnitude*dropTime
+        if distance>(api.chain and math.max(25,followDistance+6)or 25)then return false,"The lob would travel too far"end
+        if not control.active or not access:IsAllowed()or player.Character~=c then return false,"Setup cancelled"end
+        api.prediction={height=peak,dropTime=dropTime,distance=distance,position=dropPosition,flightTime=path.landT or 2}
+        actor=c;flightBefore=ball:GetAttribute("KickFlight");expectedAt=ctx.plan.t
+        contactFrom=ctx.plan.ball
+        started=os.clock();phase="contact";api.busy=true
+        api.holdUntil=os.clock()+math.max(2.5,(ctx.plan.t-now)+api.prediction.flightTime+.5)
+        api.status="Soft lob: preparing contact"
+        begin(ctx)
+        return true
+    end
+    local function perform(kind)
+        local c,root,ball,owns,ownFree=context()
+        local animator=c and Mannequin.getAnimator(c)
+        local kickClient=require(client.KickClient)
+        local busy=Playback.busy()or kickClient.cancellable()or not animator or
+            (animator.body and animator.body.active)or (c and c:GetAttribute("BodyState")~="Animated")
+        local allowed,message=SetupPolicy.allowed({active=control.active,allowed=access:IsAllowed(),
+            outfield=c and c:GetAttribute("Role")=="Outfield"and c:GetAttribute("Team")~=nil,
+            typing=Input:GetFocusedTextBox()~=nil,busy=busy,cooling=os.clock()<nextAt,
+            possession=owns,ownFreeBall=(kind=="pop"or kind=="lob")and ownFree,rainbow=kind=="rainbow",
+            speed=root and flat(root.AssemblyLinearVelocity).Magnitude or 0})
+        if not allowed then return false,message end
+        if kind=="rainbow"then
+            local label=Playback.request({kind="Rainbow",dir="Up"},flat(root.AssemblyLinearVelocity).Magnitude)
+            if not label then return false,"Rainbow is not ready; move with the ball"end
+            actor=c;phase="rainbow";started=os.clock();api.busy=true
+            api.holdUntil=os.clock()+3;api.status="Rainbow started";api.rainbows+=1
+        else
+            local ok,reason=prepareLob(kind=="pop"or ownFree)
+            if not ok then return false,reason end
+        end
+        api.touches+=1;nextAt=os.clock()+1
+        return true
+    end
+    function api.run(kind)
+        if kind=="chain"and api.chain then api.cancel("Chain setup stopped");return true end
+        if api.busy then api.status="Let the current setup finish";return false end
+        generation+=1;local ticket=generation
+        phase=nil;api.busy=true;api.checking=true
+        local allowed=access:Guard()
+        if ticket~=generation or not control.active then return false end
+        if not allowed then api.checking=false;clear("Validate your ZeroH key");return false end
+        local ok,message=identityCall(function()
+            if kind=="chain"then
+                local c,root,ball,owns,ownFree=context()
+                if not c or c:GetAttribute("Role")~="Outfield"or (not owns and not ownFree)then
+                    return false,"Get possession to begin a chain"
+                end
+                api.chain=true;api.touches=0;api.deadline=os.clock()+12;actor=c;api.status="Chain setup ready"
+                api.holdUntil=os.clock()+12;return true
+            end
+            api.touches=0
+            local performed,reason=perform(kind)
+            if not performed and kind=="lob"and (reason=="No reachable lob contact yet"
+                or reason=="Let the current setup finish")then
+                local c,root,ball,owns,ownFree=context()
+                if root and (owns or ownFree)and c:GetAttribute("Role")=="Outfield"then
+                    actor=c;phase="queued";api.requestUntil=os.clock()+1.4
+                    api.status="Lob queued; waiting for a foot contact";return true
+                end
+            end
+            return performed,reason
+        end)
+        api.checking=false
+        if not phase then api.busy=false end
+        if not ok then clear(message or "Setup unavailable")end
+        return ok
+    end
+    local function finishReady(root,ball)
+        refresh(root)
+        if not freePlanner then return end
+        local now=workspace:GetServerTimeNow()
+        local ctx=freePlanner({intent="Shoot",charge=1,maxLead=.65,
+            families={"Bicycle","SideVolley","Volley","DivingHeader","JumpHeader","Header"}},now,.016)
+        if not ctx or ctx.plan.t-now>.8 or ctx.plan.t-now<.08 then return end
+        return gameplay.finishReady(ctx)and ctx.family.label or nil
+    end
+    local function tick()
+        if not api.busy and not api.chain then
+            if phase=="airborne"and os.clock()>=api.holdUntil then clear("Ready")end
+            return
+        end
+        local c,root,ball,owns,ownFree=context()
+        if not control.active or not access:IsAllowed()or c~=actor or not root or not ball
+            or c:GetAttribute("Role")~="Outfield"or not c:GetAttribute("Team")or control.cycling then
+            api.cancel("Setup interrupted");return
+        end
+        if phase=="queued"then
+            if os.clock()>api.requestUntil or (not owns and not ownFree)then
+                clear("No reachable lob contact; get close to your ball")
+            else
+                local ok,reason=perform("lob")
+                if not ok then api.status="Lob queued: "..(reason or "waiting for contact")end
+            end
+        elseif phase=="contact"then
+            local flight=Kick.Flight.decode(ball:GetAttribute("KickFlight"))
+            if ball:GetAttribute("KickFlight")~=flightBefore and flight and flight.by==c:GetAttribute("DribbleId")
+                and flight.t>=expectedAt-.2 then
+                api.lobs+=1;api.status="Soft lob up; run underneath and choose your finish"
+                phase="airborne";api.busy=false;api.accepted=flight
+            elseif os.clock()-started>2 then clear("The lob did not release; retry with possession")end
+        elseif phase=="rainbow"then
+            if os.clock()-started>.3 and not Playback.busy()then
+                api.busy=false;phase="airborne";api.status="Rainbow finished; choose your contact"
+            elseif os.clock()-started>3 then clear("Rainbow recovery complete")end
+        end
+        if not api.chain then return end
+        local interrupted=not owns and not ownFree and ball:GetAttribute("Possessor")~=0
+        local label
+        if not api.busy and ownFree then label=finishReady(root,ball)end
+        local style=preferences.chainSetupStyle or "Mixed"
+        local rainbow=style=="Rainbow"or(style=="Mixed"and flat(root.AssemblyLinearVelocity).Magnitude>=10)
+        local action,reason=SetupPolicy.chain({interrupted=interrupted,finish=label~=nil,
+            expired=os.clock()>api.deadline,touches=api.touches,busy=api.busy or Playback.busy(),
+            cooling=os.clock()<nextAt,possession=owns,ownFreeBall=ownFree,
+            near=flat(ball.Position-root.Position).Magnitude<22,rainbow=rainbow})
+        if action=="ready"then api.cancel("Ready for "..label.." - press Shoot");api.holdUntil=os.clock()+3
+        elseif action=="stop"then api.cancel(reason)
+        elseif action~="wait"then
+            local ok,message=perform(action)
+            if not ok then api.status=message or "Waiting for a reachable setup";nextAt=os.clock()+.3 end
+        end
+    end
+    function api.tick()
+        if api.checking then return end
+        if os.clock()<nextTick then return end
+        nextTick=os.clock()+.1
+        local ok,message=identityCall(function()tick();return true end)
+        if not ok then api.cancel(message)end
+    end
+    function api.feedback()
+        local prediction=api.prediction
+        local text=api.status.."\n\nChain  "..(api.chain and "On"or "Off").." / "..api.touches.." touches"
+        if prediction then text..=string.format("\n\nLob height  %.1f studs\nReturn in  %.1f s\nForward  %.1f studs",prediction.height,prediction.dropTime,prediction.distance)end
+        if control.autoplay then text..="\n\nDribble: "..control.autoplay.dribbleStatus end
+        if preferences.autoTricks then text..="\nTricks: "..(control.trickStatus or "Waiting")end
+        return text
+    end
+    function api.cleanup()generation+=1;api.checking=false;api.chain=false;api.busy=false;phase=nil;api.holdUntil=0 end
+    return api
+end
+
+end)()
 local newSoccerAutoplay = (function()
 -- Native movement, dive and skill actions; no remotes, teleports or cooldown overrides.
 return function(control,preferences,access)
@@ -1877,6 +2180,7 @@ return function(control,preferences,access)
     end
     local function dribbleStep()
         if not preferences.autoDribble then dribbleFaults=0;api.dribbleStatus="Off";return end
+        if control.selfSetup and control.selfSetup.blocksFinishes()then api.dribbleStatus="Self setup in progress";return end
         local character=player.Character
         local root=rootOf(character)
         local ball=BallView.getBall()
@@ -2025,6 +2329,7 @@ end)()
 	env.ZeroHRealSoccerControl = control
 	local connections = {}
 	local autoplay
+	local selfSetup
 	local pending, cached, workerBusy
 	local aimedTargets={}
 	local lastTeam, nextCycle = nil, 0
@@ -2092,6 +2397,7 @@ end)()
 	    end)
 	end
 	function control.fullCharge(intent)
+	    if intent=="Shoot"and selfSetup and (selfSetup.chain or selfSetup.busy)then selfSetup.cancel("Manual shot: setup stopped")end
 	    if not preferences.silentGoal or intent~="Shoot" or not zeroHAccess:IsAllowed()
 	        or not control.inShootingRange or not control.inShootingRange() then return end
 	    for _,state in pairs(debug.getupvalues(registry.releaseTarget)) do
@@ -2437,6 +2743,7 @@ end)()
 	        and (plan.tightAngle or false)==tight
 	end
 	function control.solve(parameters)
+	    if selfSetup then local setup=selfSetup.solve(parameters);if setup then return setup end end
 	    control.solveCalls=(control.solveCalls or 0)+1
 	    control.lastAimKind=type(parameters)=="table" and type(parameters.aim)=="table" and parameters.aim.kind or "Unknown"
 	    if not preferences.silentGoal or not control.aimTarget or type(parameters) ~= "table"
@@ -2493,6 +2800,7 @@ end)()
 	    local requestedRole=keeper and "Goalkeeper" or "Outfield"
 	    local available,message=autoplay.canRejoin(team,keeper)
 	    if not available then control.cycleStatus=message;return false end
+	    if selfSetup then selfSetup.cancel("Returned to lobby")end
 	    control.cycling = true
 	    nextCycle = os.clock() + 3
 	    local ok = pcall(function()
@@ -2520,8 +2828,9 @@ end)()
 	    if not ok then control.cycleStatus = "Lobby request failed" end
 	    return characterTeam()==team and player.Character and player.Character:GetAttribute("Role")==requestedRole
 	end
+	local bindingFields={team="cycleKey",goalie="goalieCycleKey",lob="selfLobKey",rainbow="rainbowKey",chain="chainSetupKey"}
 	function control.captureKey(kind)
-	    capturingKey = kind=="goalie" and "goalie" or "team"
+	    capturingKey = bindingFields[kind]and kind or "team"
 	    control.binding = capturingKey
 	    control.cycleStatus = "Press a key. Escape cancels."
 	end
@@ -2531,9 +2840,12 @@ end)()
 	        if input.KeyCode == Enum.KeyCode.Escape then capturingKey = false; control.binding = false; return end
 	        if input.KeyCode ~= Enum.KeyCode.Unknown and not input.KeyCode.Name:find("Shift")
 	            and not input.KeyCode.Name:find("Control") and not input.KeyCode.Name:find("Alt") then
-	            local key=capturingKey=="goalie" and "goalieCycleKey" or "cycleKey"
-	            local other=capturingKey=="goalie" and "cycleKey" or "goalieCycleKey"
-	            if input.KeyCode.Name==preferences[other] then control.cycleStatus="Choose a different key for each shortcut";return end
+	            local key=bindingFields[capturingKey]
+	            for _,other in pairs(bindingFields)do
+	                if other~=key and input.KeyCode.Name==preferences[other]then
+	                    control.cycleStatus="Choose a different key for each shortcut";return
+	                end
+	            end
 	            preferences[key] = input.KeyCode.Name
 	            capturingKey = false
 	            control.binding = false
@@ -2541,9 +2853,14 @@ end)()
 	        end
 	        return
 	    end
-	    if not processed and preferences.cycleEnabled then
-	        if input.KeyCode.Name==preferences.cycleKey then task.spawn(control.cycleLobby)
-	        elseif input.KeyCode.Name==preferences.goalieCycleKey then task.spawn(control.cycleLobby,true) end
+	    if not processed then
+	        if input.KeyCode.Name==preferences.selfLobKey then task.spawn(control.setup,"lob")
+	        elseif input.KeyCode.Name==preferences.rainbowKey then task.spawn(control.setup,"rainbow")
+	        elseif input.KeyCode.Name==preferences.chainSetupKey then task.spawn(control.setup,"chain")
+	        elseif preferences.cycleEnabled then
+	            if input.KeyCode.Name==preferences.cycleKey then task.spawn(control.cycleLobby)
+	            elseif input.KeyCode.Name==preferences.goalieCycleKey then task.spawn(control.cycleLobby,true)end
+	        end
 	    end
 	end
 	table.insert(connections, Input.InputBegan:Connect(control.handleInput))
@@ -2563,8 +2880,25 @@ end)()
 	        end
 	    end
 	end
+	local function setupFinishReady(context)
+	    local goal=goalFor(context.plan.ball)
+	    if not goal then return false end
+	    if not context.aim then
+	        local side=context.plan.ball.Z>goal.z and -1 or 1
+	        context.aim=pointAim(context.plan.ball,targetAt(goal,side,targetHeight(goal)))
+	    end
+	    local parameters={family=context.family,charge=1,foot=context.plan.leg,from=context.plan.ball,
+	        groundY=BallView.groundBallY(context.plan.ball),aim=context.aim,P=Kick.Flight.params(BallView.getBall()),
+	        exact=context.pick.exact,straight=context.pick.straight,errorScale=0,rng=Random.new(42),maxLaunch=context.pick.maxLaunch}
+	    local solution=registry.solve(parameters)
+	    return crossing(parameters,solution,goal)~=nil
+	end
+	selfSetup=newSoccerSelfSetup(control,preferences,zeroHAccess,currentNative,{solve=registry.solve,finishReady=setupFinishReady})
+	control.selfSetup=selfSetup
+	function control.setup(kind)return selfSetup.run(kind)end
 	function control.trickStep()
 	    if not preferences.autoTricks then control.trickStatus="Off";return end
+	    if selfSetup.blocksFinishes()then control.trickStatus="Self setup: manual finish";return end
 	    if os.clock()<nextTrick then return end
 	    nextTrick=os.clock()+.3
 	    local character=player.Character
@@ -2724,6 +3058,7 @@ end)()
 	    elapsed = 0
 	    lastTeam = characterTeam() or lastTeam
 	    control.updateRange()
+	    selfSetup.tick()
 	    autoplay.step()
 	    if not control.cycling and zeroHAccess:IsAllowed()and not Input:GetFocusedTextBox()then
 	        local previousIdentity=type(getthreadidentity)=="function"and getthreadidentity()or nil
@@ -2764,6 +3099,7 @@ end)()
 	    control.active = false
 	    destroyRange()
 	    autoplay.cleanup()
+	    selfSetup.cleanup()
 	    pending, cached = nil, nil
 	    if registry.handler == control then registry.handler = nil end
 	    for _, connection in ipairs(connections) do connection:Disconnect() end
@@ -3357,6 +3693,7 @@ if not table.find({"Dummy first", "Gun first", "Slots first"}, animalPreferences
 local soccerPreferences = {
     silentGoal=false, automatic=true, precision=true, autoCurve=true, avoidKeeper=true, preferCurve=true,
     shotRange=220, curveStrength=35, targetHeight=72, cycleEnabled=true, cycleKey="F6", goalieCycleKey="F7",
+    selfLobKey="F8",rainbowKey="F9",chainSetupKey="F10",chainSetupStyle="Mixed",
     autoPoke=false, autoSlide=false, showRange=true, autoKeeper=false, autoDribble=false, autoTricks=false,
 }
 mergeSettings(soccerPreferences, restoredSettings.soccer)
@@ -3369,6 +3706,17 @@ local validGoalieKey,goalieKey=pcall(function()return Enum.KeyCode[soccerPrefere
 if not validGoalieKey or not goalieKey or goalieKey==Enum.KeyCode.Unknown or soccerPreferences.goalieCycleKey==soccerPreferences.cycleKey then
     soccerPreferences.goalieCycleKey=soccerPreferences.cycleKey=="F7" and "F8" or "F7"
 end
+local setupUsedKeys={[soccerPreferences.cycleKey]=true,[soccerPreferences.goalieCycleKey]=true}
+for _,field in ipairs({"selfLobKey","rainbowKey","chainSetupKey"})do
+    local ok,key=pcall(function()return Enum.KeyCode[soccerPreferences[field]]end)
+    if not ok or not key or key==Enum.KeyCode.Unknown or setupUsedKeys[soccerPreferences[field]]then
+        for _,fallback in ipairs({"F8","F9","F10","F11","F12","F5","F4"})do
+            if not setupUsedKeys[fallback]then soccerPreferences[field]=fallback;break end
+        end
+    end
+    setupUsedKeys[soccerPreferences[field]]=true
+end
+if not table.find({"Mixed","Lob","Rainbow"},soccerPreferences.chainSetupStyle)then soccerPreferences.chainSetupStyle="Mixed"end
 local basketballPreferences = {
 	enabled = false, usePercentage = false, percentage = 100, autoBlock = false,
 	autoSteal = false, stealInterval = 0.85, defenseRange = 6, preserveFakes = true,
@@ -4614,11 +4962,11 @@ local function soccerPage(parent,width)
     local workspaceRow=addRow(parent,"Soccer workspace",selected=="Shooting" and 520 or 450,3)
     local group=decorate(frame(workspaceRow,"Grouped game controls",theme.surface),16,theme.border)
     position(group,0,0,mainWidth,selected=="Shooting" and 516 or 400)
-    local index=0
+    local rowOffset=8
     local function row(name,description)
-        index+=1
         local r=frame(group,name)
-        position(r,16,8+(index-1)*82,mainWidth-32,82)
+        position(r,16,rowOffset,mainWidth-32,82)
+        rowOffset+=82
         position(label(r,name,13,Enum.Font.GothamBold),0,7,mainWidth-124,24)
         local summary=label(r,description,11,nil,theme.muted)
         position(summary,0,34,mainWidth-122,40)
@@ -4663,6 +5011,32 @@ local function soccerPage(parent,width)
         number("targetHeight","Target height","Percentage of goal height to aim at.",25,85)
     elseif selected=="Dribbling" then
         toggle("autoDribble","Smart auto dribble","Evade approaching tackles into a clear lane. Let each move finish.")
+        toggle("autoTricks","Smart auto tricks","Automatic native finishes. Pauses during self-setup so you can choose your own trick.")
+        dock.soccerSetupButtons={}
+        for _,entry in ipairs({{"lob","selfLobKey","Soft self-lob","High and slow, close enough to run underneath."},
+            {"rainbow","rainbowKey","Rainbow flick","One native rainbow while moving with possession."},
+            {"chain","chainSetupKey","Chain setup","Keep-ups follow your movement speed; stand still for vertical pops."}})do
+            local r=row(entry[3],entry[4])
+            local bind=button(r,"Soccer setup bind "..entry[1],soccerPreferences[entry[2]],function()control.captureKey(entry[1])end)
+            position(bind,mainWidth-116,8,76,36)
+            dock.soccerSetupButtons[entry[1]]={button=bind,field=entry[2]}
+        end
+        local style=row("Chain style","Mixed uses a rainbow in possession and light taps for a loose ball.")
+        position(button(style,"Soccer chain style",soccerPreferences.chainSetupStyle,function()
+            local choices={"Mixed","Lob","Rainbow"}
+            soccerPreferences.chainSetupStyle=choices[(table.find(choices,soccerPreferences.chainSetupStyle)or 1)%#choices+1]
+            render(false)
+        end),mainWidth-116,8,76,36)
+        local actions=row("Prepare the ball","Use a key above or start one setup here.")
+        for i,entry in ipairs({{"lob","Lob"},{"rainbow","Rainbow"},{"chain","Chain"}})do
+            local action=button(actions,"Run soccer setup "..entry[1],entry[2],function()control.setup(entry[1])end)
+            position(action,8+(i-1)*(mainWidth-48)/3,78,(mainWidth-64)/3,32)
+            if entry[1]=="chain"then dock.soccerSetupChain=action end
+        end
+        actions.Size=UDim2.new(1,-32,0,120)
+        local divider=actions:FindFirstChild("Divider")
+        if divider then divider.Position=UDim2.fromOffset(0,119)end
+        rowOffset+=38
         row("Native skill combinations","Z/C: side chop. X: cutback; sprinting X: knock-on. XX: rainbow.")
     elseif selected=="Keeper" then
         toggle("autoKeeper","Smart auto goalkeeper","Cover shooting angles and time native saves. Only active as goalkeeper.")
@@ -4688,14 +5062,14 @@ local function soccerPage(parent,width)
         dock.soccerCycleStatus=statusText
         position(button(statusRow,"Run lobby cycle","Run",function()control.cycleLobby()end),mainWidth-116,8,76,36)
     end
-    group.Size=UDim2.fromOffset(mainWidth,index*82+16)
+    group.Size=UDim2.fromOffset(mainWidth,rowOffset+8)
     local feedback=decorate(frame(workspaceRow,"Shot inspector",theme.deep),16,theme.border)
     position(feedback,sideBySide and mainWidth+16 or 0,sideBySide and 0 or group.Size.Y.Offset+16,inspectorWidth,340)
     local liveFeedback=selected=="Defense" or selected=="Keeper" or selected=="Dribbling"
     position(label(feedback,liveFeedback and "Live feedback" or "Shot feedback",13,Enum.Font.GothamBold),16,18,inspectorWidth-32,24)
     position(label(feedback,liveFeedback and "LIVE DECISIONS" or "PREDICTED FLIGHT",9,Enum.Font.GothamBold,theme.accent),16,46,inspectorWidth-32,18)
-    local feedbackText=selected=="Defense" and control.defenseFeedback() or
-        (selected=="Keeper" or selected=="Dribbling") and control.autoplay.feedback(selected) or control.feedback()
+    local feedbackText=selected=="Defense" and control.defenseFeedback() or selected=="Dribbling" and control.selfSetup.feedback()or
+        selected=="Keeper" and control.autoplay.feedback(selected) or control.feedback()
     dock.soccerFeedback=position(label(feedback,feedbackText,11,nil,theme.muted),16,84,inspectorWidth-32,220)
     dock.soccerFeedback.TextWrapped=true
     dock.soccerFeedback.TextYAlignment=Enum.TextYAlignment.Top
@@ -4894,11 +5268,15 @@ local basketballHeartbeat=RunService.Heartbeat:Connect(function(dt)
     if soccerControl and soccerControl.active then
         if dock.soccerFeedback and dock.soccerFeedback.Parent then
             local section=dock.soccerSection
-            dock.soccerFeedback.Text=section=="Defense" and soccerControl.defenseFeedback() or
-                (section=="Keeper" or section=="Dribbling") and soccerControl.autoplay.feedback(section) or soccerControl.feedback()
+            dock.soccerFeedback.Text=section=="Defense" and soccerControl.defenseFeedback() or section=="Dribbling"and soccerControl.selfSetup.feedback()or
+                section=="Keeper" and soccerControl.autoplay.feedback(section) or soccerControl.feedback()
         end
         if dock.soccerBindButton and dock.soccerBindButton.Parent then dock.soccerBindButton.Text=soccerControl.binding=="team" and "Press key..." or soccerPreferences.cycleKey end
         if dock.soccerGoalieBindButton and dock.soccerGoalieBindButton.Parent then dock.soccerGoalieBindButton.Text=soccerControl.binding=="goalie" and "Press key..." or soccerPreferences.goalieCycleKey end
+        for kind,entry in pairs(dock.soccerSetupButtons or {})do
+            if entry.button.Parent then entry.button.Text=soccerControl.binding==kind and "Press key..."or soccerPreferences[entry.field]end
+        end
+        if dock.soccerSetupChain and dock.soccerSetupChain.Parent then dock.soccerSetupChain.Text=soccerControl.selfSetup.chain and "Stop"or "Chain"end
         if dock.soccerCycleStatus and dock.soccerCycleStatus.Parent then dock.soccerCycleStatus.Text=soccerControl.cycleStatus end
     end
     if basketballControl and basketballControl.active and basketballFeedback and basketballFeedback.Parent and panel.Visible then
@@ -5532,6 +5910,7 @@ render = function(resetScroll)
     for _,c in ipairs(basketballPageConnections) do c:Disconnect() end
     table.clear(basketballPageConnections);basketballFeedback=nil;dock.shotGrade=nil
     dock.soccerFeedback=nil;dock.soccerBindButton=nil;dock.soccerGoalieBindButton=nil;dock.soccerCycleStatus=nil
+    dock.soccerSetupButtons=nil;dock.soccerSetupChain=nil
     content:ClearAllChildren();pad(content,inset);vertical(content,compact and 10 or 10)
     if state.page~="Startup" then dock.heading(content,innerWidth) end
     if state.page=="Startup" then dock.startupPreview(content,innerWidth)
