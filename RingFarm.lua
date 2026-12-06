@@ -1,381 +1,90 @@
-local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-
-_G.AutoPickupCrates = false
-_G.GlobalAutoSell = false
-_G.AutoBuy = false
-_G.PlantMonsterFarm = false
-_G.AutoHoney = false
-_G.AutoUpgradePlant = false
-_G.InfJump = false
-
-local localPlayer = Players.LocalPlayer
-local character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
-local rootPart = character:WaitForChild("HumanoidRootPart")
-local humanoid = character:WaitForChild("Humanoid")
-
-localPlayer.CharacterAdded:Connect(function(char)
-    character = char
-    rootPart = char:WaitForChild("HumanoidRootPart")
-    humanoid = char:WaitForChild("Humanoid")
-end)
-
-local Window = Rayfield:CreateWindow({
-    Name = "CratesFarm",
-    Icon = 0,
-    LoadingTitle = "CratesFarm",
-    LoadingSubtitle = "Loading...",
-    ShowText = "CratesFarm",
-    Theme = "Default",
-    ToggleUIKeybind = "K",
-    DisableRayfieldPrompts = false,
-    DisableBuildWarnings = false,
-    ConfigurationSaving = {
-        Enabled = true,
-        FolderName = nil,
-        FileName = "CratesFarm"
-    },
-    Discord = {
-        Enabled = false,
-        Invite = "noinvitelink",
-        RememberJoins = true
-    },
-    KeySystem = false,
-})
-
-task.spawn(function()
-    while true do
-        if _G.AutoPickupCrates then
-            pcall(function()
-                for _, object in ipairs(workspace:GetDescendants()) do
-                    if object:IsA("ProximityPrompt") and object.Name == "CratesPickupPrompt" then
-                        fireproximityprompt(object)
-                    end
-                end
-            end)
-        end
-        task.wait(10)
-    end
-end)
-
-task.spawn(function()
-    while true do
-        if _G.GlobalAutoSell then
-            pcall(function()
-                for _, v in ipairs(workspace:GetDescendants()) do
-                    if v:IsA("ProximityPrompt") and v.Name == "SellCrates" then
-                        fireproximityprompt(v)
-                    end
-                end
-            end)
-        end
-        task.wait(10)
-    end
-end)
-
-local items = {
-    "Normal Pet Treat",
-    "Normal Fertilizer",
-    "Frozen Spray",
-    "Autumn Spray",
-    "Void Spray",
-    "Super Fertilizer",
-    "Radioactive Spray",
-    "Strong Pet Treat",	
-	"Strong Fertilizer",
-    "Super Pet Treat",
-    "Rainbow Spray",
-    "Prismatic Fertilizer",
-    "Cosmic Spray",
-    "Bubblegum Spray",
-    "Fire Spray",	
-}
-
-local TransactionEvent
-pcall(function()
-    TransactionEvent = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("Gear", 10):WaitForChild("Transaction", 10)
-end)
-
-local function getHoneyPrompt(honeycomb)
-    local honeyPart = honeycomb:FindFirstChild("Honeycomb")
-    if not honeyPart then return nil, nil end
-
-    local prompt = honeyPart:FindFirstChild("CollectPrompt")
-    if prompt and prompt:IsA("ProximityPrompt") then
-        return honeyPart, prompt
-    end
-
-    return nil, nil
-end
-
-task.spawn(function()
-    while true do
-        if _G.AutoHoney then
-            pcall(function()
-                local folder = workspace.InteractiveEvents.QueenBee.RuntimeHoneycombs
-
-                for _, honeycomb in ipairs(folder:GetChildren()) do
-                    if not _G.AutoHoney then break end
-                    if not honeycomb:IsDescendantOf(workspace) then continue end
-
-                    local honeyPart, prompt = getHoneyPrompt(honeycomb)
-
-                    if honeyPart and prompt then
-                        while _G.AutoHoney
-                            and honeycomb:IsDescendantOf(workspace)
-                            and honeyPart:IsDescendantOf(workspace)
-                            and prompt:IsDescendantOf(workspace) do
-
-                            character = localPlayer.Character or localPlayer.CharacterAdded:Wait()
-                            rootPart = character:WaitForChild("HumanoidRootPart")
-
-                            rootPart.CFrame = honeyPart.CFrame * CFrame.new(0, 2, 0)
-
-                            task.wait(0.25)
-
-                            if prompt.Enabled then
-                                fireproximityprompt(prompt, prompt.HoldDuration or 0)
-                            end
-
-                            task.wait(0.75)
-                        end
-                    end
-                end
-            end)
-        end
-
-        task.wait(0.2)
-    end
-end)
-
-local runtimeFolder = workspace:WaitForChild("InteractiveEvents"):WaitForChild("PlantRush"):WaitForChild("Runtime")
-
-local function setCharacterPhysics(char, shouldAnchor)
-    local root = char:FindFirstChild("HumanoidRootPart")
-    if root then
-        root.Anchored = shouldAnchor
-        if shouldAnchor then
-            root.AssemblyLinearVelocity = Vector3.zero
-            root.AssemblyAngularVelocity = Vector3.zero
-        end
-    end
-end
-
-local function lockAndTeleportToTarget(target)
-    if not _G.PlantMonsterFarm then return end
-    local monster = target:FindFirstChild("Monster_02") or target
-    local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
-    setCharacterPhysics(char, true)
-    while _G.PlantMonsterFarm and target and target:IsDescendantOf(workspace) and monster:IsDescendantOf(workspace) do
-        char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
-        char:PivotTo(monster:GetPivot() * CFrame.new(0, 3, 0))
-        task.wait(0.1)
-    end
-    if char then
-        setCharacterPhysics(char, false)
-    end
-end
-
-runtimeFolder.ChildAdded:Connect(function(newChild)
-    if _G.PlantMonsterFarm then
-        task.spawn(function()
-            lockAndTeleportToTarget(newChild)
-        end)
-    end
-end)
-
-task.spawn(function()
-    while true do
-        if _G.PlantMonsterFarm then
-            local targets = runtimeFolder:GetChildren()
-            if #targets > 0 then
-                for _, child in ipairs(targets) do
-                    if not _G.PlantMonsterFarm then break end
-                    lockAndTeleportToTarget(child)
-                end
-            else
-                if localPlayer.Character then
-                    setCharacterPhysics(localPlayer.Character, false)
-                end
-            end
-        end
-        task.wait(1)
-    end
-end)
-
-task.spawn(function()
-    while true do
-        if _G.AutoHoney then
-            pcall(function()
-                local honeycombs = workspace.InteractiveEvents.QueenBee.RuntimeHoneycombs:GetChildren()
-                for _, honeycomb in ipairs(honeycombs) do
-                    local prompt = honeycomb:FindFirstChild("Honeycomb") and honeycomb.Honeycomb:FindFirstChild("CollectPrompt")
-                    if prompt and prompt:IsA("ProximityPrompt") then
-                        local promptPart = prompt.Parent
-                        if promptPart and promptPart:IsA("BasePart") and rootPart and rootPart.Parent then
-                            rootPart.CFrame = promptPart.CFrame + Vector3.new(0, 3, 0)
-                            fireproximityprompt(prompt)
-                            task.wait(0.2)
-                        end
-                    end
-                end
-            end)
-        end
-        task.wait(0.1)
-    end
-end)
-
-local UpgradePlantEvent
-pcall(function()
-    UpgradePlantEvent = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("UpgradePlant", 10)
-end)
-
-task.spawn(function()
-    while true do
-        if _G.AutoUpgradePlant then
-            local plots = workspace.Map.Plots:GetChildren()
-            for _, plot in ipairs(plots) do
-                if not _G.AutoUpgradePlant then break end
-                local farmPlot = plot:FindFirstChild("FarmPlot")
-                if farmPlot then
-                    for _, child in ipairs(farmPlot:GetChildren()) do
-                        if not _G.AutoUpgradePlant then break end
-                        if child:IsA("Model") then
-                            local dirt = child:FindFirstChild("Dirt")
-                            if dirt then
-                                pcall(function()
-                                    UpgradePlantEvent:InvokeServer(dirt)
-                                end)
-                                task.wait(0.2)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        task.wait(1)
-    end
-end)
-
-UserInputService.JumpRequest:Connect(function()
-    if _G.InfJump and humanoid then
-        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-    end
-end)
-
-local MainTab = Window:CreateTab("Main", 4483362458)
-
-MainTab:CreateSection("Crates")
-MainTab:CreateToggle({
-    Name = "Auto Pickup Crates",
-    CurrentValue = false,
-    Flag = "AutoPickupCrates",
-    Callback = function(value)
-        _G.AutoPickupCrates = value
-    end,
-})
-MainTab:CreateToggle({
-    Name = "Auto Sell Crates",
-    CurrentValue = false,
-    Flag = "GlobalAutoSell",
-    Callback = function(value)
-        _G.GlobalAutoSell = value
-    end,
-})
-MainTab:CreateSection("Info")
-MainTab:CreateLabel("Toggle UI: K")
-
-local BuyTab = Window:CreateTab("Auto Buy", 4483362458)
-
-BuyTab:CreateSection("Auto Buy")
-BuyTab:CreateToggle({
-    Name = "Auto Buy Items",
-    CurrentValue = false,
-    Flag = "AutoBuy",
-    Callback = function(value)
-        _G.AutoBuy = value
-    end,
-})
-BuyTab:CreateSection("Items")
-for _, item in ipairs(items) do
-    BuyTab:CreateLabel(item)
-end
-
-local PlantTab = Window:CreateTab("Plant Monster", 4483362458)
-
-PlantTab:CreateSection("Plant Monster Autofarm")
-PlantTab:CreateToggle({
-    Name = "Auto Farm Plant Monsters",
-    CurrentValue = false,
-    Flag = "PlantMonsterFarm",
-    Callback = function(value)
-        _G.PlantMonsterFarm = value
-        if not value and localPlayer.Character then
-            setCharacterPhysics(localPlayer.Character, false)
-        end
-    end,
-})
-PlantTab:CreateSection("Info")
-
-local HoneyTab = Window:CreateTab("Honey", 4483362458)
-
-HoneyTab:CreateSection("Queen Bee Honeycomb")
-HoneyTab:CreateToggle({
-    Name = "Auto Collect Honeycombs",
-    CurrentValue = false,
-    Flag = "AutoHoney",
-    Callback = function(value)
-        _G.AutoHoney = value
-    end,
-})
-HoneyTab:CreateSection("Info")
-
-local UpgradePlantTab = Window:CreateTab("Upgrade Plants", 4483362458)
-
-UpgradePlantTab:CreateSection("Auto Upgrade Plants")
-UpgradePlantTab:CreateToggle({
-    Name = "Auto Upgrade All Plants",
-    CurrentValue = false,
-    Flag = "AutoUpgradePlant",
-    Callback = function(value)
-        _G.AutoUpgradePlant = value
-    end,
-})
-UpgradePlantTab:CreateSection("Info")
-
-local PlayerTab = Window:CreateTab("Player", 4483362458)
-
-PlayerTab:CreateSection("Walk Speed")
-PlayerTab:CreateSlider({
-    Name = "Walk Speed",
-    Range = {16, 500},
-    Increment = 1,
-    Suffix = "Speed",
-    CurrentValue = 16,
-    Flag = "WalkSpeed",
-    Callback = function(value)
-        if humanoid then
-            humanoid.WalkSpeed = value
-        end
-    end,
-})
-PlayerTab:CreateSection("Jump")
-PlayerTab:CreateToggle({
-    Name = "Infinite Jump",
-    CurrentValue = false,
-    Flag = "InfJump",
-    Callback = function(value)
-        _G.InfJump = value
-    end,
-})
-
-Rayfield:Notify({
-    Title = "CratesFarm",
-    Content = "Loaded successfully! Toggle K to open/close.",
-    Duration = 5,
-    Image = 4483362458,
-})
+local a=loadstring(game:HttpGet('https://sirius.menu/rayfield'))()local b=game:
+GetService('ReplicatedStorage')local c=game:GetService('Players')local d=game:
+GetService('RunService')local e=game:GetService('UserInputService')_G.
+AutoPickupCrates=false _G.GlobalAutoSell=false _G.AutoBuy=false _G.
+PlantMonsterFarm=false _G.AutoHoney=false _G.AutoUpgradePlant=false _G.InfJump=
+false local f=c.LocalPlayer local g=f.Character or f.CharacterAdded:Wait()local
+h=g:WaitForChild('HumanoidRootPart')local i=g:WaitForChild('Humanoid')f.
+CharacterAdded:Connect(function(j)g=j h=j:WaitForChild('HumanoidRootPart')i=j:
+WaitForChild('Humanoid')end)local j=a:CreateWindow({Name='CratesFarm',Icon=0,
+LoadingTitle='CratesFarm',LoadingSubtitle='Loading...',ShowText='CratesFarm',
+Theme='Default',ToggleUIKeybind='K',DisableRayfieldPrompts=false,
+DisableBuildWarnings=false,ConfigurationSaving={Enabled=true,FolderName=nil,
+FileName='CratesFarm'},Discord={Enabled=false,Invite='noinvitelink',
+RememberJoins=true},KeySystem=false})task.spawn(function()while true do if _G.
+AutoPickupCrates then pcall(function()for k,l in ipairs(workspace:
+GetDescendants())do if l:IsA('ProximityPrompt')and l.Name=='CratesPickupPrompt'
+then fireproximityprompt(l)end end end)end task.wait(10)end end)task.spawn(
+function()while true do if _G.GlobalAutoSell then pcall(function()for k,l in
+ipairs(workspace:GetDescendants())do if l:IsA('ProximityPrompt')and l.Name==
+'SellCrates'then fireproximityprompt(l)end end end)end task.wait(10)end end)
+local k={'Normal Pet Treat','Normal Fertilizer','Frozen Spray','Autumn Spray',
+'Void Spray','Super Fertilizer','Radioactive Spray','Strong Pet Treat',
+'Strong Fertilizer','Super Pet Treat','Rainbow Spray','Prismatic Fertilizer',
+'Cosmic Spray','Bubblegum Spray','Fire Spray'}local l pcall(function()l=b:
+WaitForChild('Remotes',10):WaitForChild('Gear',10):WaitForChild('Transaction',10
+)end)local function m(n)local o=n:FindFirstChild('Honeycomb')if not o then
+return nil,nil end local p=o:FindFirstChild('CollectPrompt')if p and p:IsA(
+'ProximityPrompt')then return o,p end return nil,nil end task.spawn(function()
+while true do if _G.AutoHoney then pcall(function()local n=workspace.
+InteractiveEvents.QueenBee.RuntimeHoneycombs for o,p in ipairs(n:GetChildren())
+do if not _G.AutoHoney then break end if not p:IsDescendantOf(workspace)then
+continue end local q,r=m(p)if q and r then while _G.AutoHoney and p:
+IsDescendantOf(workspace)and q:IsDescendantOf(workspace)and r:IsDescendantOf(
+workspace)do g=f.Character or f.CharacterAdded:Wait()h=g:WaitForChild(
+'HumanoidRootPart')h.CFrame=q.CFrame*CFrame.new(0,2,0)task.wait(0.25)if r.
+Enabled then fireproximityprompt(r,r.HoldDuration or 0)end task.wait(0.75)end
+end end end)end task.wait(0.2)end end)local n=workspace:WaitForChild(
+'InteractiveEvents'):WaitForChild('PlantRush'):WaitForChild('Runtime')local 
+function o(p,q)local r=p:FindFirstChild('HumanoidRootPart')if r then r.Anchored=
+q if q then r.AssemblyLinearVelocity=Vector3.zero r.AssemblyAngularVelocity=
+Vector3.zero end end end local function p(q)if not _G.PlantMonsterFarm then
+return end local r=q:FindFirstChild('Monster_02')or q local s=f.Character or f.
+CharacterAdded:Wait()o(s,true)while _G.PlantMonsterFarm and q and q:
+IsDescendantOf(workspace)and r:IsDescendantOf(workspace)do s=f.Character or f.
+CharacterAdded:Wait()s:PivotTo(r:GetPivot()*CFrame.new(0,3,0))task.wait(0.1)end
+if s then o(s,false)end end n.ChildAdded:Connect(function(q)if _G.
+PlantMonsterFarm then task.spawn(function()p(q)end)end end)task.spawn(function()
+while true do if _G.PlantMonsterFarm then local q=n:GetChildren()if#q>0 then for
+r,s in ipairs(q)do if not _G.PlantMonsterFarm then break end p(s)end else if f.
+Character then o(f.Character,false)end end end task.wait(1)end end)task.spawn(
+function()while true do if _G.AutoHoney then pcall(function()local q=workspace.
+InteractiveEvents.QueenBee.RuntimeHoneycombs:GetChildren()for r,s in ipairs(q)do
+local t=s:FindFirstChild('Honeycomb')and s.Honeycomb:FindFirstChild(
+'CollectPrompt')if t and t:IsA('ProximityPrompt')then local u=t.Parent if u and
+u:IsA('BasePart')and h and h.Parent then h.CFrame=u.CFrame+Vector3.new(0,3,0)
+fireproximityprompt(t)task.wait(0.2)end end end end)end task.wait(0.1)end end)
+local q pcall(function()q=b:WaitForChild('Remotes',10):WaitForChild(
+'UpgradePlant',10)end)task.spawn(function()while true do if _G.AutoUpgradePlant
+then local r=workspace.Map.Plots:GetChildren()for s,t in ipairs(r)do if not _G.
+AutoUpgradePlant then break end local u=t:FindFirstChild('FarmPlot')if u then
+for v,w in ipairs(u:GetChildren())do if not _G.AutoUpgradePlant then break end
+if w:IsA('Model')then local x=w:FindFirstChild('Dirt')if x then pcall(function()
+q:InvokeServer(x)end)task.wait(0.2)end end end end end end task.wait(1)end end)e
+.JumpRequest:Connect(function()if _G.InfJump and i then i:ChangeState(Enum.
+HumanoidStateType.Jumping)end end)local r=j:CreateTab('Main',4483362458)r:
+CreateSection('Crates')r:CreateToggle({Name='Auto Pickup Crates',CurrentValue=
+false,Flag='AutoPickupCrates',Callback=function(s)_G.AutoPickupCrates=s end})r:
+CreateToggle({Name='Auto Sell Crates',CurrentValue=false,Flag='GlobalAutoSell',
+Callback=function(s)_G.GlobalAutoSell=s end})r:CreateSection('Info')r:
+CreateLabel('Toggle UI: K')local s=j:CreateTab('Auto Buy',4483362458)s:
+CreateSection('Auto Buy')s:CreateToggle({Name='Auto Buy Items',CurrentValue=
+false,Flag='AutoBuy',Callback=function(t)_G.AutoBuy=t end})s:CreateSection(
+'Items')for t,u in ipairs(k)do s:CreateLabel(u)end local t=j:CreateTab(
+'Plant Monster',4483362458)t:CreateSection('Plant Monster Autofarm')t:
+CreateToggle({Name='Auto Farm Plant Monsters',CurrentValue=false,Flag=
+'PlantMonsterFarm',Callback=function(u)_G.PlantMonsterFarm=u if not u and f.
+Character then o(f.Character,false)end end})t:CreateSection('Info')local u=j:
+CreateTab('Honey',4483362458)u:CreateSection('Queen Bee Honeycomb')u:
+CreateToggle({Name='Auto Collect Honeycombs',CurrentValue=false,Flag='AutoHoney'
+,Callback=function(v)_G.AutoHoney=v end})u:CreateSection('Info')local v=j:
+CreateTab('Upgrade Plants',4483362458)v:CreateSection('Auto Upgrade Plants')v:
+CreateToggle({Name='Auto Upgrade All Plants',CurrentValue=false,Flag=
+'AutoUpgradePlant',Callback=function(w)_G.AutoUpgradePlant=w end})v:
+CreateSection('Info')local w=j:CreateTab('Player',4483362458)w:CreateSection(
+'Walk Speed')w:CreateSlider({Name='Walk Speed',Range={16,500},Increment=1,Suffix
+='Speed',CurrentValue=16,Flag='WalkSpeed',Callback=function(x)if i then i.
+WalkSpeed=x end end})w:CreateSection('Jump')w:CreateToggle({Name='Infinite Jump'
+,CurrentValue=false,Flag='InfJump',Callback=function(x)_G.InfJump=x end})a:
+Notify({Title='CratesFarm',Content=
+'Loaded successfully! Toggle K to open/close.',Duration=5,Image=4483362458})
