@@ -1,9 +1,49 @@
--- ZeroH Hub build59: normal Key Access and cached teleport resume.
+-- ZeroH Hub mobile GUI60; normal ZeroH Key Access.
 local body=[==========[
-local a=(function()local a=(function()local a={}a.__index=a a.website=
-'https://zeroh-auth.pages.dev/'a.myKeys='https://zeroh-auth.pages.dev/#my-keys'a
-.endpoint=[[https://zeroh-auth-api.smvserprah.workers.dev/api/v1/validate]]a.
-messages={locked='Enter your ZeroH key to continue.',missing=
+local a=(function()local a={LAUNCHER=56,THRESHOLD=7}function a.clamp(b,c,d,e,f,g
+,h)h=h or 8 return math.clamp(b,math.min(h,math.max(0,f-d)),math.max(0,f-d-h)),
+math.clamp(c,math.min(h,math.max(0,g-e)),math.max(0,g-e-h))end function a.layout
+(b,c)local d=math.min(1000,math.max(240,b-24))local e=math.min(760,math.max(180,
+c-24))local f=d<620 return{width=d,height=e,mobile=f,sidebar=f and math.min(220,
+d-36)or 148,inset=f and 14 or 24,pageX=f and 0 or 148,header=64,dragWidth=math.
+max(48,d-(f and 144 or 210))}end function a.categories(b,c)local d=math.max(1,
+math.min(c,math.floor((b+6)/90)))return d,math.floor((b-(d-1)*6)/d),math.ceil(c/
+d)*46 end function a.pointer(b)local c={}function c.begin(d,e,f,g)if c.id or(e~=
+'MouseButton1'and e~='Touch')then return false end c.id=d c.kind=e c.x=f c.y=g c
+.moved=false return true end function c.move(d,e,f,g)if not c.id or not(d==c.id
+or c.kind=='MouseButton1'and e=='MouseMovement')then return end local h,i=f-c.x,
+g-c.y if h*h+i*i>=a.THRESHOLD^2 then c.moved=true end if c.moved then return h,i
+end end function c.finish(d,e)if not c.id or not(d==c.id or c.kind==
+'MouseButton1'and e=='MouseButton1')then return false end if c.moved then c.
+untilTap=b()+0.22 end c.id=nil return true end function c.cancel()if c.id then c
+.untilTap=b()+0.22 end c.id=nil end function c.canTap()return(not c.id or not c.
+moved)and b()>=(c.untilTap or 0)end return c end function a.bind(b)local c,d,e=b
+.target,b.handle,b.input local f=a.pointer(os.clock)local g={}local h=false
+local i local j={canTap=f.canTap}local k=b.scroll or(c:IsA('ScrollingFrame')and
+c)local l local function m()local n=l l=nil if n~=nil then pcall(function()k.
+ScrollingEnabled=n end)end end function j.cancel()f.cancel()m()end local 
+function n(o,p)g[#g+1]=o:Connect(p)end local function o(p)if b.apply then b.
+apply(p)else c.Position=p end end function j.fit()if h or not c.Parent then
+return end if b.apply then b.apply(c.Position)return end local p=c.Parent local
+q=c.AbsolutePosition-p.AbsolutePosition local r,s=a.clamp(q.X,q.Y,c.AbsoluteSize
+.X,c.AbsoluteSize.Y,p.AbsoluteSize.X,p.AbsoluteSize.Y)local t=c.AnchorPoint o(
+UDim2.fromOffset(r+c.AbsoluteSize.X*t.X,s+c.AbsoluteSize.Y*t.Y))end function j.
+destroy()if h then return end h=true j.cancel()for p,q in ipairs(g)do q:
+Disconnect()end table.clear(g)end d.Active=true n(d.InputBegan,function(p)if h
+or b.enabled and not b.enabled()then return end if f.begin(p,p.UserInputType.
+Name,p.Position.X,p.Position.Y)then i=c.Position if k then l=k.ScrollingEnabled
+k.ScrollingEnabled=false end end end)n(e.InputChanged,function(p)if h or not f.
+id then return end if b.enabled and not b.enabled()then j.cancel()return end
+local q,r=f.move(p,p.UserInputType.Name,p.Position.X,p.Position.Y)if q then o(
+UDim2.new(i.X.Scale,i.X.Offset+q,i.Y.Scale,i.Y.Offset+r))j.fit()end end)n(e.
+InputEnded,function(p)if f.finish(p,p.UserInputType.Name)then m()end end)n(e.
+WindowFocusReleased,j.cancel)n(c.Destroying,j.destroy)if c.Parent then n(c.
+Parent:GetPropertyChangedSignal('AbsoluteSize'),function()j.cancel()j.fit()end)
+end return j end return a end)()local b=(function()local b=(function()local b={}
+b.__index=b b.website='https://zeroh-auth.pages.dev/'b.myKeys=
+'https://zeroh-auth.pages.dev/#my-keys'b.endpoint=
+[[https://zeroh-auth-api.smvserprah.workers.dev/api/v1/validate]]b.messages={
+locked='Enter your ZeroH key to continue.',missing=
 'Paste the full key from My keys.',checking='Checking your key\u{2026}',accepted
 ='Key verified.',rejected=
 [[This key could not be accepted. Check My keys for expiry or renewal. If it is already active on another installation, contact support.]]
@@ -14,235 +54,243 @@ messages={locked='Enter your ZeroH key to continue.',missing=
 storage=
 [[Saved access could not be read or updated. Check storage and try again.]],
 remembered='Your key is saved. Select Validate to check it.',closed=
-'This session has ended.'}local b=120000 local c=3000 local function d(e)return
-type(e)=='string'and#e==36 and e:lower():match(
+'This session has ended.'}local c=120000 local d=3000 local function e(f)return
+type(f)=='string'and#f==36 and f:lower():match(
 '^%x%x%x%x%x%x%x%x%-%x%x%x%x%-4%x%x%x%-[89ab]%x%x%x%-%x+$')~=nil end local 
-function e(f)if type(f)~='string'or#f>128 then return nil end local g=f:match(
-'^%s*(.-)%s*$')if#g~=64 or not g:match('^ZH%-%x+%-%x+$')then return nil end
-local h,i=g:match('^ZH%-(%x+)%-(%x+)$')if#h~=12 or#i~=48 then return nil end
-return g end local function f(g,h)if type(g)~='table'then return nil end for i,j
-in pairs(g)do if type(i)=='string'and i:lower()==h then return j end end end
-local function g(h,i,j)local k=f(i,'retry-after')if type(k)=='string'or type(k)
-=='number'then local l=tostring(k):match('^%s*(%d+)%s*$')if l then return j+
-tonumber(l)*1000 end if h.httpDate then local m,n=pcall(h.httpDate,k)if m and
-type(n)=='number'then return math.max(j,n)end end end return j+60000 end
-function a.new(h)return setmetatable({deps=h,status='locked',retryAt=0},a)end
-function a:_notify()if self.deps.onChange then pcall(self.deps.onChange,self:
-view())end end function a:_lock(h)local i=self.grant~=nil self.grant=nil self.
-status=h if i and self.deps.onLock then pcall(self.deps.onLock,h)end end
-function a:view()local h=self.deps.now()local i=self.grant local j=i and i.
-expiresAt and math.max(0,i.expiresAt-h)local k=i~=nil and(j==nil or j>0)local l=
-j==0 and'expired'or self.status return{status=l,message=a.messages[l],busy=self.
-busy==true,allowed=k,kind=k and i.kind or nil,remainingMs=j,retrySeconds=math.
-ceil(math.max(0,self.retryAt-h)/1000),hasRememberedKey=self.remembered~=nil,
-storageWarning=self.storageWarning==true}end function a:_load()if self.
-installationId then return end local h=self.deps.load()if h==nil then local i=
-self.deps.uuid()assert(d(i))self.deps.save({installationId=i})self.
-installationId=i return end assert(type(h)=='table'and d(h.installationId))self.
-installationId=h.installationId self.remembered=e(h.key)end function a:_request(
-h)local i,j=pcall(self.deps.post,a.endpoint,{key=h,installationId=self.
-installationId})local k=self.deps.now()if not i or type(j)~='table'or type(j.
-status)~='number'then return'offline',nil,k+c end if j.status==429 then return
-'rateLimit',nil,g(self.deps,j.headers,k)end if j.status==403 then return
-'rejected'end if j.status>=500 then return'offline',nil,k+c end if j.status==400
-or j.status==413 or j.status==415 then return'rejected'end if j.status~=200 then
-return'response',nil,k+c end local l=j.body if type(l)~='table'or l.valid~=true
-then return'response',nil,k+c end if l.kind=='lifetime'and l.expiresAt==nil and
-j.nullExpiry==true then return'accepted',{kind=l.kind}end local m=l.expiresAt if
-(l.kind~='free'and l.kind~='premium')or type(m)~='number'or m~=m or m==math.huge
-or m%1~=0 then return'response',nil,k+c end if m<=k then return'expired'end
-return'accepted',{kind=l.kind,expiresAt=m}end function a:_validate(h,i,j)if self
+function f(g)if type(g)~='string'or#g>128 then return nil end local h=g:match(
+'^%s*(.-)%s*$')if#h~=64 or not h:match('^ZH%-%x+%-%x+$')then return nil end
+local i,j=h:match('^ZH%-(%x+)%-(%x+)$')if#i~=12 or#j~=48 then return nil end
+return h end local function g(h,i)if type(h)~='table'then return nil end for j,k
+in pairs(h)do if type(j)=='string'and j:lower()==i then return k end end end
+local function h(i,j,k)local l=g(j,'retry-after')if type(l)=='string'or type(l)
+=='number'then local m=tostring(l):match('^%s*(%d+)%s*$')if m then return k+
+tonumber(m)*1000 end if i.httpDate then local n,o=pcall(i.httpDate,l)if n and
+type(o)=='number'then return math.max(k,o)end end end return k+60000 end
+function b.new(i)return setmetatable({deps=i,status='locked',retryAt=0},b)end
+function b:_notify()if self.deps.onChange then pcall(self.deps.onChange,self:
+view())end end function b:_lock(i)local j=self.grant~=nil self.grant=nil self.
+status=i if j and self.deps.onLock then pcall(self.deps.onLock,i)end end
+function b:view()local i=self.deps.now()local j=self.grant local k=j and j.
+expiresAt and math.max(0,j.expiresAt-i)local l=j~=nil and(k==nil or k>0)local m=
+k==0 and'expired'or self.status return{status=m,message=b.messages[m],busy=self.
+busy==true,allowed=l,kind=l and j.kind or nil,remainingMs=k,retrySeconds=math.
+ceil(math.max(0,self.retryAt-i)/1000),hasRememberedKey=self.remembered~=nil,
+storageWarning=self.storageWarning==true}end function b:_load()if self.
+installationId then return end local i=self.deps.load()if i==nil then local j=
+self.deps.uuid()assert(e(j))self.deps.save({installationId=j})self.
+installationId=j return end assert(type(i)=='table'and e(i.installationId))self.
+installationId=i.installationId self.remembered=f(i.key)end function b:_request(
+i)local j,k=pcall(self.deps.post,b.endpoint,{key=i,installationId=self.
+installationId})local l=self.deps.now()if not j or type(k)~='table'or type(k.
+status)~='number'then return'offline',nil,l+d end if k.status==429 then return
+'rateLimit',nil,h(self.deps,k.headers,l)end if k.status==403 then return
+'rejected'end if k.status>=500 then return'offline',nil,l+d end if k.status==400
+or k.status==413 or k.status==415 then return'rejected'end if k.status~=200 then
+return'response',nil,l+d end local m=k.body if type(m)~='table'or m.valid~=true
+then return'response',nil,l+d end if m.kind=='lifetime'and m.expiresAt==nil and
+k.nullExpiry==true then return'accepted',{kind=m.kind}end local n=m.expiresAt if
+(m.kind~='free'and m.kind~='premium')or type(n)~='number'or n~=n or n==math.huge
+or n%1~=0 then return'response',nil,l+d end if n<=l then return'expired'end
+return'accepted',{kind=m.kind,expiresAt=n}end function b:_validate(i,j,k)if self
 .closed or self.busy or self.deps.now()<self.retryAt then return false end self.
-busy=true self.status='checking'self:_notify()local k=pcall(function()self:
-_load()end)if self.closed then return false end local l=e(h)if h==nil or h==''
-then l=j and self.key or self.remembered or self.key end local m,n,o='storage',
-nil,nil if k then if l then if self.key~=l then self:_lock('checking')end m,n,o=
-self:_request(l)else m='missing'end end if self.closed then return false end
-self.retryAt=o or 0 self.key=l if n then self.status=m self.grant=n self.
-nextCheck=self.deps.now()+b else self.nextCheck=j and o and not self.usedRetry
-and math.max(o,self.deps.now()+c)or nil self:_lock(m)end if not j and k then
-local p=self.remembered if i==false then p=nil end if i==true and n then p=l end
-if p~=self.remembered then local q=pcall(self.deps.save,{installationId=self.
-installationId,key=p})self.storageWarning=not q if q then self.remembered=p end
+busy=true self.status='checking'self:_notify()local l=pcall(function()self:
+_load()end)if self.closed then return false end local m=f(i)if i==nil or i==''
+then m=k and self.key or self.remembered or self.key end local n,o,p='storage',
+nil,nil if l then if m then if self.key~=m then self:_lock('checking')end n,o,p=
+self:_request(m)else n='missing'end end if self.closed then return false end
+self.retryAt=p or 0 self.key=m if o then self.status=n self.grant=o self.
+nextCheck=self.deps.now()+c else self.nextCheck=k and p and not self.usedRetry
+and math.max(p,self.deps.now()+d)or nil self:_lock(n)end if not k and l then
+local q=self.remembered if j==false then q=nil end if j==true and o then q=m end
+if q~=self.remembered then local r=pcall(self.deps.save,{installationId=self.
+installationId,key=q})self.storageWarning=not r if r then self.remembered=q end
 end end self.busy=false if self.closed then return false end self:_notify()
-return self:view().allowed end function a:validate(h,i)if self.closed or self.
+return self:view().allowed end function b:validate(i,j)if self.closed or self.
 busy or self.deps.now()<self.retryAt then return false end self.usedRetry=false
-return self:_validate(h,i,false)end function a:restore()if self.closed or self.
-busy or self.grant then return false end self.busy=true local h=pcall(function()
+return self:_validate(i,j,false)end function b:restore()if self.closed or self.
+busy or self.grant then return false end self.busy=true local i=pcall(function()
 self:_load()end)self.busy=false if self.closed then return false end self.status
-=not h and'storage'or self.remembered and'remembered'or'locked'self:_notify()
-return h end function a:authorizeExecution()if self.busy or self.deps.now()<self
+=not i and'storage'or self.remembered and'remembered'or'locked'self:_notify()
+return i end function b:authorizeExecution()if self.busy or self.deps.now()<self
 .retryAt or not self:view().allowed then return false end self.usedRetry=false
-return self:_validate(self.key,nil,true)end function a:tick()if self.closed then
-return end local h=self.deps.now()if self.grant and self.grant.expiresAt and
-self.grant.expiresAt<=h then self:_lock('expired')self.nextCheck=nil self:
-_notify()end if self.nextCheck and self.nextCheck<=h and not self.busy then self
-.usedRetry=self.grant==nil self:_validate(self.key,nil,true)end end function a:
+return self:_validate(self.key,nil,true)end function b:tick()if self.closed then
+return end local i=self.deps.now()if self.grant and self.grant.expiresAt and
+self.grant.expiresAt<=i then self:_lock('expired')self.nextCheck=nil self:
+_notify()end if self.nextCheck and self.nextCheck<=i and not self.busy then self
+.usedRetry=self.grant==nil self:_validate(self.key,nil,true)end end function b:
 close()if self.closed then return end self.closed=true self.busy=false self.key=
 nil self.remembered=nil self.nextCheck=nil self:_lock('closed')self:_notify()end
-return a end)()local b=game:GetService('HttpService')local c=game:GetService(
-'Players')local d=getgenv()if d.ZeroHAccessSession then d.ZeroHAccessSession:
-Destroy()end local e=c.LocalPlayer:WaitForChild('PlayerGui'):FindFirstChild(
-'ZerohScriptHub')if e then local f=e:FindFirstChild('Cleanup connected tools')if
-f then pcall(function()f:Invoke()end)end e:Destroy()end local f={}local g=
-'ZeroH-access-v1.json'local h=Instance.new('ScreenGui')h.Name='ZeroHKeyAccess'h.
-ResetOnSpawn=false h.DisplayOrder=110 h.ZIndexBehavior=Enum.ZIndexBehavior.
-Sibling h.Parent=c.LocalPlayer:WaitForChild('PlayerGui')local i=game:GetService(
-'TweenService')local j={'#211A30','#29233B','#4C3D61','#FFF4FB','#C5B9D6',
-'#FFB3D5'}local k={Aurora={'#211F38','#252A40','#434963','#F4F2FF','#B8C0DB',
+return b end)()local c=game:GetService('HttpService')local d=game:GetService(
+'Players')local e=getgenv()if e.ZeroHAccessSession then e.ZeroHAccessSession:
+Destroy()end local f=d.LocalPlayer:WaitForChild('PlayerGui'):FindFirstChild(
+'ZerohScriptHub')if f then local g=f:FindFirstChild('Cleanup connected tools')if
+g then pcall(function()g:Invoke()end)end f:Destroy()end local g={}local h=
+'ZeroH-access-v1.json'local i=Instance.new('ScreenGui')i.Name='ZeroHKeyAccess'i.
+ResetOnSpawn=false i.DisplayOrder=110 i.ZIndexBehavior=Enum.ZIndexBehavior.
+Sibling i.Parent=d.LocalPlayer:WaitForChild('PlayerGui')local j=game:GetService(
+'TweenService')local k={'#211A30','#29233B','#4C3D61','#FFF4FB','#C5B9D6',
+'#FFB3D5'}local l={Aurora={'#211F38','#252A40','#434963','#F4F2FF','#B8C0DB',
 '#C8B7FF'},Green={'#19251F','#202E25','#3D5343','#EFF8EC','#B7C9B9','#B6E889'},
 Black={'#141416','#1C1D21','#373940','#F3F4F6','#B4B7C1','#E0E3EA'}}pcall(
-function()local l=b:JSONDecode(readfile('ZeroH-settings-'..tostring(c.
-LocalPlayer.UserId)..'.json'))local m=l.hub and l.hub.themeName j=k[m]or j end)
-local l={}for m,n in ipairs(j)do local o=Color3.fromHex(n)local function p(q)
-return q<=0.04045 and q/12.92 or((q+0.055)/1.055)^2.4 end l[m]=Color3.new(p(o.R)
-,p(o.G),p(o.B))end local function m(n,o,p)local q=Instance.new(n)for r,s in
-pairs(p)do q[r]=s end q.Parent=o return q end local function n(o,p)m('UICorner',
-o,{CornerRadius=UDim.new(0,p)})end local o=m('Frame',h,{Name='ZeroH Key Screen',
-Size=UDim2.fromOffset(520,500),AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.
-fromScale(0.5,0.5),BackgroundColor3=l[1],BorderSizePixel=0,Active=true,ZIndex=50
-})n(o,22)o.ClipsDescendants=true m('UIStroke',o,{Color=l[3],Transparency=0.15})
-m('UIGradient',o,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(0.75,0.75
-,0.75)),Rotation=105})local p=m('UIScale',o,{Scale=1})local function q()local r=
-o.Parent.AbsoluteSize p.Scale=math.min(1,math.max(0.4,(r.X-28)/520),math.max(0.4
-,(r.Y-28)/500))end h:GetPropertyChangedSignal('AbsoluteSize'):Connect(q)task.
-defer(q)local function r(s,t,u,v,w,x)return m('TextLabel',o,{Name=s,Text=t,
-Position=UDim2.fromOffset(30,u),Size=UDim2.new(1,-60,0,v),BackgroundTransparency
-=1,TextColor3=x or l[4],TextSize=w,FontFace=Font.fromEnum(Enum.Font.GothamMedium
-),TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Center})end local s=m(
-'Frame',o,{Name='Sunset atmosphere',Position=UDim2.fromOffset(0,0),Size=UDim2.
-new(1,0,0,205),BackgroundColor3=l[6],BackgroundTransparency=0.88,BorderSizePixel
-=0})m('UIGradient',s,{Transparency=NumberSequence.new({NumberSequenceKeypoint.
-new(0,0.1),NumberSequenceKeypoint.new(1,1)}),Rotation=90})for t=1,3 do local u=
-m('Frame',s,{Name='Halo '..t,Size=UDim2.fromOffset(190+t*80,190+t*80),
+function()local m=c:JSONDecode(readfile('ZeroH-settings-'..tostring(d.
+LocalPlayer.UserId)..'.json'))local n=m.hub and m.hub.themeName k=l[n]or k end)
+local m={}for n,o in ipairs(k)do local p=Color3.fromHex(o)local function q(r)
+return r<=0.04045 and r/12.92 or((r+0.055)/1.055)^2.4 end m[n]=Color3.new(q(p.R)
+,q(p.G),q(p.B))end local function n(o,p,q)local r=Instance.new(o)for s,t in
+pairs(q)do r[s]=t end r.Parent=p return r end local function o(p,q)n('UICorner',
+p,{CornerRadius=UDim.new(0,q)})end local p=n('Frame',i,{Name='Key safe area',
+Size=UDim2.fromScale(1,1),BackgroundTransparency=1})local q=n('ScrollingFrame',p
+,{CanvasSize=UDim2.fromOffset(0,500),ScrollBarThickness=4,ScrollingDirection=
+Enum.ScrollingDirection.Y,Name='ZeroH Key Screen',Size=UDim2.fromOffset(520,500)
+,AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),
+BackgroundColor3=m[1],BorderSizePixel=0,Active=true,ZIndex=50})o(q,22)q.
+ClipsDescendants=true n('UIStroke',q,{Color=m[3],Transparency=0.15})n(
+'UIGradient',q,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(0.75,0.75,
+0.75)),Rotation=105})local r=n('UIScale',q,{Scale=1})local function s()local t=q
+.Parent.AbsoluteSize r.Scale=1 q.Size=UDim2.fromOffset(math.min(520,math.max(220
+,t.X-28)),math.min(500,math.max(160,t.Y-28)))end local t=n('Frame',q,{Name=
+'Drag key access',BackgroundTransparency=1,Size=UDim2.new(1,0,0,180),ZIndex=65,
+Active=true})local u=a.bind({target=q,handle=t,input=game:GetService(
+'UserInputService')})i:GetPropertyChangedSignal('AbsoluteSize'):Connect(s)task.
+defer(s)local function v(w,x,y,z,A,B)return n('TextLabel',q,{Name=w,Text=x,
+Position=UDim2.fromOffset(30,y),Size=UDim2.new(1,-60,0,z),BackgroundTransparency
+=1,TextColor3=B or m[4],TextSize=A,FontFace=Font.fromEnum(Enum.Font.GothamMedium
+),TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Center})end local w=n(
+'Frame',q,{Name='Sunset atmosphere',Position=UDim2.fromOffset(0,0),Size=UDim2.
+new(1,0,0,205),BackgroundColor3=m[6],BackgroundTransparency=0.88,BorderSizePixel
+=0})n('UIGradient',w,{Transparency=NumberSequence.new({NumberSequenceKeypoint.
+new(0,0.1),NumberSequenceKeypoint.new(1,1)}),Rotation=90})for x=1,3 do local y=
+n('Frame',w,{Name='Halo '..x,Size=UDim2.fromOffset(190+x*80,190+x*80),
 AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0.5,0,0,106),
-BackgroundTransparency=1})n(u,250)m('UIStroke',u,{Color=l[6],Thickness=1,
-Transparency=0.86+t*0.03})end for t=1,5 do m('Frame',s,{Name='Horizon line '..t,
-Position=UDim2.new(0,0,0,150+t*9),Size=UDim2.new(1,0,0,1),BackgroundColor3=l[6],
-BackgroundTransparency=0.92,BorderSizePixel=0})end r('Brand','ZEROH  /  ACCESS',
-22,20,11,l[5])local t=
+BackgroundTransparency=1})o(y,250)n('UIStroke',y,{Color=m[6],Thickness=1,
+Transparency=0.86+x*0.03})end for x=1,5 do n('Frame',w,{Name='Horizon line '..x,
+Position=UDim2.new(0,0,0,150+x*9),Size=UDim2.new(1,0,0,1),BackgroundColor3=m[6],
+BackgroundTransparency=0.92,BorderSizePixel=0})end v('Brand','ZEROH  /  ACCESS',
+22,20,11,m[5])local x=
 [[iVBORw0KGgoAAAANSUhEUgAAAPQAAACmCAYAAADtaaICAABIr0lEQVR4nO2dB3xUVfbHz6QnkEIPPSI2iqKirv5XF7uuUhTXXsCGWMGKXYqK2MCGBRXsHbCCDcuuq+uuwoprQxGQXkIInZD8v+fc95JJZoAEkskkn/edc3+/c29mkpc398579703MyEJCAioNwQDOiCgHhEM6ICAekQwoAMC6hHBgA4IqEcEAzogoB4RDOiAgHpEMKADAuoRwYAOCKhHBAM6IKAeEQzogIB6RDCgAwLqEcGADgioRwQDOiCgHhEM6ICAekQwoAMC6hHBgA4IqEcEAzogoB4RDOiAgHpEMKADAuoRwYAOCKhHBAM6IKAeUSMDunVO134lJXJ/SUlJDtWAOCMUCq1MCJWc8MfKmZ9IJait57Oqy1mT1JV1UCMDulV213z9x88443RqAfHG88+/YB1lQcF3jahuE//5/OvBsX0+3/28astZk9SVdVDtA7pVTtc+JcUlE+8ffY/06nO0JCTTGBA3rFy2TgYOuEy++upfBXSSbW5tdMtUXFzy9LXn3StHHnqUJKXSqJRQwMwEfFfICUdp4mBLh1A8LDXxIF+5fJ2MePQK+e/PX1ZqOWsSv09fc849cnB3+rQ3alhMTzzCcvsfFd8VcqIMKoRDEx6kZpCsL1ond40fJDOqsA68Ras+WmV1nZTRIL33+++/J3mdG9MSEC8UF4v88O8/5KijjpUEkTHzV80cRPNW0eezYYPM3o/e+rbssp+3kaCzEU4ohCeYuhYFJ5xQCCcUwhPA7XEKXkyZ9d1iOe+WIyq9nDWJroO0tPTej970njRv2rjcshJOKIQnmLoWBSecUAgnFB3C/n3ZA1AjISgF65bKecOqtg6qdUDn5XTL2VBclN+rZ08Zee+tkt3Mezmv1r8SUCXoGD4b14rcPeJheWTso5KQkLT3/JXTp9O8RXg+83g+Zx914Eky+OLrpHHrNPt9IX0+cSsKTjhICE88/BwnPPEM2VyE4ZorGwpFxr/0uDz/7oOVWs6ahHVgfbpH955y6Wm3SkZGqi1ragY/9KDqhEKUoRUtCk4Y+ngnpWa+diXCvTSXxJBM/fJFGTdxZJXWgT411UbLnD0HsRm4/6WXnpODDtuzdHfbOkBArWCdw+O3mUvl9NPPkblzf9+8dmP+W4mh0OCV6xf9LlugVVaX23j4rQ/dOFH2/nNHSeL5pK5bDIdWfMgJTzwzwdS1hKN1CiFFmxDw7zfn56Vy05gL5feFP1ZqOWsSv0+PGvS8dOq4Z2lfTm2AsKwGTjhICCdawijhHyRILBwk1kayhgFtOVKwYbmMHH+5zJo3s3jNhuVvVnYdeItXPbTM6vJ9+3btOj373FPSoUtzWgLihc0Mmo/f/Zf0738+c7NC2bR5vT75K+koe2+po7TK7jJv57ad2wwf/LDs1LUJHY1GCuEJpq5FwQknFMITTF2LgltdwQknFB3c0//zvVx1z6myYfMa2Vi0dpvLWZNon27dLK/T7ZeNl2aNm+gi2nJqITwBPNr/ZG2IZyaEUW6Ak2AkFP7hxavmyOWj+sjGzWtlQ9EabarUOuB+1UPrnG7diouLvr144AC5+oZLJDlslySg9lk6f7UMufpWef/9D2T1xuV0ICbUQAeYXLhhcR/ScvgHgi4+9RY5+W9/k7RM19dMKIQTCuEJ4PRNB044oRCeAB7tfgXLN8iDT98uH341UdZsXMF8ejM/2PJy1iR+nz7l6IvljL8OZNeXRpaRcEIhPMHUtYDmOki1TiAMWBItKp6ZEFbXhJDNslHe+OwJeeOjJ6u8DrhP9ZCb3eWpUIn0nzrlHdl937YS0n8+IG6Y/3OBHHjgwVJUvEHWbVpFi4MOsJJO4h3tKqNldufXEhOS+z49/GPZZV/vx3Q27XAGTjihEJ5g6loUnHBCITzB1LUoOCF//JovF484XvILl7GcBbQ4trScNYnfpx+96V1p3bytW0AFt2VXcMLEtblBieFeDqU5hSBHNSiouRaVNcX5cuMj58iiZXMY0Pk0OiqzDrhP9dAyq/Py7vvu2/iRx8ZIbl42LQHxQtF6kacfe1mGD7/dBklR8UZay1i9YXG5fuAfCPrzPsfIlRfewvPpb54xdS0KTjihEJ5g6loUnHBCIZxQCE9ENm1gWvDphzLyycGl04JwKi5nTdMyu8vazjt3Tx/S/37JaZDjFtMEcPsfwRwhtBnxcgpqrkWFMHRAEyQa3HCMDWFIfl8+U2548OztWgdb/WFl8XfPhg+7Tc4470RJTKExIG74/cclcvFFl8vM72fSIZbTUgYdIGI3rvRA0FXPyQEH7yXJPJ/0NU8wdS0KbnUFJ5xQCE8A39b9li9ZI3c+eo1888NnUrhhGY1lRFvOmsTv05eeOlyO/FMfYUtty0g4oTAM3f9EsQFKqkJKUbFA+BmJFtRci4pnJoRI8mYZ9+YI+fQ/b5WbGimVWQfcZ8fJzer8ZnJics+//+MTablzJi0B8ULxZpH/fvWr9O59YukBlnBCiYknFK5dMIm0FJ7PX9o036njyKuflg6dm9ICdDbCCYXwBHDrjApOOKEQnmDqWhSccEIhZO6spdL/lsPYgyg/LVBCoVD/wvWLxkuMYMoxLSUptce4Wz+SnIyyrbP7Hxh8zkwIK6hzig5ojITQHFfUte7aaSBR16JSlLxGLrnrOClcm886KKCxjMqsgx0e0P7u2dFHHyV33nWrNG7VkNaAeGF1/kYZeuNIefW115mPlR1gUXjyC3jFzyEtxT8QdMZxl8m5Z14oqZk0amdTcMIJhfAEU9ei4IQTCuGEQngCuD0ONrFn+do7z8u4N0bK2k35srmYk9Me0ZazJvH79MH7HCsXnXizNEzPtOUMH4gMQxXLVTwzIayuCWFFRU1Ffw9hlOaUxOQEmf77J3LPM1exu72K3W3mIB6VXQfcb8fwLw186qknpMdR+5eeew6ID+b9vEKOO763rMgvf5DJYwxzskF4KS2zu75ADzvtqWEfSce9mtuRXb/DGTjhhEI4oRCeAG6PU3DCCYXwBHC93x9zl8jQRy6R3+b/L3JaEApNYMvUT2KE36fvvOwZ2b1dN1rcMqoQRvhAJCvLrSBghhD6I8TLKSqemRAiaRvlwVeujz7lqOQ62OEBnZvV5bdWubk7vfLqC9JmV85VBsQNxZzTffPVD2XwYH3FjzzAkhQK7RR+XtO2TCVF8/fZ/eCMGy8ZJc3bNaSz8QMK4Qng1gEVnHBCITzB1LUoOOGEQnjCaRo2xj/9OEsuv+uE0nPP4SQlJe29cs386aQxQft0bpM2O91x6QRp1KAZy+kGnBbUXIsKQQuQELgGNxzDvRzUtW7tVkc1tHCT9DVy3tDoUw5G9KGr1y/6RLbBDg1oOoBdGnjeef1l0NUDpWEj71LPgLhg8bwCGXTZNfLll19GvOLDDLbO3fBS/C3TDRc8IEcccagk83TSzZxQCE8wdS0KTjihEJ5g6loU3OoKTpisLtggj740SqZ+8UrktCAUmsOWKU9ihN+n+x5xgZxx9GVSspmhxjKWDj7uU5pTUHMtKgQtQEJYQZ1T9LGEUZpTktMT5bOZb8i4iXdETjmqsA52aEDnZnceGSoJXff225Ol0955YdcEBtQ2+kaM32YukKOOPpYt8zq20KtpLYNO0p9OMl7CaJnV5etGWU27j7n+Ncnb3dvborMRTiiEJ5i6FgW3uoITTiiEJ4BXvN/C+cvlipF9ZVnBQrZM5acFCQkJg1etWziaNCZwqmosC3XRw9e/Tf9uY+vRlhdRUwkfiGRluRZuFhQVQquIl1NQcy0qZqlr5J7nBslPc2dETDlgDC++g/BtskMDmnPPS7t06dL0sScelpZ5jWgJiBc2bwjJ/XfpGzEei3zF5wBLYnp63sqVv6+kavhbphMOP1fOPWWgZDVNo5fxAwWn3zlwwgmF8ATwytzP7qMFdHf786+myR3jLudFZ9vTgpqGPr189532bnxD/wclLTGT5WTAsaxaUHMtKp6ZELgGNxzDyUlVSCkIqFmuQUlIFFmbsEQuH9Ur6pmIqkw5eG63jzY5XXpsLpZpN990g5x9/imSkMKSBcQNf/yyTM44s5++EYPd2HxaymDrPIGtcz8Jo3VWl9FsjK545Ka3ZI8989gy0tlod4Kpa1FwwgmF8ART16LghBMK4YRCmKxcuVruffoG+dfMjznvuoLHsxQedM7JHNntQxoT/HPPA0++RQ7b+0QpLmJAsow2+EDNcg0Kaq5FxTMTwuqaEDhBgpEQmuNKWsNkeevLx+W1Dx/nuSo/5YAZbJ274ZWCdbZ9cJ7uNSkJ9f3882nSaie2ztv9mwKqGz33/PeP/l3ujRjliHKAhS3T0k4d9m16yyUPSG77bHocjRTCE0xdi4ITTiiEEwrhCeD2OAUnnFBK6DNLFq6Us2+KvCRV4YWnPy884yVGcP79zcSExJ5P3/aJpEpDW24tKmoq4QOxNKcQ5KgGRcUzE8LqmhBWVNRCDVbL0HHnyfwlsxnQ+bSUUdUpB6u06rB7xnm6TYsO7dEj9e7775Sc5sE7MeKJ/CVr5Mbrbot4I4bCIJnDIMmTMPwt02WnD5dex/ZxB8O0pyk44YRCeAJ4Ze5n99Gi4ITJZo7CT/74JXn8tchLUumYEdOCmsT16aL8A/c6Ui464VZJFvo0C07ooiJeTlHxzIQwdEATJBrccMxcf6aoWe5CkpJDsnzjLLn+obOiH+Gv4pSD9VZ1/KOhDz44Ro7u9RcJMQcIiB+Wzi2Ugw6KvtWL9orPwbD3U1PTj3zi1qnSdmf2thR6m/Y7AyecUAhPMHUtCk44oRCeYOpaFFzrS5ctl2GPXSq/zP1vxIEgXngm8MLTT2KE36dvG/C47Nq6u5TY7rYWfgjqWrdlp05FwwpqrkWFoAVICFyDG47hXg564c7zH42SaV9Pjnzx5fWuqlMOHlN1crM6fdm4UZMD3n5rkjRvn01LQLxQvCkkzz39yhbfiFHxFZ8tkx0MO3S/XjKo/y2S2Vg3z/wArNNpUXDCCYVwQiE8Adwep+CEEwrhCdBvf53zm1w6snfUA0GM6IhpQU2i556b5bTYaeRlL0qaZNn/oAV1TrGBSKpiOW65mlY0KKi5FhWCFiAhrKDmaU02yuD7+sjK1ZEX/vCi1p8XtfFSBao8oP0O8LeT+spNt10n6dkptAbEC/N/WyaXXlz1N2Lcc/VL0q1bZ7bg2tVAhUJ4Arh2QgMnnFAITwDf1v3WrlsvL7w9Vt74+CnmjSvKHQiiI8+hI+dJjPD7dJ9D+0vfQy5k65zMMjLg+BlmQlhBzbWoqKnogCZINLjhmDk1FZergFoq555nrfhS7p4Q+e4ynqvtmnLwuKrBebrrWbg7Jk16TfbotrME73uOH7ST/PjtbOndp/JvxGB3e3H7Vrs2H3bpo9KmfTNagN9DOKEQnmDqWhSccEIhPMHUtSg44YRCyJKly+Sa+0+Vxfl/yNqNK2kJIxQaytb5NokR/vUUD1wzSRqlteboNsvIP6DLqUJKQcAMIayg5lpUPDMhrKDOKfp7MBIGdKNiefLtW+Tr7z+JuPCHF7UJvKj1kypS9QHN0dBdd9m16RNPPsrR0Ma0sBvHxL4+UrSJtV6HWF+4SUbcdlel34jhn3q8oO8Q6XvcGZKkO1v+v4wTTiiEJ5i6FgW3uoITTiiEJ4D799Oj8N/88E+5deyFEVsmpeK0oKbRPt2xXdemQ85+QJKKvKPbtGtC4AQJRkJojivqWnftNJCoa1HxzISwuiWQ3bpE+t/2F6ZFkcc6or34Vgae58rjvxPniisul4svP5c17xYsGNDxweI5K+X4nlV/I8aE2z+TVu0aWWewvqZFwa2u4IQTCuEJ4JW5n92HUrhmtTzw4i3yzxnvcyBoBe1MqH1CoU/ZOveQGFH6onbCjfKXPdmzWcerDQvKYqqZEFbXhLCioqaiA5owSnMKQY5qWEFArUFmsvxn3jvy+Osj7LkKP9bB1nkOW+c82Q70Oaw0/rnnjz/+gHPPTav46ICapGRzSKZM/kgGX1mlN2Is+FOXw9OvPHe4NGqSyS/hBxTCE8C1Axo44YRCeIKpa1FwwgmF8ATDVxTkS/9bD7VTNBFbpu04ELQj+H16/G2fyuY17uo4hqQtJ2YePhBVCP0R4uUU1FyLCkELkBC4BjcckwbNimX0q4Plh9nfRBzrgIgX38pSpSHJrsm6gw48KO3Bh0ZLRhb/fD0klBS2tahDLJ6XL6eefLosXLQwYj4GM+gg3fBS/NM0Qy9+XA7Y90BJ5NQj/cwJhfAEU9ei4IQTCuGEQngCuD1OwQkTbXvvi9dk7CtDeeGJfM/v9hwI2l7sRa1406L9uxyWOqDPMClZl2zLRyBlg4+sLCfBSAgrKhYIPyPRgpprUSFoAZJQYkhSmqySy0b15P+PvM6+Kpd6VoR1WHkY0OyPhBLq63dWDRhwgTRrk8O/SKUOsXzhSrl31GiZOGkynSNy6xxtq8fBsB+bN2m9212DnpHWbZrTAvQ4wgmFcEIhPAGcfunACScUwhPAK95v1ZoCGTHu0qhbJpZzAsvZT2KE/6I2pP8Dslvun2TTen0x9wYfRcUzE8IK6pyiAxojITTHLVfTioYWbhqKnhr8eOYEeeWDRyOOdUDEi29VqHTXzWnQupsUJ3ybnpxFrdIPqzOMGDFMju11pGQ05DxsHWLd6vXy/rufyJAhNzAPi3JwJcpWzz8WcvLRA+ScEy6NPBhGMXDCCYXwBFPXouCEEwrhCaauRcHnLZsjl9xxPC86kVum7T0QtL3kZnf6rlHDZl3uHfyaFK1ij5Pl04HnL7M6NRXLVTwzIayg5lpUPDMhDOcm0jC3SO4Yf6HMXfwLAzqfljKiXfhTFXi+K0dmWu54XnHOIa03JCemSVpSphx//HFy3fVXS5PcbFrrDnosae6sBXLsscfzKl8kazm4Uu4AE0Tb6nHq0d4i+OjN78pO7dvSwu+iOMHUtSg44YRCeIKpa1Fwqys44YRCmBTT255/70F57YPINyGwnHNYzjyJEexu27nnow46WU7+yxVStCaki+j+B4Qw6PMUTQgSjISwgoAZQlhBPSczL6unpCXKutR5csNDZ1TLpZ4VYRVXjszUFvksUw5pvSAxIUkyknOkWdNm8vrEV6VJq2xa6xbLFxTImWecLXPnzmUwr5Twt0iWEoq84ooBvWbPXQ7IuOGCB6Vhg3RagCeX8MRZEvNqg4rfIS3HTCiEJ4BHu5+1IctXL6UjnyMLl0W+AwzGsKs5CI8J/rnn+658QxqWtJSiIhaSZSSsqHhmQlhdEwInSDASQnNccW7i5YBzD8lqligT/zlGPvjyDY7wl7/Uk+fqU56rHrIDVGpAs3XuxwI/TVovCIUSGMzZkhBKkslvTpSOu7dnX4cf1CEK89favPnVV1+L+kqvbGmrx/xZR37icQdv+VjIYfv3kV132oN1REUpISgGTjihEJ5g6lpAc/oNwtaZ+s/zpsv1D0b/vOkd3TJVFY4HLd2p9R5Nrz3rASkubEALi8myEiQW5KgGRcUzE8LqmhCGc8SFUdoGmjfJE7l6zEmyYtUipkflTy3yfPXn+RovO4D/dG0Vts6TWJbepPWC9ORMSUpIk6FDb5Vjeh4t6Q10ElmHKE6Q99/5UK6++lrmzRsjOoZPtPlYTlpunoSSZ2/tWEhqSpo8fsv70jSnkeuKJpi6FgUnnFAIE7sPiTlFBwUhazeulscnjZDPv3kvcsu0gweCqop/DKF/r+vkz3v0lXWFG1keXVZ+iBCGv+z2f+gNx8ypqVjuoKU0p2Z5+TZ93/Oi9d/IXROuiP6ilp7eKPxYx/YQ/RmtQMPUFmGLVbfx583HHnuMDLnhWslu0pDWOgTPxPJFK+Xww48iLbZd1wqDo5RoWz2ey9HYFZQIdM+lYUoT+fPex8jFJ98iWQ0z7e8RTiiEJ4D7HdYcIbQZ8XIKKms4RXXBsCNk7YZCXoBW0VZGdWyZqoJ/7nnczR/J+uWpUqyrjwUlrKDmWlQIWoCEMJybeLnvJl4OOI8iEcluEZJnP7xdvvzuQ17Uyl9QwzqYwDroJztIpQY0W+iVLFI2aZ3Gnzc3atSEXe3XpWGjDFrrFgXLCuX88wbIr7/+yry5/EcLhcMTO7mwwhsxFJ7LfJ7LHNII/Be7Oy4bL1077kuLBw8gnFAIJxTtrNZ5KerUVFyuorDf/un0yfLQS7ewZSp/7lmpji1TVWB3e90+exySdlHvEbIun7kWi6nLSpBYkKMaFNRzMvOyuuJyxIURra3lrkly/nC9oGZd5ItaNR3h53nfNnSCSSxUb9I6TYOURvStJOadL8tOu7ZnRfNf1SHWFa6XR8c+Li88/+IW580KT2pBYlJSj4oXJ2RmtOpTsnnzRNKoZKRwkDCntdx71cvSNLup65RaFJwwce1u7WEmhNU1IXCCBJN1mwvl7mevlJmz/hU3556vOfs+6dD4QNmwZhPLqcvKDxE1FVt2XHFu4uWAcw8S3BmJBqJghKG/K7NRqvxv6Yfy2GtDI17U9PnixTeHdIfhd20bnXdtLimZzgJmU62TpCU1ZAuULkOuu1Z6nnCcJKUm0Vp3SAwlyt8/+UIGDbpyq/NmhUHSn0EyXiqwtRfmBH5/g5TGcjSncc7rc42kJafREy08wXDtnFp3ZmK5imcmhNX1ZNCKdYtk4B1/pRPX/rlnts5/z2yQ/X+jr3xTVi1MsOVUIVhSICEM52V1xeWIC6O0DVwOOI8kwbFGbUQemXSdfP/r1xEvajCGYwiD8B2mUgNa8Qb1aNIeLF82XmdITkxlQGfJwQf/WYYNH8rBibp18YiyvnCDHHro4bKteTODeQKDuZ9EgfkzT110UpIyJDWxgYy+5g3p0HIX/g4g2hlVPDMhDB3cBIkFOaphBQH9epfXP3lMXn5/bMQUgWWdw7LmSYzwzz0fccAJctLBV8qaFaxDFlOXlTB8JyvLcWokuDNDH2dghBGtLZG9+uz2RXLJyGOivqjtyKWeFan0gK6r6JO4sWTzt1lZmTmTJk2UlIxkWusWG9dtkosHXio//PBDxKCowAzmoz22NB9lC72SThb1xbhhahNp33I3uW3AY9Iksxkdkw5pYoHQpUm0oOZaVAhagITANbjh64sL5JZHz5V5S2bZC1EFqm3LVBk4/27v5ddPJUnf1EY2rd9sy6g4R1wYpW3gcsD5z0hwZyQaiIIRJn5bTtN0+eLXF+WlqQ9HPH/V/aJW7wd0q+wu37Liu7300ovSJq+NFG9hyxavJJSEZNxj42T8hGeifmhBONt6pWdAT6KL9SYthztY2EhOO/ZSOfmICzktRiN31AGNkRBWVCzKcgpqrkWFoIVlZ8s0d/kPMuTBM6PO+be1vNUNu9tL2+Xu0nTI2Y/ImsUptpAEuGX2cTniwojWpgmPVNFwkFibghHSpH2xjHruEvl94Y8RL2rRTi3uCPV6QPufNX3N1VfJ8b2OkxKOttYlkpOSZOb0mTLgooGyuWQT53JX0hqdynQMb9o0nU6WTbUU//jC4zdPlWZZLaWkmC7JnbSg5lpU1FR0QBMkFuSohhZuGvpdx0++NUI++Xfkdx3DDLbO3fCY4J97Pu2YS+Uvu58hq1a4c8C6vIpzEy8H3P4XiNamRhj2/ysY4aAtJT1Rkhovl2vGnBz9RS3KqcUdoW718CrgfzTtQQcdKMNHDJNQEpuLOkZKKFn+fPAhZCUMiPLnLcPhSZzMUdI+pNvEG9SjSXvQ8bJx293u3KG7XNdvDOehs/g7/EUVMEMIK6i5FhXPTAhcgxtenLJGLh75V1m3vnwnrk0eu/F9WTU/RYo3s4Cgy4n6YURr04T/igR3RqKBKBhhEt6Wk5ss7347Vt6P8r1d7G/v8KWeFaEv1D/8eXODBg1y3n77TSnawkCIZ0qKNss1V18r02fMsCPaemQ7GjoHS0xL67alefO28F/49NsijujeV4qL6IUa9FqMhLCCgJrlGhTUXIuKZ/YpNgtX/ybTvp5ES3zQunme7JV3GLvbiSwnCwm6rAbut6kRhv2vCkY4aLMcIRxhbYoZbbm7JcoND58qS1cusOcxHJ67/syfx0s1Ui8HtD9vfv6FZyW3VWsp0i9QqkOksKv9wrMvyBPjxu3wvHlb6LdFhCTUc8LwzyU9IdM6IVHaIQkrKmoq2skJQ13r1m51VIOSlqEDx+UGTiCmnpmYEV4bkFhq4pkJxs8Uz0gsACUUZyjho/fPX7qOzOUG7v2lqG1qhElEm8KDLEcIh9eW0TBZCpN+ltufuogj2zVzqWdF6t2A9ufNV145SI7963Fs2cJ2ceoAyUnJMue33+S88y+Q6pg3bw32ZHI4jbN4/y6Hplx28gh28TO0L1IQMEMI66CaEFZQcy0qhKGPJUg0uOGYuf5MMUMI/RHi5RTUXIsKQQuQELgGNxwzL/d7De/nHi6v2OZVMMKI1kZjaU7qIPFTTQgksq1x6wR59e93yxfTp0ZMmRh4lZ4mVQV+b/3B33084ID9Zfjw4bwilq3AukJGeqocc9QxsmHjhohOEA5P3A53CP+qqSH9x8g+HQ+Rzf7utt5wzJyaistNLBB+QqIFNdeiQkhms0SX0+QEU6dYK6Fom/1eMNXchWFVihOMojnhMDfxFPcTKM3NS2TZfPdmDAPnN5EARhj+8mgD4aDNcoRwhLUpZl7bTnumy4A7jpD1G1ezu10zl3pWhH5RP2BrY/PmtLS0nPfee0cK17hdq7pEWkqy3HDDDfL11/+mA9TcvNlHvwElq0HOAQ9e+5aklHi727RjJoQV1DlFOzpGQmiOW66mFQ0Kau/9tdwrBLjHaEEtFH2spSaYOoUgVwXM7kUortlayvArOGH49/NZ+gfrlar/SPdzwP02NcIkss3Uyy0AdWGS3ThVZq/+XB55NfL6dQZdAS/GOaTVDr+7fuDPm595ZoI0a96CLdwmWusOqakpMuXdd2XMmDE8+ZFXE5UjyocWVBVeAHV3O//Q/XrLeT1vkFBRkvVT67waFBXPTAgrqLkWFTUVHXgEiQY3HDOnpmK5imcmhBXUXIuKZyaE4dzEy3038XLAeRQJYIShy2hghIM2yxHCEdammPltCgmBmHq5BVIizfIS5cn3bpLvfvkq4kMbeUGewMGwflID1IsB7c+bL7/8cubNepqEV+A6RApb5pXLl8qZZ53NaY0iTm/k07oFqulbJfyrpu68/Dlp13gPd3QbtMMTJIQWbhZWEDBDCCuouRYVz0wIQx9LkBAkGAlhBQE1yzUoqOdk5mV1xeWIC6O0DVwOOI8kwZ2RaCAKRphEtCk8yHKEcIS1KWZeW0JiSFrvFpKBI4+O+uK8owcyt0adH9D+vLl79+4yYsQIWb2m/JHEukDjRg2lV68+snp1oQ3mcucqw6nG85YtszrPyW3att2wi8ZLWklOaWfETAira0LgBAlGQmiOK+pat3bqVDSsqHhmQlhdE8KKipqK/h7CcG7i5YBzDxLcmaGPMzDCiNZGo8sRwuG3KSQEEr1NMUUIxNTLKdC4Rbp888cb8sKUB2r8Us+K1OkBzW6jzZtTkpNzpr4/VRYv2cqWLU7JbJgmt98+Qv7xjy94JS8/1wqHJyri0zu3F11v7G7P7nvEBXLSIQNFvy1C+6INAA2KimcmhNU1Iaygzin6WMIozSkEOapBUfHMhLC6JoThHHFhlLaBywHnUSS4MxINRMEIk4g2hQdZjhCOsDbFbAttiilCIKaSu4vI6FcGy2/zf4h8Z1U17WFtCfpJ3YXdxmmsyR7jxj0uTZu2Ylc7+mCIVzIyUuXzT6fJPffey0CO3DUrRzXMm31ys7s8FSqR/g9cN1myE1uFXTVVQtHEghzV0MLNgqJCaBXxcgpqrkWFMPT3ECQa3HDMXH+meAbezz1cHr3NC8P/PdpAOGjzc1IHiZ9qQiCmXm6BmHo5BeyRLjxRIyEUfYh+o2TD1oVyzZiTYnKpZ0Xq7IBuldXlNtbfreeff7707nWCrCosv+LinVTmzZt4sk877XR2sWMzb/Zhd3t5x3ZdGg85+0FJ2NiQFrolK1OLCkELkBC4Bjccw8lJVUgpKhYIPyPRgpprUSFoARLCcG7i5b6beDngPIoEd0aigSgYYdjyKBjhoM1yhHCEtSlmfptCQiCmXm6BmHo5BfTvNm3Di/RPz8qbn07gOV3Bc1tu+lTj16/XyQHtf8HY3t26yTDON69cWbcGs9Kiebaccurpkp+/nCc+NvNmxX+Twnl9rpceXftG390mUdei4pkJYQV1TtHHYiSE5rjlalrRoKCek5mX1RWXIy6MaG2a8EgS3BmJBqJghEm0NhXPNAB14YkaiQtP1EgIxf+75doo7Tony23jzpbFK+ZFXBTE/Lk/8+fxUoPUuQHN/C+HefPshISEnI8+/EB+n7OE1rpFTnaGPProwzJl6lR2s2Mzb/bxL/V84pYPJbS2oeuYFB14hKGudddO4WZBUfHMhLCCmmtRUVPR30MYzk28HHDuQYI7I9FAFIww9HcZGOGgzXKEcIS1KWZ+m0JCIKZeboGYejkF/L9raqJGQijejyUjK1lKsv6QoU+cy/Mam0s9K0KfqVv48+bHHh0rjXJyOapdty4gycxMk++++9b2LKJ9dU04NXE1Ebvb67vtdlDqxX1vF1mfYb2RsKLimQlhaIcmSAgSjISwgoAZQuiPEJcrzsvqissRF0ZpG7gccB5Jgjsj0UAUjDCJaFN4kOUI4QhrU8y20KaYmmARbTzOXKR5+2SZ/PX98vdvpkjFt4sy0CYX7uCVfZWBv1N38OfN/fv3l57HnyArVhTSWnfQeXNGw0Tp27cvu9jRv7omjDHMtwbh1YZ/im/wmXfJnm0PdbvbrFDrpC4Q10G1qHhmQlhdEwInSDASQnNc8Z2sLMepkeDODH2cgRFGtDYaXY4QDr9NISGQ6G2KKUIgpl5OAXukC0/USAjFewhVEkLx23brniGX3n2crFm/MuKFuiZenKNRZwa0P2/es2tXGTp0hMz9fSmtdYtddm0l551/ruhXvm7xq2scMxjM3fBqRS/1TEvJOGDsDVNlYz67h9oRKTp4CENd69ZudVSDouKZCWF1TQjDOeLCKG0DlwPOo0hwZyQaiIIRJhFtCg+yHCEcYW2K2RbaFFOEQEy9nAL2v4OpCea1KX6qfyGnSbosLf63PPDSEHa3y0+jGGQFbJ1zSGsc/lb8k+fNm0tKSnKmffyxfDZtBq11i506tJBXX39B3nr7bZ7wyPmVD09IQWIo1K26T23oOuTcc75+iP7ZRw2RorX6ETx0RTqlFtRciwphsM4pmmhwwzFzaipWCKDFJYbLERdGtDZNeKSKhoM7luUWSPQ2xRQhEFMvp4A90oUnaiSE4j2EKgmh+G1kpbmZJ36b0rJjsjz30VCZ/tMXMb3UsyL0n/jHnzePGfOArCtIkCWL82mtO7Rq01hWr1sitw0bWivzZoWDYRdzMOzhYQOfktyMTqUfkKcDlnWrgZRoWEHNtah4ZkIYzk283HcTLwecR5Hgzkg0EAUjDFseBSMctFmOEI6wNsXMb1NICMTUyy0QUy+ngP93TU3USAjF+zFVEkLx2xISRTrukyoX3XEUL9RRrieoxmsItkXcD2h/3nzWWWfJn/90hPz4/Rxa6w5paamy3/91lBNrad7sw4D+oUl2i931Ey83rkhlGWikaEfGSAgrCKhZrkFBPSczL6srLkdcGNHaNOGRJLgzEg1EwQiTaG0qnmk4+EWWm6iRuPBEjYRQuLtRro3iS9nPwRO/TXF5WVuzVg3k5/ypMv6tUTy/sb3UsyIhStziz5s7d+4st9w8VL7+4ida6xb/16OLXDHo0q1/5atjBoO5G17tsLttl3rqh+j3/fNlsn4VTzu9kaBbAglhRUVNRQc0YTg38XLAuQcJ7oxEA1EwwtDfZWCEgzbLEcIR1qaY+W0KCYGYerkFYurlFPD/rqmJGgmheD+mSkIofhtZae47WWlOpiJtOyfKIxOvlVnzZkZe6lmDL9LR4JmNT+iEpfPmjz74QD6a8g1bONZeHWK3PdrIW++9Lm+8MTHqZYA+PAk1Mm/2Ycpi76y6d/Brkl7UUjZtKLZOybrlp+pOCO4GJIThvKyuuBxx4SDhXiS4MxINRMEIk2htKp5pOPhFlpt4toU2xbPybRQn2FbaFJfy+80dLjfxcpybixJJS0+U5h03yVWjT4z6cVE1falnRehL8QmdcBrrq8fo+0eLbG4gS+vYGy9yWzWVVasXyI033cS8eSPz5gJao8NuWX92y8ZLDcG55+XtWu7aeMg5j8jG5WG723rDMXO/c3sG3s8VnICwNvAfQ7OGEa2NRpcjhMNvU0gIJHqbYooQiKmXU8Ae6cITNRJC8R5ClYRQ/Day0tzME7+tLMdRrajntkuTf815VSZNe0pq41LPisTlgPbnzWeccYYcdfjx8tusBbTWHZKTk2Tv/XeW4447Xnbkq2uqA/9Sz1OPvkQO63qWrM7f6DojK5hAXK44N/Fy3028HHAeRYI7I9FAFIwwiWhTeJDlCOEIa1PMttCmmCIEYurlFPBfVExNMK9N8VP7C4Tit5GV5mQqBAJlv4MW0l32SZcR48+XRcvm2PMcTsIOfubb9hB3A9qfN++x++5yx+0j5bvpv0tdo2u3PLn62qu2+ZWvsNWvrqkO/HdWjb1+imxYniGbN7mOiKoYWkc9d7gccWFEa9OER5Lgzkg0EAUjkNIWcgvE1MstEFMvp4A90oUnaiSE4j2EKgmh+G1kpbmZJ36b4vKKba5CK4qH1y1KJDM7VVKbc/bi8dq71LMicTWgw+fN70+dKt/+axaDIfqWLV5p066pvDN1srz80kvbnjcnRX7la3WTm9WpoHOH7lmX9b1H1ixNoGPSCM5NvNx3Ey8HXDuvUtoGPEcoYIQRrY1Gl5t45rcpJARi6uUWiKmXU8D/G6YmaiSE4v2YKgmh+G1kpbnvZKU5mQqBKPzAZbglOGpO0q5jlrz77YPy6X8ivxmE53dyYQwu9awIfzd+aJXddSJPWJ977r5bcjJbyfLlBbTWHZo0zZb8gvlyzbXX1vq8WfEv9RzQ9xbZq/UxsqbA/7RL1yF9XI64MErbwOWA80gS3BmJBqJghElEm8KDLEcIR1ibYhbRRkIoZki0NhUeaph54rcpLqcNdYK5Rqqeh9cJFWeeo+p7HthIBt/fWwrX5kc817F4fqMRNwO6Zc6eg6S4+P7TTjtVjvvrCbJ4Qfn5SLyTkBCSznvlyVFHHc2TXbvzZh/OPb8ZklDPp2/7TJb+5g7W0CcduOuWuDPD78z6I8KI1kajyxHC4bcpJAQSvU0xRQjE1MspYI904YkaCaF4D6FKQih+G1lpbuZJWRsJoeLMc9Q8vG6JCbnzRs0yZE3y/2T0i9eyu117l3pWhL9d+/gHbnbdZRe5e9Q9Mvu3JbTWLTrsnCvXXX/tDn/la3Wh0xfOPduH6Pc7+hYp9Fap648mXg443ZYEd0aigSgYYRLRpvAgyxHCEdammG2hTTFFCMTUyyngDyRTE8xrU/zU/gKhuDYTL8e5uUCg7HfQYimOmluCo1oxR0mlQ+cseemTO+SbHz6r1Us9K1LrA9o6Xsnmb1lLeVOnTJFff1nEhjr6li1eyc1tLG++85o888xzUc9FhlOTn/gYjv8h+tecfb+0bbCfrC3UjzV2ndHH5YgLo7SDY4SDNj8nlSa5GWTkFCMsCUsd+gBwWuZlicMeSYRjVRPwncRPzU1EFs4pu5zW/UnuZ+5w/xdtKBXnqHl43RITcs+5KX5dEkT2/r+mMuD2I5haRbmUN4aXelak1ge0P28eNWqUtG3dUVaurFtviczKaiArVy2WSy65pMa/uqYqcDDMPkT//sGTZdnvdEmvLwpOjQR3RqKBKBhh8LyggBFGo9Yl8v0fn8ofi2dTiw967NNL1i9pKvnL1lHjPynBgEyFQBR+4DLcEhw1twRHtWKuaoGAOdGiTZbMW/O5PP3myIi9MbbOc9g650ktUasD2p83n3LyKXLyyafKiuVb3rLFK7vu1kb+0qOH6DNd019dU1lsr6fYfYj+3/7vKilYWsRy8QOW0QsHiXVScD8H3G9TI0y0LSGBF4pdE+TCEUfQGB+kJKfII9dNle+/LNsQ+C9EusxKuboFotDuMs/D65bgqKuU5bvslS1PvHW9/DR3Rq1f6lkR+lnt4M+bO3ToIA8++KAsXlT+KGFdoFnTTLn5lptq/Ctfq0pL71LPERc/K+kb2smGdWxB6I2E4XdwbSActFmOEI6wNiW7aZp8t/g9eWrSnRFbplgTCiVIw5QmclC3o6TPAVfKgl85KGXL6S+z56h5eN0SHPUq5LgFAuYWCPjrLCUtUTrsmSpX3XdC1OlVrKZUW6JWBrRtQbx585Qp78nyJavpHNG3bPFKTk4DeeutifLEk09GfWLDifWT3NL7EP2bz31SVs5LogXoj2WdE1Fwv02NMIloU3hQk3YiD028Rn6aMz3alimmJCemSVpSplzf7xFJXt1BCvLdRR3+wLP/gVBx5jlqHl63xITcc25KuTrRtkNjmTF/orzx8ROcyVhR65d6VqRWBrQ/b75r5EjZY489pbCOfQRvWnoq04OFcsGFF8bVvFnhxdLeWXXi4efLkV3OleWLvXVLZyQcdFLLEcLhtykkBFLWlpSUIFnt1smge3pxiibKe35jTHpytjTJail3XvKy/PR1obec3vKWLjduiQm559yUcnULBPx2Mm5A3Rzt3L2R3P38JTJ/6W8M6PKnVmP9XEcj5gPanzf/7aST5Jxz+suaNdF3U+OZZs2z5NhjjpVYfOVrVfEv9Rx91SRZvzRLivSdVbSr+N1SjXD4nRUhHGFtilqTFunyj19fkFc/eJSOHLFliikJoURpkNJYjjjgBDmiy0BZMHu1LjJ4y42Wq1MxR0nBhNxzbkq5ugWi0K5ZZlaqNG6/Tm59rF/UqwBj/c6qaNDnYoc/b85rnyePPf4oW2bmPXWMhg1T5eabb4rZV75WFXa37UP0B518v+TP4yiW1xkNEgKJ3qaYIgRianmLnUNy13MDZe6inxnQ+bTUHilJGZKa2ECGX/SMrFnQSFYX6nPAUlogUG5wQrm6BaLQ7jLPw+uW4KhWOuzWRD7+fpxM+3oyL+TxcalnRViO2MCuYNm8+b13Rb/tta6db05NTZYpU2L3la9VxX/BPLfXENmr9XFSsJx5Jb2RcNApLUcIR1ibYua3KSQp6UmS1myFXPvgyVG3TLGmQUojad2sg1x31liZNX2dLi54y0zFXNUCAXMLBCoOcBUz1P0IR7Viju53SCsZ8tDfJL9wmb2Yh8MLeH9OV42XWiZmA9qfN4+8807Zb/8/ydp1dLY6hL4lctnSRXLmmWexuxnbr66pLP6lno/d+IEs+ZUXzM000hv9LqlGlIpnGoC68ESNhGjcKkXe/+9jMvWLV/i/42N3+4RDz5f9258qf/yer4vIctrSAm4JjnoVcs+t7tXIzVFSwFGvQu459SbNM6Ukc47c//zVvJCXf2cVg6javxBhe2FZah5/3nziiSfKwIEXSVHt9YftJi01UXr27B3Tr3ytCrYHVLxpkX6Ifv9jh8rKP+iItDvxjI5prpAQiKmXWyCmXi7SplOi3PzoWbKEX7q1A4CxIDWpgaQkZsg9g16X+T+EZMN6zrFzc4GAuQUCOiAdtFiKo+aW4KhWzFFSMEFLZLeuzWTSF/fK199/EleXelakxge0vxvYtm0bGT9+PEeFa/xPVjsJUiy33nprTL/ytaq0yuo6no53zoiLn5Gk1W1k/Rrt6B70TstNPNtCm+KZtWVkJklRw3kydAvv+Y01DVObSMe2XWRgn5Hy63/LdrcVf+B6/1n5ugUCfjsZN6BujpICjmpFPZRQIgcf3kEuGHEYx0wiL/UM1dAntW4P9MGaw7Ya3rz5nXfekvQG7LawkuoSCRwyfvedd+Xuu++hM8ffvFnxPxTi0P36SO8DLpH8haxj1jPqICEQUy+3QEy9nAL2SBfStE2ivPn1GPnsP+9GHgiK8ZbJ3zicc9zV0iHncFk4r4BlZCktECjrX14LdXOUFHBUK+aqFgiYWyCgv08/hnlF8X9k3KQ7GMzlD4SyDuawDvIkTqjRAc1W42lWTL/b77hd9tvvAF7pOOpah0hKTJQlixfKKaecyi52fM6blVbZXb4tKZFuT936qcz5br3riiae8UPnFDCjTTFFCMTUyynQoVuaXHHv8VK4Vr/epcKBoBhvmVpmdXqel9jTHxkyRb7/moG1UU/JuQXVgadY3QJRaHeZ5+F1S3BUK+a+Ule0dc99W8rTU26WH2Z/E+2CmjGra/FSz4rU2ID23+3Tp09vGXDRAElMTKG1bpHIrtZJJ50S8698rQr+8Ylze10nXXOPk/yl7IbSTo9EMIoTNRIXnqiREIr3EKokRFbjVFleMl3uswNB5acadJwCTtPkkMYMTsmt77rLAalnHXGrzJrJiwsLzGKC5+F1S3DUq5B7Hl63QKBcu0I9JS1Zuu7XSK687wT+/8g9tFhfBbgteF6qH901KinZPK1ly5Y5EyY8LZuL69aWWQkxbx49+n55770pPInlO3M4rMBamzcrnD3Ib5vbMWfYgAmyaim7w3RCrzsalpuUp4T7hbN4nl6cUdamaaudU+W5j4fJv//3acSBIIjplin801eaJnSXJQv16jAWklAxQ3W5zVGtmKOkgKPqLhDw/2+rWyCg7Tvt3EJ+Xj5FXvvwMV7UV1R8UZ/BOuiGxw30x+pF580bS4qmsS66vfXmZElJbcCApqPVIRITQvLPf/5dbrttKLX6R3JSiuzb6WBpkt2CmtjbDzctbyYrV3DAy/qyiezaPUPOHx79QFCst0y5mZ0+TkxMOvSJGz+Wf05zh/DDBx5KQS3HuSnl6hYI+O1k3IC6OUoKONr9oNYy+qUrZO7iXxjQ5adc8XCpZ0VClGrFnzcPHz5Muu+7P69oNNYhdN6s76gZ98Q4avWT559/AXWkpqbLg1e/I7O+0V11nixCadQsXWavniZPTBzBYGa+WosHgnQjsaG4aPEBXQ5L6XPgYJn1v5W0srS2rDiqFXOUFExQ3AIBfyBb3QIBc0LFWYlkZqVL290S5JZHz4l6QU08XOpZkWod0P68uVfP45k3D5TiOrirrWRnNUTrJ0lJIRl85ZXy1VdfUQvJIfseJ8fve5ksnVtE3foxlEibXVPl8XeGyPe//TvyQFCMDwD6/eqqM++T0Kr2smKZvrOtbOCZo6SAo1ox95W6Yq0WCMU146hWzD3ddfcW8uWvL8gHX74RcYSfdfAp66CHxBnVOqB1PteiefOcZ599Vtbpe3AD4orExAS66iY5/vieou8SSwwly9ABT0vxilayZtUm7kGHpi8nJSdI284JcumoYzl2EOVAUIy3TLlZnf6TmZGzz12XvSb//nwhi8ly0k5CQakr1mqBwJbaLbMUR7VijpICjh5y+M5y49gzZMWqRbaXEg57Kf3ZSxkvcUa1DWj/VfTuu0fJXnvuI2vXMh+rBzRqmoHWXfKXle0mZmSkyKuvvCJPPDmODrtZcpu0l5v6jZPfZzKYtQeDdujmrRvKjIWvy4tTH4r2QQYxPRDk7W7n9+jeUw7vOkB+/XEZrQw4ltMc9SrknofXLRAo165QdxluCY5qpUnzLGnQfLnc++yVvKBFXlCTVAsfol8Zqm1AM3eelJmd2XvyxEmc5tFdovqBflxrXSZ/admAbpiZKmefdZYsWDRfEkJJcuJh58tBHc6UhXM5Yux6snm7zkky5tVBMnvBjxG727E+EJTrfa/1rRc8JfnzMqRgpft/WFIVAoGqDFZz1Jy6YjULBDrv1Uqm/GesfPXdh+xul3+LLFvnCWyd+0kcUi0DmldRe1P9307qKxecf5EUFq6jNSCeSE9Pld/n/CIXX3Jp6e72fYMnypJfUmXjhiI6LHeClPREabrTOrnmgZPi4kAQ557nNGvcut2N5zwh3/5zMcONBbVAoNxAtkDAbyfjBtTNUVLAUa2Yo+bUlaOP7yIX3XEk//86drfLH+GP9QU1VaFaBrT/5XKvsTuXlJwhmzaW20ULiAOyszNk+O3D5fPPPxPturu220sG9h4l835gdxv8AdC8XZp89duLMvnT8ZymWcFZirLzrnSWyYUxfM+vv6Ho+Zd+0q11L/n91xW0li0rGTegbo6SAo5qxRw1p65YzQIB//f59TZtmsi65J/sCH/FaxBYBwWsgxzSuITl23FaZXWe36lz51b33H2vFBaUn2sE1D76rR5ZjdLtWz38rfN5va6XDtmHy9IFOj3yujIde+e902RL36bIrmZ/djXHS4xolbXHsBJJvHnkZS/L7P9tlDWFrm/Z0logBpmlOKoVc5QUcNTcEhNyz7m5QGDf/dvLix/fITN//VfElAPGcAxhEB6X7PCA9t8YcP3118shfz6UOU75I6IBtU+jxlny5luvy8OPjC0d0I/f9JH87yvmzkwN/Y7dICtZ0loss4/YiYcDQexuL2/farfGl/a9W2Z8tYThxnJaIOAvd/m6FtRynJsLBMq1K9RdhpOkpCTKQT06yKB7evL/RznCH+MLaqrKDg/oltmdX5OSUN/PPv1E/pgb8WoWEAfkNE6TiwZexBx6NgfDEqV7px5y6l9ulLk/ld86t9k5U6bMeEimff0mB4LKn3dl6zyBrXM/iRF6+bC+s0q/17pDzhEy5zcd0ArLawmOasUcJQUcVXeBQLmBbIGAuQUCO+/cUv5Y/bm88sHYiCP8rIM5rIM8iWN2aEAzx7FTCkcddaRcfukgKcgvfwAloPbJaJAmS5cvkAsHDJBNxeslOSFNrjzzPmm4YQ9OaenBS78rl0in/bPl2gf7ysrVUT5iJ8YHgvx3Vo255m355ovFHLjz5vrcDAaoy3BLcFQr5qg5dcVqFgiUH+CmUCIHHbKzPPL6tfL7wh8jphyxPsK/PezQgPbPPT85bpzkZDWXtWvK76IF1D6NmjaU0WPulQ8//JDd7SLJadBURl3+BrvbK+m+4HXmnCZpsj79Z7n3ucjzrnSSmB8IyvW+1/qsI2+V//5ngS2jv6wk3IC6YjULBMoPVg0EzAkVZ56jpJKVlS6dujWSGx85Iy6O8G8PPFfbD+cIf2nbtm3Hx8c+LksXF9ISEE/ok9uuQzPpcai+wWKjJCWkyOEH6EffDpA/ftW5IR0Z1d7cfveG8sY/7pGvZn4U8c4qdjUnsKvZT2KE/86q8/vcKNmyl8yft8wtJ8qiAo5qxRw1p65YzQKBcgMc/DoZOaaOdurcRqbPmyTvfxHls9Pi9FLPiuhzvl34c5yLBlwovY47UZYszqc1IJ5o3DRbPv/Hx3L3PfeU7m4PH/isFM7LktWrN9KPXUcmke6H5MoFtx/KVinyvGusDwSxdZ4SkoSjH7/xQ/n4/Z/KHbizJbZAoFw7+HUyckwd1Yo5ah5et6REjjimiwx7op8sXbmAdVBhyhHjI/zby3YP6JbZXcayDi567513ZcmiQtlcFPZqFhAXNG+VJYMGD5JfZv1Mpy2Wdi12katOf0R++Zaj29wUHQDNcjNlyeav5LHXh7G7XeG8ay0cCGqZ1WVD906HpPQ+cLB89+18f0lZVgxXdLkVWlUIBMwtEIX7uQy3BEe1Yo6qN+PFr0VekYyacBnroPyUQ4n1Ef7tZUcG9Jo/HXBAxg1DbpalC8u/mgXUPukZabKppFDO6dePrfM6ts7p8rcjB8qeLfvIAvql68auO+/cOUue/XCofPfLVxG72xDT867+7vYVp90lmwtay+KF+Syht6wMQsWv0+BluCU4qhVz1Dys7gKB8N/XbZ88+XTmePli+lSO8Fe41DPGF9TsCCxr1fEPho266y7Ja7srR7d1PhYQTzRtkSXjnn5M3mEPqojd7SR2t8dc/abMmr5BNuqVfPRl7cj6zqrO++fIJSOPYatU++dd2d3+MiOt4QH3DpokH0/9kRaWM2zguUDAnFBx5jlKCjhqbgmOehVy3KJE+pxwgL27bP3G1exul59yxPoI/46wXQOac8/TsrKye7zx6hvy608LaAmIN3br3FqOOPJoWb9pjSQmJEvnnfeT/scMk1n/XUX3pReDDpRWbXNk9qpp8sw790Scd4UZbJ274THBPw16yL5/lUM6nSM/fLeIVpaTmwsEdLmVqHVCRW8uECh3H/DrSru2zSWU+QdTjqG8oFWYctTCEf4dgeWtGqx0u75W34hx+innyOIFwcGweKNJ8xyZ/t2Xcvsdd9pX3eoH01944i3SLHE/WcrxDr8za+fetVumPDb5epk1b2bEZY6xPu/KWRN7Z9WN5z0ui39PlBXLyy+rhoozz1FSwFFzS0zIPefmAqnAnw7sKK9/fm/UKQfHECZwDKGf1BGqPKD9N2K88tLLsrpgs6xfW/ZqFhAftNmpmVx/47Uy8/uZbHE3SWpyA3n0hg/lX9Pm81O6NE+gemp6suzUJVmuHt3XBn7F77iO9XlXBvQPTbNzd7/pvCfls49+oYWldAvL0nru1cnIMXVUK+aoeXjdEpMI9CuOjjy6s1x+9/FsmWt/yrGjVHlAt8zqvLRz585N7xxxl8z7bSktAfFEekaqZOQkyqmnncogXcfWOV0O3OtIOb775TL7R++D6UEHRl6HpvLt/Ndl4rQna/28q7/nd/RBJ8ve7U6UH/+nUzlvaVlWc9Q8rO4CAf2fFKtbINtgl13ayLKNX8uLUyI/zIGt8xy2znlSh6jSgPbfiDFkyBDZu/MBnK5yb2cLiB9at28qz744XiZOnGhXO+nXrl7f72HZtDxX8lesodNzJzq6Wtf9Gm/xy8vpzP3pzOMlRvjvrLr94uflh/+uksJVa1lMt5wkmgKOasUcNQ+ru0AqySE9dpUn3rxJfpv/Q8SUg5UwlBe126QOUaUBzcGw1/SNGJ9MmyYz/vUrLQHxRqe920vvPr1k1eoC+mNImmW3kqEXPivffrGEn3pdnQHQMCtNmuVtkFse28InWsb4vCt96482zXdufdnf7pN/fDqLlrJlVaxmgUC5rTH49aqQmZkhe++fKzc8dFr0dRDjKUd1UOkBzS6RHYHUN2Jc0H+gzP99Ga0B8URTDobNmvu93DZ0KPPh1ZKa1FCO+b+T5U87nyFzfsnnHnR8bspOuzSWz38aLx9+NZHzrhXeWRXj867+VYcnHTFA8rJ7yE8//UGrv6S4JTjqVchxC2Q76dy5rfy8+EN56/Nn2EOpMOWI8RH+6oLnrnL4556feOxxCRVlyKqV7gBK650aowG1xfzZZdOevF2by/Dbh8o307+x+bPubt916csy58fNsnbNBm8suCGw38Gt5aaxp8vyVQs571pASxmxPu+am93lqVCJ9L9n8Bvy1edzZd368pelmlvdMlLnO8qRR3eVOydcKItXzIv4mlz2bmI65aguKj2gOQJpb8QY+8BY+XmmHi11tOkQDOja5I/f3IBOTU+Rlu2zpO/fTmIwr5XkxDTp0HoPufjEUTLz6+Xcg4HATaNRkwaS1myZ3DXhUo7qlr/MkQ5RwNY5hzRm5GZ1Ktitfbess4++WZYuX0ULCwlO1ckskB1g1g9lB3GbNsuWdh2T5I6nLopYB0qspxzVBc/ftvF3iQZceKEc9udjZO5sd8I/IH5om9dc3v1wkjzz7HN00FWSlpQlZ/31KmmXeYjMm8P0iLHgD4iOnZrI1G/HyhfT34/c3Y7xeVe/b53T81rJlM6SmLKJVl1WBbVAqoFfwgZ0t73z5O8/Pit//2ZK5DqI8ZSjOmHZt01L740Y77z1tvz43/lSpJcOBsQV3f7UkVNVp8iy/KXWOZMSUuXhIVPk688Xlr5xxt9VPfjIDnLZqGNl7YZCdrd1i1hGzHe3szq/GZJQT/2K2PfenSFFFZa1pujVu7sMvq+PrFmvX5Nbu+ugOqnsgLY3Ytw+7E5Ztqj8fCug9mmQlS7f/zhDrhtyHVvnQrbODWWv3Q6Si/rcIYvmuwslbCtH6Pc1zVnxtTz08g3ct8JljrVw3lXfWbX37gelnNvzNpkzmy0lt5omJ6ehLFr1nTz8yo2R66AWphzVCcu/bVjpuklOPOOM07GAeOR5+wK6Ert0MTO1KXlIjjs4+vP1zudl963AGI7sDsJjRsuszuzrhkJbWtaaYkvrgBe1Cbyo9ZM6yjYHdE6D1t2kOOHb9OQsatu8e0CtUcLWZjVbG31nVYps/fkqu284sb7MMTOjVZ/EksSJW1/WmiL6OmBEH7p6/aJPpI6yzbXYMLXFaOwKSkA9hi3THLZMeRJDMtNyxzNXPoc0LqiNdVDdbHNAZ6a2yC9hQ00aUI+J9TurcnLycjavWzc7zvpWzKcc1c1WBzSvoP14BX2aNKCeE+vLHOOxb8V6HdQEWx/QqS0mlYj0Jg2o38xgy9QNjxlx2Ldivg5qgq0OaObPrPOA+g5zx/7MHcdLDIm3vhXrKUdNsdUBzavoStZ6NmlAPaY2LnOMt75VG+ugJtjWgJ7ESu9NGlBPYes8ga1zP4kx8dS3amsd1ARbHdA5abl5m0tKprPis6kG1A14urb+vPpwp4LEUKhbbRwIipe+VZvroCbg/9k63oofTdqjtld+wJbhidRPNJiUFEoYV1S8+Wqatvh8+fdNFLmtNjtybfateFkH1Q3/V0BAQH0hGNABAfWIYEAHBNQjggEdEFCPCAZ0QEA9IhjQAQH1iGBABwTUI4IBHRBQjwgGdEBAPSIY0AEB9YhgQAcE1COCAR0QUI8IBnRAQD0iGNABAfWIYEAHBNQj/h/9K9SkLywFPwAAAABJRU5ErkJggg==]]
-local u pcall(function()local v=
-[[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/]]local w={}
-for x=1,#v do w[v:sub(x,x)]=x-1 end local x={}for y=1,#t,4 do local z,A,B,C=t:
-sub(y,y),t:sub(y+1,y+1),t:sub(y+2,y+2),t:sub(y+3,y+3)local D=(w[z]or 0)*262144+(
-w[A]or 0)*4096+(w[B]or 0)*64+(w[C]or 0)table.insert(x,string.char(math.floor(D/
-65536)%256))if B~='='then table.insert(x,string.char(math.floor(D/256)%256))end
-if C~='='then table.insert(x,string.char(D%256))end end local y=
-'ZeroH-monogram-v1.png'writefile(y,table.concat(x))local z=getcustomasset or
-getsynasset if z then u=z(y)end end)local v=m('ImageLabel',o,{Name='ZH logo',
-Image=u or'',Size=UDim2.fromOffset(180,122),AnchorPoint=Vector2.new(0.5,0),
+local y pcall(function()local z=
+[[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/]]local A={}
+for B=1,#z do A[z:sub(B,B)]=B-1 end local B={}for C=1,#x,4 do local D,E,F,G=x:
+sub(C,C),x:sub(C+1,C+1),x:sub(C+2,C+2),x:sub(C+3,C+3)local H=(A[D]or 0)*262144+(
+A[E]or 0)*4096+(A[F]or 0)*64+(A[G]or 0)table.insert(B,string.char(math.floor(H/
+65536)%256))if F~='='then table.insert(B,string.char(math.floor(H/256)%256))end
+if G~='='then table.insert(B,string.char(H%256))end end local C=
+'ZeroH-monogram-v1.png'writefile(C,table.concat(B))local D=getcustomasset or
+getsynasset if D then y=D(C)end end)local z=n('ImageLabel',q,{Name='ZH logo',
+Image=y or'',Size=UDim2.fromOffset(180,122),AnchorPoint=Vector2.new(0.5,0),
 Position=UDim2.new(0.5,0,0,55),BackgroundTransparency=1,ScaleType=Enum.ScaleType
-.Fit})if not u then local w=r('ZH wordmark','ZH',68,85,58,l[6])w.FontFace=Font.
-fromEnum(Enum.Font.GothamBlack)end local w=r('Title','Unlock ZeroH.',184,42,34)w
-.FontFace=Font.fromEnum(Enum.Font.GothamBold)local x=r('Status',
-'One key. Your whole workspace.',236,44,13,l[5])local y=m('TextBox',o,{Name=
+.Fit})if not y then local A=v('ZH wordmark','ZH',68,85,58,m[6])A.FontFace=Font.
+fromEnum(Enum.Font.GothamBlack)end local A=v('Title','Unlock ZeroH.',184,42,34)A
+.FontFace=Font.fromEnum(Enum.Font.GothamBold)local B=v('Status',
+'One key. Your whole workspace.',236,44,13,m[5])local C=n('TextBox',q,{Name=
 'Key input',PlaceholderText='Paste your ZeroH key',Text='',ClearTextOnFocus=
-false,TextTruncate=Enum.TextTruncate.AtEnd,TextColor3=l[4],PlaceholderColor3=l[5
-],BackgroundColor3=l[2],TextSize=14,FontFace=Font.fromEnum(Enum.Font.
-GothamMedium),Size=UDim2.new(1,-88,0,52),Position=UDim2.fromOffset(44,302)})n(y,
-14)local z=m('UIStroke',y,{Color=l[3],Transparency=0.2})local function A(B,C)i:
-Create(B,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),C):
-Play()end y.Focused:Connect(function()A(z,{Color=l[6]})end)y.FocusLost:Connect(
-function()A(z,{Color=l[3]})end)local B=m('Frame',o,{Name='Key actions',Size=
+false,TextTruncate=Enum.TextTruncate.AtEnd,TextColor3=m[4],PlaceholderColor3=m[5
+],BackgroundColor3=m[2],TextSize=14,FontFace=Font.fromEnum(Enum.Font.
+GothamMedium),Size=UDim2.new(1,-88,0,52),Position=UDim2.fromOffset(44,302)})o(C,
+14)local D=n('UIStroke',C,{Color=m[3],Transparency=0.2})local function E(F,G)j:
+Create(F,TweenInfo.new(0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),G):
+Play()end C.Focused:Connect(function()E(D,{Color=m[6]})end)C.FocusLost:Connect(
+function()E(D,{Color=m[3]})end)local F=n('Frame',q,{Name='Key actions',Size=
 UDim2.new(1,-88,0,48),Position=UDim2.fromOffset(44,368),BackgroundTransparency=1
-})local function C(D,E,F,G,H)local I=m('TextButton',B,{Name=D,Text=E,Size=UDim2.
-new(0.5,-6,1,0),Position=UDim2.new(F and 0 or 0.5,F and 0 or 6,0,0),TextSize=13,
-FontFace=Font.fromEnum(Enum.Font.GothamBold),TextColor3=G and l[1]or l[4],
-BackgroundColor3=G and l[6]or l[2],AutoButtonColor=false,BorderSizePixel=0})n(I,
-14)local J=m('UIScale',I,{Scale=1})I.MouseButton1Down:Connect(function()A(J,{
-Scale=0.97})end)I.MouseButton1Up:Connect(function()A(J,{Scale=1})end)if G then
-m('UIGradient',I,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(0.88,0.88
-,0.88)),Rotation=25})m('UIStroke',I,{Color=l[6],Thickness=1,Transparency=0.2})
-end if not G then m('UIStroke',I,{Color=l[3],Transparency=0.25})end I.MouseEnter
-:Connect(function()A(I,{BackgroundTransparency=0.15})end)I.MouseLeave:Connect(
-function()A(I,{BackgroundTransparency=0})A(J,{Scale=1})end)I.Activated:Connect(
-function(...)task.spawn(H,...)end)return I end local D=r('Link status',
-'Remembered on this device.',435,18,11,l[5])local E=m('TextBox',o,{Name=
-'Key website',Text=a.website,TextEditable=false,ClearTextOnFocus=false,
-TextColor3=l[5],FontFace=Font.fromEnum(Enum.Font.Gotham),TextSize=11,
+})local function G(H,I,J,K,L)local M=n('TextButton',F,{Name=H,Text=I,Size=UDim2.
+new(0.5,-6,1,0),Position=UDim2.new(J and 0 or 0.5,J and 0 or 6,0,0),TextSize=13,
+FontFace=Font.fromEnum(Enum.Font.GothamBold),TextColor3=K and m[1]or m[4],
+BackgroundColor3=K and m[6]or m[2],AutoButtonColor=false,BorderSizePixel=0})o(M,
+14)local N=n('UIScale',M,{Scale=1})M.MouseButton1Down:Connect(function()E(N,{
+Scale=0.97})end)M.MouseButton1Up:Connect(function()E(N,{Scale=1})end)if K then
+n('UIGradient',M,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(0.88,0.88
+,0.88)),Rotation=25})n('UIStroke',M,{Color=m[6],Thickness=1,Transparency=0.2})
+end if not K then n('UIStroke',M,{Color=m[3],Transparency=0.25})end M.MouseEnter
+:Connect(function()E(M,{BackgroundTransparency=0.15})end)M.MouseLeave:Connect(
+function()E(M,{BackgroundTransparency=0})E(N,{Scale=1})end)M.Activated:Connect(
+function(...)task.spawn(L,...)end)return M end local H=v('Link status',
+'Remembered on this device.',435,18,11,m[5])local I=n('TextBox',q,{Name=
+'Key website',Text=b.website,TextEditable=false,ClearTextOnFocus=false,
+TextColor3=m[5],FontFace=Font.fromEnum(Enum.Font.Gotham),TextSize=11,
 BackgroundTransparency=1,Size=UDim2.new(1,-60,0,20),Position=UDim2.fromOffset(30
-,464),Visible=false})local function F(G)E.Text=G E.Visible=true if type(
-setclipboard)=='function'and pcall(setclipboard,G)then D.Text=
-'Link copied. Open it in your browser.'else D.Text=
-'Copy the address below into your browser.'end end local G local H local 
-function I(J)if f.closed then return end h:SetAttribute('AccessStatus',J.status)
-h:SetAttribute('AccessAllowed',J.allowed)o.Visible=not J.allowed if f.shield
-then f.shield.Visible=o.Visible end x.Text=J.message if J.storageWarning then x.
-Text..=' Your key could not be saved.'end if H then H.Text=J.busy and
-'Checking...'or J.retrySeconds>0 and'Wait '..J.retrySeconds..'s'or'Validate Key'
-H.Interactable=not J.busy and J.retrySeconds==0 end if f.hub and f.hub.Parent
-then f.hub:SetAttribute('AccessAllowed',J.allowed)f.hub:SetAttribute(
-'AccessKind',J.kind)f.hub:SetAttribute('AccessRemainingSeconds',J.remainingMs
-and math.ceil(J.remainingMs/1000))end end local J=request or http_request or(syn
-and syn.request)local K=false G=a.new({now=function()return DateTime.now().
-UnixTimestampMillis end,uuid=function()return b:GenerateGUID(false)end,load=
+,464),Visible=false})local function J(K)I.Text=K I.Visible=true if type(
+setclipboard)=='function'and pcall(setclipboard,K)then H.Text=
+'Link copied. Open it in your browser.'else H.Text=
+'Copy the address below into your browser.'end end local K local L local 
+function M(N)if g.closed then return end i:SetAttribute('AccessStatus',N.status)
+i:SetAttribute('AccessAllowed',N.allowed)q.Visible=not N.allowed if g.shield
+then g.shield.Visible=q.Visible end B.Text=N.message if N.storageWarning then B.
+Text..=' Your key could not be saved.'end if L then L.Text=N.busy and
+'Checking...'or N.retrySeconds>0 and'Wait '..N.retrySeconds..'s'or'Validate Key'
+L.Interactable=not N.busy and N.retrySeconds==0 end if g.hub and g.hub.Parent
+then g.hub:SetAttribute('AccessAllowed',N.allowed)g.hub:SetAttribute(
+'AccessKind',N.kind)g.hub:SetAttribute('AccessRemainingSeconds',N.remainingMs
+and math.ceil(N.remainingMs/1000))end end local N=request or http_request or(syn
+and syn.request)local O=false K=b.new({now=function()return DateTime.now().
+UnixTimestampMillis end,uuid=function()return c:GenerateGUID(false)end,load=
 function()assert(type(readfile)=='function'and type(writefile)=='function'and
-type(isfile)=='function')if not isfile(g)then return nil end return b:
-JSONDecode(readfile(g))end,save=function(L)local M=b:JSONEncode(L)writefile(g,M)
-assert(readfile(g)==M)end,post=function(L,M)assert(type(J)=='function')assert(
-not K)K=true local N,O=false,nil task.spawn(function()local P,Q=pcall(J,{Url=L,
-Method='POST',Headers={['Content-Type']='application/json'},Body=b:JSONEncode(M)
-,Timeout=12})if P then O=Q end h:SetAttribute('ValidationHttpStatus',P and type(
-Q)=='table'and Q.StatusCode or 0)h:SetAttribute('ValidationTransportCompleted',
-true)K=false N=true end)local P=os.clock()+13 repeat task.wait(0.05)until N or f
-.closed or os.clock()>=P assert(N and type(O)=='table')local Q if type(O.Body)==
-'string'and#O.Body<=4096 then local R,S=pcall(b.JSONDecode,b,O.Body)if R then Q=
-S end end return{status=O.StatusCode,body=Q,headers=O.Headers,nullExpiry=type(O.
-Body)=='string'and O.Body:match('"expiresAt"%s*:%s*null%s*[,}]')~=nil}end,
-httpDate=function(L)local M={Jan=1,Feb=2,Mar=3,Apr=4,May=5,Jun=6,Jul=7,Aug=8,Sep
-=9,Oct=10,Nov=11,Dec=12}local N,O,P,Q,R,S=tostring(L):match(
-'^%a+, (%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT$')if N and M[O]then
-return DateTime.fromUniversalTime(tonumber(P),M[O],tonumber(N),tonumber(Q),
-tonumber(R),tonumber(S)).UnixTimestampMillis end end,onChange=I,onLock=function(
-)if f.hub and f.hub.Parent then local L=f.hub:FindFirstChild(
-'Cleanup connected tools')if L then pcall(function()L:Invoke(true)end)end local
-M=f.hub:FindFirstChild('Safe area')local N=M and M:FindFirstChild('Glass hub')if
-N then N.Visible=true end end end})H=C('Validate','Validate Key',true,true,
-function()local L=y.Text y.Text=''G:validate(L,true)end)C('Get Key','Get Key',
-false,false,function()F(a.website)end)function f:Guard()local L=G:
-authorizeExecution()I(G:view())return L and not self.closed end function f:
-IsAllowed()return not self.closed and G:view().allowed end function f:Logo()
-return u or''end function f:SetTheme(L)if self.badge then self.badge.TextColor3=
-L.muted end local M={L.panel,L.surface,L.border,L.ink,L.muted,L.accent}local N=o
-:GetDescendants()table.insert(N,o)if self.shield then table.insert(N,self.shield
-)end for O,P in ipairs(N)do for Q,R in ipairs(l)do if P:IsA('GuiObject')and P.
-BackgroundColor3==R then P.BackgroundColor3=M[Q]end if(P:IsA('TextLabel')or P:
-IsA('TextButton')or P:IsA('TextBox'))and P.TextColor3==R then P.TextColor3=M[Q]
-end if P:IsA('UIStroke')and P.Color==R then P.Color=M[Q]end end end for O,P in
-ipairs(M)do l[O]=P end end function f:Attach(L,M)self.hub=L local N=Instance.
-new('Frame')N.Name='Key access shield'N.Size=UDim2.fromScale(1,1)N.
-BackgroundColor3=o.BackgroundColor3 N.BackgroundTransparency=0.04 N.Active=true
-N.ZIndex=50 N.Parent=M self.shield=N o.Parent=N o.Position=UDim2.new(0.5,0,0.5,0
-)M:GetPropertyChangedSignal('AbsoluteSize'):Connect(q)task.defer(q)local O=
-Instance.new('TextButton')O.Name='Access remaining'O.Size=UDim2.fromOffset(155,
-22)O.Position=UDim2.new(0.5,-77,0,38)O.BackgroundTransparency=1 O.TextColor3=
-Color3.fromRGB(240,196,222)O.Font=Enum.Font.GothamMedium O.TextSize=11 O.Parent=
-M O.Activated:Connect(function()F(a.myKeys)O.Text='Renewal link copied'end)self.
-badge=O L.Destroying:Connect(function()self:Destroy()end)end function f:Destroy(
-)if self.closed then return end self.closed=true G:close()if self.hub and self.
-hub.Parent then local L=self.hub:FindFirstChild('Cleanup connected tools')if L
-then pcall(function()L:Invoke()end)end self.hub:Destroy()end h:Destroy()if self.
-shield and self.shield.Parent then self.shield:Destroy()end if o.Parent then o:
-Destroy()end if d.ZeroHAccessSession==self then d.ZeroHAccessSession=nil end end
-d.ZeroHAccessSession=f G:restore()if G:view().hasRememberedKey then task.spawn(
-function()G:validate(nil,true)end)end task.spawn(function()while not f.closed do
-G:tick()local L=G:view()I(L)if f.shield then f.shield.Visible=o.Visible end if f
-.badge then f.badge.Text=L.allowed and(L.kind=='lifetime'and'Lifetime access'or
-string.format('%s \u{b7} %dh %02dm',L.kind,math.floor((L.remainingMs or 0)/
-3600000),math.floor((L.remainingMs or 0)/60000)%60))or'Renew access'end task.
-wait(1)end end)while not f.closed and not G:view().allowed do task.wait(0.1)end
-return f end)()if a.closed then return end local b=game:GetService('Players')
-local c=game:GetService('UserInputService')local d=game:GetService('GuiService')
-local e=game:GetService('TweenService')local f=game:GetService('RunService')
-local g=game:GetService('TeleportService')local h=getfenv().STATE local i=b.
-LocalPlayer if not i then warn(
-'Zeroh Script Hub needs a Roblox client with a local player.')return end local j
-=i:WaitForChild('PlayerGui')local k='ZerohScriptHub'local l=
-'ZerohStartupBackdrop'for m,n in ipairs(j:GetChildren())do if n:IsA('ScreenGui')
-and(n.Name==k or n.Name==l or n.Name=='ZeroHAnimalSniperOverlay')then local o=n:
-FindFirstChild('Cleanup connected tools')if o and o:IsA('BindableFunction')then
-pcall(function()o:Invoke()end)end n:Destroy()end end local m={{id='10563114921',
+type(isfile)=='function')if not isfile(h)then return nil end return c:
+JSONDecode(readfile(h))end,save=function(P)local Q=c:JSONEncode(P)writefile(h,Q)
+assert(readfile(h)==Q)end,post=function(P,Q)assert(type(N)=='function')assert(
+not O)O=true local R,S=false,nil task.spawn(function()local T,U=pcall(N,{Url=P,
+Method='POST',Headers={['Content-Type']='application/json'},Body=c:JSONEncode(Q)
+,Timeout=12})if T then S=U end i:SetAttribute('ValidationHttpStatus',T and type(
+U)=='table'and U.StatusCode or 0)i:SetAttribute('ValidationTransportCompleted',
+true)O=false R=true end)local T=os.clock()+13 repeat task.wait(0.05)until R or g
+.closed or os.clock()>=T assert(R and type(S)=='table')local U if type(S.Body)==
+'string'and#S.Body<=4096 then local V,W=pcall(c.JSONDecode,c,S.Body)if V then U=
+W end end return{status=S.StatusCode,body=U,headers=S.Headers,nullExpiry=type(S.
+Body)=='string'and S.Body:match('"expiresAt"%s*:%s*null%s*[,}]')~=nil}end,
+httpDate=function(P)local Q={Jan=1,Feb=2,Mar=3,Apr=4,May=5,Jun=6,Jul=7,Aug=8,Sep
+=9,Oct=10,Nov=11,Dec=12}local R,S,T,U,V,W=tostring(P):match(
+'^%a+, (%d%d) (%a%a%a) (%d%d%d%d) (%d%d):(%d%d):(%d%d) GMT$')if R and Q[S]then
+return DateTime.fromUniversalTime(tonumber(T),Q[S],tonumber(R),tonumber(U),
+tonumber(V),tonumber(W)).UnixTimestampMillis end end,onChange=M,onLock=function(
+)if g.hub and g.hub.Parent then local P=g.hub:FindFirstChild(
+'Cleanup connected tools')if P then pcall(function()P:Invoke(true)end)end local
+Q=g.hub:FindFirstChild('Safe area')local R=Q and Q:FindFirstChild('Glass hub')if
+R then R.Visible=true end end end})L=G('Validate','Validate Key',true,true,
+function()local P=C.Text C.Text=''K:validate(P,true)end)G('Get Key','Get Key',
+false,false,function()J(b.website)end)function g:Guard()local P=K:
+authorizeExecution()M(K:view())return P and not self.closed end function g:
+IsAllowed()return not self.closed and K:view().allowed end function g:Logo()
+return y or''end function g:SetTheme(P)if self.badge then self.badge.TextColor3=
+P.muted end local Q={P.panel,P.surface,P.border,P.ink,P.muted,P.accent}local R=q
+:GetDescendants()table.insert(R,q)if self.shield then table.insert(R,self.shield
+)end for S,T in ipairs(R)do for U,V in ipairs(m)do if T:IsA('GuiObject')and T.
+BackgroundColor3==V then T.BackgroundColor3=Q[U]end if(T:IsA('TextLabel')or T:
+IsA('TextButton')or T:IsA('TextBox'))and T.TextColor3==V then T.TextColor3=Q[U]
+end if T:IsA('UIStroke')and T.Color==V then T.Color=Q[U]end end end for S,T in
+ipairs(Q)do m[S]=T end end function g:Attach(P,Q,R)self.hub=P local S=Instance.
+new('Frame')S.Name='Key access shield'S.Size=UDim2.fromScale(1,1)S.
+BackgroundColor3=q.BackgroundColor3 S.BackgroundTransparency=0.04 S.Active=true
+S.ZIndex=50 S.Parent=Q self.shield=S q.Parent=S q.Position=UDim2.new(0.5,0,0.5,0
+)u.destroy()u=a.bind({target=Q,handle=t,input=game:GetService('UserInputService'
+),scroll=q,apply=R and R.apply,enabled=function()return q.Visible and not self.
+closed end})Q:GetPropertyChangedSignal('AbsoluteSize'):Connect(s)task.defer(s)
+local T=Instance.new('TextButton')T.Name='Access remaining'T.Size=UDim2.
+fromOffset(155,22)T.Position=UDim2.new(0.5,-77,0,38)T.BackgroundTransparency=1 T
+.TextColor3=Color3.fromRGB(240,196,222)T.Font=Enum.Font.GothamMedium T.TextSize=
+11 T.Parent=Q T.Activated:Connect(function()J(b.myKeys)T.Text=
+'Renewal link copied'end)self.badge=T P.Destroying:Connect(function()self:
+Destroy()end)end function g:Destroy()if self.closed then return end self.closed=
+true u.destroy()K:close()if self.hub and self.hub.Parent then local P=self.hub:
+FindFirstChild('Cleanup connected tools')if P then pcall(function()P:Invoke()end
+)end self.hub:Destroy()end i:Destroy()if self.shield and self.shield.Parent then
+self.shield:Destroy()end if q.Parent then q:Destroy()end if e.ZeroHAccessSession
+==self then e.ZeroHAccessSession=nil end end e.ZeroHAccessSession=g K:restore()
+if K:view().hasRememberedKey then task.spawn(function()K:validate(nil,true)end)
+end task.spawn(function()while not g.closed do K:tick()local P=K:view()M(P)if g.
+shield then g.shield.Visible=q.Visible end if g.badge then g.badge.Text=P.
+allowed and(P.kind=='lifetime'and'Lifetime access'or string.format(
+'%s \u{b7} %dh %02dm',P.kind,math.floor((P.remainingMs or 0)/3600000),math.
+floor((P.remainingMs or 0)/60000)%60))or'Renew access'end task.wait(1)end end)
+while not g.closed and not K:view().allowed do task.wait(0.1)end return g end)()
+if b.closed then return end local c=game:GetService('Players')local d=game:
+GetService('UserInputService')local e=game:GetService('GuiService')local f=game:
+GetService('TweenService')local g=game:GetService('RunService')local h=game:
+GetService('TeleportService')local i=getfenv().STATE local j=c.LocalPlayer if
+not j then warn('Zeroh Script Hub needs a Roblox client with a local player.')
+return end local k=j:WaitForChild('PlayerGui')local l='ZerohScriptHub'local m=
+'ZerohStartupBackdrop'for n,o in ipairs(k:GetChildren())do if o:IsA('ScreenGui')
+and(o.Name==l or o.Name==m or o.Name=='ZeroHAnimalSniperOverlay')then local p=o:
+FindFirstChild('Cleanup connected tools')if p and p:IsA('BindableFunction')then
+pcall(function()p:Invoke()end)end o:Destroy()end end local n={{id='10563114921',
 universeId=10563114921,placeId=107778070777162,name='Steal An Egg',genre=
 'Simulation',players=582338,color='#384E83'},{id='994732206',universeId=
 994732206,placeId=2753915549,name='Blox Fruits',genre='RPG',players=189324,color
@@ -430,10 +478,10 @@ id='3310460039',universeId=3310460039,placeId=8712817601,name=
 '#4E3B7F'},{id='88070565',universeId=88070565,placeId=185655149,name=
 '[] Welcome to Bloxburg',genre='Town and City',players=8727,color='#286176'},{id
 ='65241',universeId=65241,placeId=189707,name='Natural Disaster Survival',genre=
-'Other',players=4655,color='#3A536F'}}local n=#m local o={id='10776342404',
+'Other',players=4655,color='#3A536F'}}local o=#n local p={id='10776342404',
 universeId=10776342404,placeId=132307073778878,name='Eternal Mining Incremental'
-,genre='Simulation',players=1531,color='#3E5970'}local p=
-'https://www.roblox.com/games/'..o.placeId..'/Eternal-Mining-Incremental'local q
+,genre='Simulation',players=1531,color='#3E5970'}local q=
+'https://www.roblox.com/games/'..p.placeId..'/Eternal-Mining-Incremental'local r
 ={{id='10776692342',universeId=10776692342,placeId=134649509355224,name=
 'Snipe For Animals',genre='Simulation',players=0,color='#286176'},{id=
 '10770730129',universeId=10770730129,placeId=106931373443671,name=
@@ -449,336 +497,340 @@ universeId=10626746750,placeId=110434609045277,name='The Creator-God Sim',genre=
 10741302505,placeId=133363783004873,name='Collect And Flex!',genre='Simulation',
 players=59,color='#4E3B7F'},{id='10268960646',universeId=10268960646,placeId=
 93844268955707,name='Untitled Wheelie Game',genre='Simulation',players=555,color
-='#384E83'}}local r={}local s={}for t,u in ipairs(m)do r[u.universeId]=true end
-for t,u in ipairs(q)do s[u.universeId]='Supported'if not r[u.universeId]then
-table.insert(m,u)r[u.universeId]=true end end for t,u in ipairs(m)do if u.
-universeId==o.universeId then o.players=u.players m[t]=o break end end if not r[
-o.universeId]then table.insert(m,o)end s[o.universeId]='Companion'local t={
+='#384E83'}}local s={}local t={}for u,v in ipairs(n)do s[v.universeId]=true end
+for u,v in ipairs(r)do t[v.universeId]='Supported'if not s[v.universeId]then
+table.insert(n,v)s[v.universeId]=true end end for u,v in ipairs(n)do if v.
+universeId==p.universeId then p.players=v.players n[u]=p break end end if not s[
+p.universeId]then table.insert(n,p)end t[p.universeId]='Companion'local u={
 Companion={detail='Mining companion available',ink='#AFF1CF',fill='#23443D'},
 Unsupported={detail='Game unsupported',ink='#F5B7B8',fill='#432D3A'},Supported={
 detail='Game supported',ink='#AFF1CF',fill='#23443D'},['Coming soon']={detail=
-'Game support coming soon',ink='#FFDA9F',fill='#493B31'}}local function u(v)
-return s[v.universeId]or'Unsupported'end local v local w local x={}local y local
-z local A local B={}B[10776692342]=function(C)assert(game.GameId==10776692342,
-'Join Snipe For Animals to use these controls.')local D=game:GetService(
-'ReplicatedStorage')local E=game:GetService('CollectionService')local F=D:
-WaitForChild('Shared',10)local G=D:WaitForChild('Remotes',10)local H=i.
-PlayerScripts:WaitForChild('Client',10)assert(F and G and H,
-'Waiting for Snipe For Animals modules')local function I(J,K)local L=J:
-WaitForChild(K,10)assert(L and L:IsA('ModuleScript'),K..' module unavailable')
-return require(L::any)end local J=I(F,'Eggs')local K=I(F,'Herd')local L=I(F,
-'ScopeReach')local M=I(F,'GunShop')local N=I(F,'AfkStation')local O=I(F,'Farm')
-local P=I(H,'Inventory')local Q=I(H,'Scope')local R=I(H,'Travel')local S=I(H,
-'ShotCutscene')local T=I(H,'ScreenFade')local U=I(H,'Takeover')local V:any={
-active=true,status='Ready',shots=0,catches=0,boosts=0,purchases=0,sold=0}local W
-=I(F,'Quests')local X,Y=os.clock(),i:GetAttribute('ScopePoints')or 0 local Z,_,
-aa=nil,nil,0 local ab={}local ac,ad,ae={},{},{}local af,ag local ah,ai='Train',
-os.clock()local aj=false local ak,al,am,an,ao,ap=0,0,0,0,0,0 local aq,ar,as
-local at,au,av=0,0,0 local aw,ax=0,false local ay,az=nil,0 local aA,aB=nil,nil
-local aC,aD,aE,aF=nil,nil,nil,0 local aG,aH,aI={},{},{}local aJ,aK=false,false V
-.mothShots,V.mothCatches,V.mothShards=0,0,0 V.mothStatus='Off'local aL,aM=false,
-false local aN=Instance.new('ScreenGui')aN.Name='ZeroHAnimalSniperOverlay'aN:
-SetAttribute('UiRole','Always')aN.ResetOnSpawn=false aN.DisplayOrder=60 aN.
-Parent=j local aO=Instance.new('TextLabel')aO.Name='Automation status'aO.
-Position=UDim2.new(0.5,-260,0,8)aO.Size=UDim2.fromOffset(520,44)aO.
-BackgroundColor3=Color3.fromRGB(21,23,39)aO.BackgroundTransparency=0.15 aO.
-TextColor3=Color3.fromRGB(241,243,255)aO.Font=Enum.Font.GothamMedium aO.TextSize
-=14 aO.TextWrapped=true aO.Parent=aN local aP=Instance.new('UICorner')aP.
-CornerRadius=UDim.new(0,12)aP.Parent=aO local aQ=Instance.new('UIStroke')aQ.
-Transparency=0.25 aQ.Parent=aO function V.applyTheme(aR)aO.BackgroundColor3=aR.
-deep aO.TextColor3=aR.ink aQ.Color=aR.border aO.BackgroundTransparency=0.08 end
-local function aR(aS,aT)local aU=aS:Connect(aT)table.insert(ac,aU)end local 
-function aS()local aT=i:GetAttribute(W.Attribute)local aU,aV=pcall(function()
-return game:GetService('HttpService'):JSONDecode(aT or'')end)Z=aU and type(aV)==
-'table'and aV or nil if _ and Z and Z.Day==_.day and(Z.Claimed or 0)>=_.index
-then V.rewards=(V.rewards or 0)+1 _=nil end end local function aT()table.clear(
-ab)for aU in string.gmatch(i:GetAttribute('UnlockedAnimals')or'','[^,]+')do ab[
-aU]=true end end aS()aT()aR(i:GetAttributeChangedSignal(W.Attribute),aS)aR(i:
-GetAttributeChangedSignal('UnlockedAnimals'),aT)function V.resetStats()X,Y=os.
-clock(),i:GetAttribute('ScopePoints')or 0 V.shots,V.catches,V.boosts,V.purchases
-,V.sold,V.rewards=0,0,0,0,0,0 V.mothShots,V.mothCatches,V.mothShards=0,0,0 end
-local function aU()if not C.autoRewards or os.clock()<aa then return end aa=os.
-clock()+2 if _ then if os.clock()-_.at<8 then return end _=nil aa=os.clock()+15
-return end local aV=G:FindFirstChild('Bounty')if not aV or not aV:IsA(
-'RemoteEvent')or not Z or type(Z.Slots)~='table'then return end if(i:
-GetAttribute('ReachStage')or 0)<W.UnlockStage then return end local aW=0 for aX,
-aY in ipairs(Z.Slots)do if type(aY.Got)=='number'and type(aY.Goal)=='number'and
-aY.Got>=aY.Goal then aW+=1 end end local aX=(Z.Claimed or 0)+1 if aX>aW or not W
-.Rewards[aX]then return end _={day=Z.Day,index=aX,at=os.clock()}aV:FireServer(
-'Reward',aX)end aR(c.InputBegan,function(aV)if aV.UserInputType==Enum.
-UserInputType.MouseButton1 or aV.KeyCode==Enum.KeyCode.ButtonR2 then av=os.
-clock()+1.25 end end)local function aV()if aC and aD and(not C.autoIceMoths or
-aE)then return true end if os.clock()<aF then return false end aF=os.clock()+5
-if type(filtergc)~='function'then return false end local aW=H:FindFirstChild(
-'Hunt')for aX,aY in ipairs({'fire','aim','targetUnder'})do for aZ,a_ in ipairs(
-filtergc('function',{Name=aY},false))do local a0,a1=pcall(getfenv,a_)if a0 and
-a1.script==aW then if aY=='fire'then aC=a_ elseif aY=='aim'then aD=a_ else aE=a_
-end break end end end return aC~=nil and aD~=nil and(not C.autoIceMoths or aE~=
-nil)end local function aW(aX)local aY={tostring(aX.MaxEquipped or 0)}local aZ={}
-for a_,a0 in ipairs(aX.Pets or{})do table.insert(aZ,table.concat({tostring(a0.Id
-),tostring(a0.Cash),tostring(a0.Boost),tostring(a0.NoSell),tostring(a0.Equipped)
-},':'))end table.sort(aZ)table.insert(aY,table.concat(aZ,','))local a_={}for a0,
-a1 in ipairs(aX.Equipped or{})do table.insert(a_,tostring(a1))end table.sort(a_)
-table.insert(aY,table.concat(a_,','))return table.concat(aY,'|')end aR(G.
-EggState.OnClientEvent,function(aX)if type(aX)~='table'then return end local aY=
-aW(aX)if aA then aB=aY aA=nil elseif aB~=aY then aB=nil end end)aR(G.HerdSpawn.
-OnClientEvent,function(aX)if type(aX)=='table'and aX.Id then ad[aX.Id]=aX end
-end)aR(G.HerdKill.OnClientEvent,function(aX,aY)ad[aX]=nil ae[aX]=nil local aZ=aX
-==ar if aZ then ar=nil end if aY==i.UserId then if aZ then V.catches+=1 end au=
-os.clock()+0.5 ao=0 end end)local function aX()local aY=workspace:
-FindFirstChild('AfkStations')return aY and aY:FindFirstChild(tostring(i.UserId))
-end local function aY()local aZ=i.Character local a_=aZ and aZ:
-FindFirstChildOfClass('Humanoid')if not a_ or a_.Health<=0 then return nil end
-return aZ:FindFirstChild('HumanoidRootPart')end local function aZ(a_)if os.
-clock()-ak<2 then return false end ak=os.clock()R.free()if not V.active then
-return false end return R.stand(a_)end local function a_()local a0=aX()local a1=
-a0 and a0:GetAttribute('Origin')return typeof(a1)=='CFrame'and a1 or nil end
-local function a0()local a1=workspace:FindFirstChild('Stages')local a2=nil if
-not a1 then return nil end for a3,a4 in ipairs(a1:GetChildren())do local a5=
-tonumber(a4.Name:match('^Stage(%d+)$'))local a6=a4:GetAttribute('LaneZ')local a7
-=C.zone=='Best reachable'or C.zone==a4:GetAttribute('StageName')if a5 and a7 and
-L.isOpen(a4)and type(a6)=='number'and L.canShoot(i,a6)then if not a2 or a5>a2
-then a2=a5 end end end return a2 end local function a1(a2)if ag or os.clock()<an
-then return end an=os.clock()+3 ag=task.spawn(function()local a3,a4=pcall(
-function()return G.HerdList:InvokeServer(a2)end)if V.active and a3 and type(a4)
-=='table'then for a5,a6 in ipairs(a4)do if a6.Id then ad[a6.Id]=a6 end end end
-ag=nil end)end local function a2(a3)local a4,a5,a6 local a7=workspace:
-GetServerTimeNow()for a8,a9 in pairs(ad)do local ba=K.pose(a9,a7)if not ba then
-ad[a8]=nil ae[a8]=nil elseif a9.Stage==a3 and(ae[a8]or 0)<=os.clock()and L.
-canShoot(i,ba.Position.Z)then local bb=J.petCash(a9.Name)local bc=K.catchOdds(a9
-.Name)local bd=not a4 if a4 then if C.priority=='Uncaught species'and ab[a9.Name
-]~=ab[a4.Name]then bd=not ab[a9.Name]elseif C.priority=='Rarest'then bd=bc>a6 or
-(bc==a6 and bb>a5)else bd=bb>a5 or(bb==a5 and bc>a6)end end if bb>=C.
-minimumIncome and bd then a4,a5,a6=a9,bb,bc end end end return a4,a5,a6 end V.
-bestTarget=a2 local function a3()local a4=M.owned(i)local a5 for a6 in pairs(a4)
-do local a7=M.ById[a6]if a7 and(not a5 or a7.Price>a5.Price)then a5=a7 end end
-return a5 end local function a4()local a5=P.state local a6 for a7,a8 in ipairs(
-a5.Pets or{})do if a8.Animal and not a8.NoSell and not a8.Boost and not a8.
-Equipped and not table.find(a5.Equipped or{},a8.Id)then local a9=a8.Cash or J.
-petCash(a8.Animal)if not a6 or a9<(a6.Cash or J.petCash(a6.Animal))then a6=a8
-end end end local a7=#(a5.Pets or{})==0 or aB==aW(a5)return a7,a6 end local 
-function a5()if os.clock()<ao then return end ao=os.clock()+(C.autoSell and 1 or
-4)if aA and os.clock()-aA>3 then aA=nil end if C.autoEquip or C.autoSell then if
-not a4()and not aA then aA=os.clock()P.send('EquipBest')end end if C.
-autoEquipGun then local a6=a3()if a6 and i:GetAttribute('GunId')~=a6.Id then G.
-GunShopEquip:FireServer(a6.Id)end end end local function a6()if ay then local a7
-=false for a8,a9 in ipairs(P.state.Pets or{})do if a9.Id==ay.id then a7=true
-break end end if not a7 then V.sold+=1 ay=nil az=os.clock()+0.8 elseif os.clock(
-)<ay.deadline then V.status='Waiting for sale confirmation'return true else ay=
-nil az=os.clock()+10 V.status='Sale was not confirmed'return true end end if not
-C.autoSell or os.clock()<az then return false end local a7,a8=a4()if not a7 then
-return false end if not a8 then return false end if a8.NoSell or a8.Boost or a8.
-Equipped or table.find(P.state.Equipped or{},a8.Id)then return false end ay={id=
-a8.Id,deadline=os.clock()+3}aN:SetAttribute('LastSaleId',a8.Id)P.send('Sell',a8.
-Id)V.status='Selling unequipped '..tostring(a8.Animal)return true end local 
-function a7(a8)local a9=math.max((i:GetAttribute('Money')or 0)-C.reserve,0)if a8
-=='Dummy'and C.autoBuyDummy then local ba=i:GetAttribute('AfkTargetLevel')or 0
-local bb=N.Levels[ba+1]if bb and bb.Price<=a9 then return{kind=a8,price=bb.Price
-,before=ba,cf=a_(),remote=G.AfkUpgrade}end elseif a8=='Slots'and C.autoBuySlots
-then local ba=i:GetAttribute('FarmLevel')or 1 local bb=O.Prices[ba+1]local bc=O.
-plotOf(i.UserId)local bd=bc and bc:GetAttribute('Area')if bb and bb<=a9 and
-typeof(bd)=='CFrame'then return{kind=a8,price=bb,before=ba,cf=bd,remote=G.
-FarmUpgrade}end elseif a8=='Gun'and C.autoBuyGun then local ba=M.owned(i)local
-bb=a3()local bc for bd,be in pairs(M.ById)do if not ba[be.Id]and be.Price<=a9
-and(not bb or be.Price>bb.Price)and(not bc or be.Price>bc.Price)then bc=be end
-end local bd=E:GetTagged('GunShopPad')local be=bd[1]if bc and be and be:IsA(
-'BasePart')then return{kind=a8,price=bc.Price,id=bc.Id,cf=be.CFrame,remote=G.
-GunShopBuy}end end return nil end local function a8()local a9=os.clock()if aq
-then local ba=aq.kind=='Gun'and M.owned(i)[aq.id]or aq.kind=='Dummy'and(i:
-GetAttribute('AfkTargetLevel')or 0)>aq.before or aq.kind=='Slots'and(i:
-GetAttribute('FarmLevel')or 1)>aq.before if ba then V.purchases+=1 aq=nil ao=0
-elseif a9<aq.untilTime then V.status='Waiting for purchase confirmation'return
-true else V.status='Purchase was not confirmed'aq=nil ap=a9+10 end end if a9<ap
-or S.isPlaying()or T.isBlack()or(U.active()and not i:GetAttribute('AfkTraining')
-and not Q.isActive())or a9<au or ar then return false end ap=a9+3 local ba=C.
-upgradeOrder=='Gun first'and{'Gun','Dummy','Slots'}or C.upgradeOrder==
-'Slots first'and{'Slots','Dummy','Gun'}or{'Dummy','Gun','Slots'}for bb,bc in
-ipairs(ba)do local bd=a7(bc)if bd and bd.cf then if not aZ(bd.cf)then return
-false end task.wait(0.25)if not V.active then return true end bd.untilTime=os.
-clock()+3 aq=bd if bd.id then bd.remote:FireServer(bd.id)else bd.remote:
-FireServer()end V.status='Buying '..bc..' with cash'return true end end return
-false end local function a9()if Q.isActive()then Q.exit()end if not i:
-GetAttribute('AfkTraining')then local ba=a_()if not ba then V.status=
-'Waiting for your training station'return end if aZ(ba)then aM=true end V.status
-='Entering training'return end V.status='Training on '..tostring((N.Levels[i:
-GetAttribute('AfkTargetLevel')or 1]or{}).Name or'dummy')end local function ba()
-if i:GetAttribute('AfkTraining')then G.AfkLeave:FireServer()V.status=
-'Leaving training'task.wait(0.5)return end if not Q.isActive()then if os.clock()
-<at then V.status='Waiting for normal scope entry'return end local bb=E:
-GetTagged('ScopeZone')[1]if not bb or not bb:IsA('BasePart')then V.status=
-'Waiting for shooting line'return end local bc=bb:GetAttribute('ScopeFacing')if
-typeof(bc)~='Vector3'then bc=bb.CFrame.LookVector end bc=Vector3.new(bc.X,0,bc.Z
-)if bc.Magnitude<0.001 then V.status='Waiting for shooting direction'return end
-bc=bc.Unit local bd=bb.Position+Vector3.new(0,bb.Size.Y/2,0)if i:GetAttribute(
-'OnScopeLine')then if not aZ(CFrame.lookAt(bd-bc*(bb.Size.Z/2+5),bd+bc))then
-return end task.wait(0.4)if not V.active then return end R.stand(CFrame.lookAt(
-bd,bd+bc))aL=true at=os.clock()+5 elseif aZ(CFrame.lookAt(bd,bd+bc))then aL=true
-at=os.clock()+5 end V.status='Entering shooting line'return end return true end
-local function bb(bc)if bc:IsA('BasePart')and bc.Name=='FrostFlyerHit'and type(
-bc:GetAttribute('FlyerId'))=='number'then aG[bc]=true end end for bc,bd in
-ipairs(E:GetTagged('ShotTarget'))do bb(bd)end aR(E:GetInstanceAddedSignal(
-'ShotTarget'),bb)aR(E:GetInstanceRemovedSignal('ShotTarget'),function(bc)aG[bc],
-aH[bc]=nil,nil end)aR(D:GetAttributeChangedSignal('FrostWeatherPlan'),function()
-aK=false end)local bc=G:FindFirstChild('FrostFlyerCaught')if bc and bc:IsA(
-'RemoteEvent')then aR(bc.OnClientEvent,function(bd)if not V.active or type(bd)~=
-'table'or type(bd.id)~='number'then return end local be=aI[bd.id]local bf=be~=
-nil and os.clock()-be<10 aI[bd.id]=nil if bf then V.mothCatches+=1 V.mothShards
-+=math.max(0,tonumber(bd.amount)or 0)end if bd.capped==true then aK=true end end
-)end local function bd()if not C.autoIceMoths then V.mothStatus='Off'return
-false end if aK then V.mothStatus='Blizzard shard cap reached'return false end
-local be=workspace.CurrentCamera local bf,bg,bh local bi=os.clock()for bj,bk in
-pairs(aI)do if bi-bk>=10 then aI[bj]=nil end end for bj in pairs(aG)do if bj.
-Parent and bj:IsDescendantOf(workspace)and bj.CanQuery and L.canShoot(i,bj.
-Position.Z)then local bk=be and(bj.Position-be.CFrame.Position).Magnitude or 0
-local bl=bi>=(aH[bj]or 0)if not bf or(bl and not bh)or(bl==bh and bk<bg)then bf,
-bg,bh=bj,bk,bl end end end if not bf then V.mothStatus=
-'Waiting for reachable ice moths'return false end V.mothStatus=
-'Tracking ice moths'if not ba()then return true end if Q.inScene()then V.
-mothStatus='Waiting for catch scene'return true end if bi<am or bi<(aH[bf]or 0)
-then return true end if not aV()then V.mothStatus=
-'Native firing callback unavailable'return true end be=workspace.CurrentCamera
-if not be or(bf.Position-be.CFrame.Position).Magnitude<0.01 then return true end
-local bj=be.CFrame local bk=CFrame.lookAt(bj.Position,bf.Position)be.CFrame=bk
-local bl,bm=pcall(function()local bl,bm=aE(be)local bn,bo=aD(be)if bl~=bf or not
-bm or not L.canShoot(i,bm.Z)then return false end if bn and bo and(bo-bj.
-Position).Magnitude<(bm-bj.Position).Magnitude then return false end aI[bf:
-GetAttribute('FlyerId')]=bi aC()return true end)if be.CFrame==bk then be.CFrame=
-bj end if not bl or not bm then aH[bf]=bi+0.5 V.mothStatus=bl and
+'Game support coming soon',ink='#FFDA9F',fill='#493B31'}}local function v(w)
+return t[w.universeId]or'Unsupported'end local w local x local y={}local z local
+A local B local C={}C[10776692342]=function(D)assert(game.GameId==10776692342,
+'Join Snipe For Animals to use these controls.')local E=game:GetService(
+'ReplicatedStorage')local F=game:GetService('CollectionService')local G=E:
+WaitForChild('Shared',10)local H=E:WaitForChild('Remotes',10)local I=j.
+PlayerScripts:WaitForChild('Client',10)assert(G and H and I,
+'Waiting for Snipe For Animals modules')local function J(K,L)local M=K:
+WaitForChild(L,10)assert(M and M:IsA('ModuleScript'),L..' module unavailable')
+return require(M::any)end local K=J(G,'Eggs')local L=J(G,'Herd')local M=J(G,
+'ScopeReach')local N=J(G,'GunShop')local O=J(G,'AfkStation')local P=J(G,'Farm')
+local Q=J(I,'Inventory')local R=J(I,'Scope')local S=J(I,'Travel')local T=J(I,
+'ShotCutscene')local U=J(I,'ScreenFade')local V=J(I,'Takeover')local W:any={
+active=true,status='Ready',shots=0,catches=0,boosts=0,purchases=0,sold=0}local X
+=J(G,'Quests')local Y,Z=os.clock(),j:GetAttribute('ScopePoints')or 0 local _,aa,
+ab=nil,nil,0 local ac={}local ad,ae,af={},{},{}local ag,ah local ai,aj='Train',
+os.clock()local ak=false local al,am,an,ao,ap,aq=0,0,0,0,0,0 local ar,as,at
+local au,av,aw=0,0,0 local ax,ay=0,false local az,aA=nil,0 local aB,aC=nil,nil
+local aD,aE,aF,aG=nil,nil,nil,0 local aH,aI,aJ={},{},{}local aK,aL=false,false W
+.mothShots,W.mothCatches,W.mothShards=0,0,0 W.mothStatus='Off'local aM,aN=false,
+false local aO=Instance.new('ScreenGui')aO.Name='ZeroHAnimalSniperOverlay'aO:
+SetAttribute('UiRole','Always')aO.ResetOnSpawn=false aO.DisplayOrder=60 aO.
+Parent=k local aP=Instance.new('Frame')aP.Name='HUD safe area'aP.Size=UDim2.
+fromScale(1,1)aP.BackgroundTransparency=1 aP.Parent=aO local aQ=Instance.new(
+'TextLabel')aQ.Name='Automation status'aQ.Position=UDim2.new(0.5,-260,0,8)aQ.
+Size=UDim2.fromOffset(520,44)aQ.BackgroundColor3=Color3.fromRGB(21,23,39)aQ.
+BackgroundTransparency=0.15 aQ.TextColor3=Color3.fromRGB(241,243,255)aQ.Font=
+Enum.Font.GothamMedium aQ.TextSize=14 aQ.TextWrapped=true aQ.Parent=aP local aR=
+a.bind({target=aQ,handle=aQ,input=d})local function aS()aQ.Size=UDim2.
+fromOffset(math.min(520,math.max(220,aP.AbsoluteSize.X-24)),52)aR.fit()end aP:
+GetPropertyChangedSignal('AbsoluteSize'):Connect(aS)task.defer(aS)local aT=
+Instance.new('UICorner')aT.CornerRadius=UDim.new(0,12)aT.Parent=aQ local aU=
+Instance.new('UIStroke')aU.Transparency=0.25 aU.Parent=aQ function W.applyTheme(
+aV)aQ.BackgroundColor3=aV.deep aQ.TextColor3=aV.ink aU.Color=aV.border aQ.
+BackgroundTransparency=0.08 end local function aV(aW,aX)local aY=aW:Connect(aX)
+table.insert(ad,aY)end local function aW()local aX=j:GetAttribute(X.Attribute)
+local aY,aZ=pcall(function()return game:GetService('HttpService'):JSONDecode(aX
+or'')end)_=aY and type(aZ)=='table'and aZ or nil if aa and _ and _.Day==aa.day
+and(_.Claimed or 0)>=aa.index then W.rewards=(W.rewards or 0)+1 aa=nil end end
+local function aX()table.clear(ac)for aY in string.gmatch(j:GetAttribute(
+'UnlockedAnimals')or'','[^,]+')do ac[aY]=true end end aW()aX()aV(j:
+GetAttributeChangedSignal(X.Attribute),aW)aV(j:GetAttributeChangedSignal(
+'UnlockedAnimals'),aX)function W.resetStats()Y,Z=os.clock(),j:GetAttribute(
+'ScopePoints')or 0 W.shots,W.catches,W.boosts,W.purchases,W.sold,W.rewards=0,0,0
+,0,0,0 W.mothShots,W.mothCatches,W.mothShards=0,0,0 end local function aY()if
+not D.autoRewards or os.clock()<ab then return end ab=os.clock()+2 if aa then if
+os.clock()-aa.at<8 then return end aa=nil ab=os.clock()+15 return end local aZ=H
+:FindFirstChild('Bounty')if not aZ or not aZ:IsA('RemoteEvent')or not _ or type(
+_.Slots)~='table'then return end if(j:GetAttribute('ReachStage')or 0)<X.
+UnlockStage then return end local a_=0 for a0,a1 in ipairs(_.Slots)do if type(a1
+.Got)=='number'and type(a1.Goal)=='number'and a1.Got>=a1.Goal then a_+=1 end end
+local a0=(_.Claimed or 0)+1 if a0>a_ or not X.Rewards[a0]then return end aa={day
+=_.Day,index=a0,at=os.clock()}aZ:FireServer('Reward',a0)end aV(d.InputBegan,
+function(aZ)if aZ.UserInputType==Enum.UserInputType.MouseButton1 or aZ.KeyCode==
+Enum.KeyCode.ButtonR2 then aw=os.clock()+1.25 end end)local function aZ()if aD
+and aE and(not D.autoIceMoths or aF)then return true end if os.clock()<aG then
+return false end aG=os.clock()+5 if type(filtergc)~='function'then return false
+end local a_=I:FindFirstChild('Hunt')for a0,a1 in ipairs({'fire','aim',
+'targetUnder'})do for a2,a3 in ipairs(filtergc('function',{Name=a1},false))do
+local a4,a5=pcall(getfenv,a3)if a4 and a5.script==a_ then if a1=='fire'then aD=
+a3 elseif a1=='aim'then aE=a3 else aF=a3 end break end end end return aD~=nil
+and aE~=nil and(not D.autoIceMoths or aF~=nil)end local function a_(a0)local a1=
+{tostring(a0.MaxEquipped or 0)}local a2={}for a3,a4 in ipairs(a0.Pets or{})do
+table.insert(a2,table.concat({tostring(a4.Id),tostring(a4.Cash),tostring(a4.
+Boost),tostring(a4.NoSell),tostring(a4.Equipped)},':'))end table.sort(a2)table.
+insert(a1,table.concat(a2,','))local a3={}for a4,a5 in ipairs(a0.Equipped or{})
+do table.insert(a3,tostring(a5))end table.sort(a3)table.insert(a1,table.concat(
+a3,','))return table.concat(a1,'|')end aV(H.EggState.OnClientEvent,function(a0)
+if type(a0)~='table'then return end local a1=a_(a0)if aB then aC=a1 aB=nil
+elseif aC~=a1 then aC=nil end end)aV(H.HerdSpawn.OnClientEvent,function(a0)if
+type(a0)=='table'and a0.Id then ae[a0.Id]=a0 end end)aV(H.HerdKill.OnClientEvent
+,function(a0,a1)ae[a0]=nil af[a0]=nil local a2=a0==as if a2 then as=nil end if
+a1==j.UserId then if a2 then W.catches+=1 end av=os.clock()+0.5 ap=0 end end)
+local function a0()local a1=workspace:FindFirstChild('AfkStations')return a1 and
+a1:FindFirstChild(tostring(j.UserId))end local function a1()local a2=j.Character
+local a3=a2 and a2:FindFirstChildOfClass('Humanoid')if not a3 or a3.Health<=0
+then return nil end return a2:FindFirstChild('HumanoidRootPart')end local 
+function a2(a3)if os.clock()-al<2 then return false end al=os.clock()S.free()if
+not W.active then return false end return S.stand(a3)end local function a3()
+local a4=a0()local a5=a4 and a4:GetAttribute('Origin')return typeof(a5)==
+'CFrame'and a5 or nil end local function a4()local a5=workspace:FindFirstChild(
+'Stages')local a6=nil if not a5 then return nil end for a7,a8 in ipairs(a5:
+GetChildren())do local a9=tonumber(a8.Name:match('^Stage(%d+)$'))local ba=a8:
+GetAttribute('LaneZ')local bb=D.zone=='Best reachable'or D.zone==a8:
+GetAttribute('StageName')if a9 and bb and M.isOpen(a8)and type(ba)=='number'and
+M.canShoot(j,ba)then if not a6 or a9>a6 then a6=a9 end end end return a6 end
+local function a5(a6)if ah or os.clock()<ao then return end ao=os.clock()+3 ah=
+task.spawn(function()local a7,a8=pcall(function()return H.HerdList:InvokeServer(
+a6)end)if W.active and a7 and type(a8)=='table'then for a9,ba in ipairs(a8)do if
+ba.Id then ae[ba.Id]=ba end end end ah=nil end)end local function a6(a7)local a8
+,a9,ba local bb=workspace:GetServerTimeNow()for bc,bd in pairs(ae)do local be=L.
+pose(bd,bb)if not be then ae[bc]=nil af[bc]=nil elseif bd.Stage==a7 and(af[bc]or
+0)<=os.clock()and M.canShoot(j,be.Position.Z)then local bf=K.petCash(bd.Name)
+local bg=L.catchOdds(bd.Name)local bh=not a8 if a8 then if D.priority==
+'Uncaught species'and ac[bd.Name]~=ac[a8.Name]then bh=not ac[bd.Name]elseif D.
+priority=='Rarest'then bh=bg>ba or(bg==ba and bf>a9)else bh=bf>a9 or(bf==a9 and
+bg>ba)end end if bf>=D.minimumIncome and bh then a8,a9,ba=bd,bf,bg end end end
+return a8,a9,ba end W.bestTarget=a6 local function a7()local a8=N.owned(j)local
+a9 for ba in pairs(a8)do local bb=N.ById[ba]if bb and(not a9 or bb.Price>a9.
+Price)then a9=bb end end return a9 end local function a8()local a9=Q.state local
+ba for bb,bc in ipairs(a9.Pets or{})do if bc.Animal and not bc.NoSell and not bc
+.Boost and not bc.Equipped and not table.find(a9.Equipped or{},bc.Id)then local
+bd=bc.Cash or K.petCash(bc.Animal)if not ba or bd<(ba.Cash or K.petCash(ba.
+Animal))then ba=bc end end end local bb=#(a9.Pets or{})==0 or aC==a_(a9)return
+bb,ba end local function a9()if os.clock()<ap then return end ap=os.clock()+(D.
+autoSell and 1 or 4)if aB and os.clock()-aB>3 then aB=nil end if D.autoEquip or
+D.autoSell then if not a8()and not aB then aB=os.clock()Q.send('EquipBest')end
+end if D.autoEquipGun then local ba=a7()if ba and j:GetAttribute('GunId')~=ba.Id
+then H.GunShopEquip:FireServer(ba.Id)end end end local function ba()if az then
+local bb=false for bc,bd in ipairs(Q.state.Pets or{})do if bd.Id==az.id then bb=
+true break end end if not bb then W.sold+=1 az=nil aA=os.clock()+0.8 elseif os.
+clock()<az.deadline then W.status='Waiting for sale confirmation'return true
+else az=nil aA=os.clock()+10 W.status='Sale was not confirmed'return true end
+end if not D.autoSell or os.clock()<aA then return false end local bb,bc=a8()if
+not bb then return false end if not bc then return false end if bc.NoSell or bc.
+Boost or bc.Equipped or table.find(Q.state.Equipped or{},bc.Id)then return false
+end az={id=bc.Id,deadline=os.clock()+3}aO:SetAttribute('LastSaleId',bc.Id)Q.
+send('Sell',bc.Id)W.status='Selling unequipped '..tostring(bc.Animal)return true
+end local function bb(bc)local bd=math.max((j:GetAttribute('Money')or 0)-D.
+reserve,0)if bc=='Dummy'and D.autoBuyDummy then local be=j:GetAttribute(
+'AfkTargetLevel')or 0 local bf=O.Levels[be+1]if bf and bf.Price<=bd then return{
+kind=bc,price=bf.Price,before=be,cf=a3(),remote=H.AfkUpgrade}end elseif bc==
+'Slots'and D.autoBuySlots then local be=j:GetAttribute('FarmLevel')or 1 local bf
+=P.Prices[be+1]local bg=P.plotOf(j.UserId)local bh=bg and bg:GetAttribute('Area'
+)if bf and bf<=bd and typeof(bh)=='CFrame'then return{kind=bc,price=bf,before=be
+,cf=bh,remote=H.FarmUpgrade}end elseif bc=='Gun'and D.autoBuyGun then local be=N
+.owned(j)local bf=a7()local bg for bh,bi in pairs(N.ById)do if not be[bi.Id]and
+bi.Price<=bd and(not bf or bi.Price>bf.Price)and(not bg or bi.Price>bg.Price)
+then bg=bi end end local bh=F:GetTagged('GunShopPad')local bi=bh[1]if bg and bi
+and bi:IsA('BasePart')then return{kind=bc,price=bg.Price,id=bg.Id,cf=bi.CFrame,
+remote=H.GunShopBuy}end end return nil end local function bc()local bd=os.clock(
+)if ar then local be=ar.kind=='Gun'and N.owned(j)[ar.id]or ar.kind=='Dummy'and(j
+:GetAttribute('AfkTargetLevel')or 0)>ar.before or ar.kind=='Slots'and(j:
+GetAttribute('FarmLevel')or 1)>ar.before if be then W.purchases+=1 ar=nil ap=0
+elseif bd<ar.untilTime then W.status='Waiting for purchase confirmation'return
+true else W.status='Purchase was not confirmed'ar=nil aq=bd+10 end end if bd<aq
+or T.isPlaying()or U.isBlack()or(V.active()and not j:GetAttribute('AfkTraining')
+and not R.isActive())or bd<av or as then return false end aq=bd+3 local be=D.
+upgradeOrder=='Gun first'and{'Gun','Dummy','Slots'}or D.upgradeOrder==
+'Slots first'and{'Slots','Dummy','Gun'}or{'Dummy','Gun','Slots'}for bf,bg in
+ipairs(be)do local bh=bb(bg)if bh and bh.cf then if not a2(bh.cf)then return
+false end task.wait(0.25)if not W.active then return true end bh.untilTime=os.
+clock()+3 ar=bh if bh.id then bh.remote:FireServer(bh.id)else bh.remote:
+FireServer()end W.status='Buying '..bg..' with cash'return true end end return
+false end local function bd()if R.isActive()then R.exit()end if not j:
+GetAttribute('AfkTraining')then local be=a3()if not be then W.status=
+'Waiting for your training station'return end if a2(be)then aN=true end W.status
+='Entering training'return end W.status='Training on '..tostring((O.Levels[j:
+GetAttribute('AfkTargetLevel')or 1]or{}).Name or'dummy')end local function be()
+if j:GetAttribute('AfkTraining')then H.AfkLeave:FireServer()W.status=
+'Leaving training'task.wait(0.5)return end if not R.isActive()then if os.clock()
+<au then W.status='Waiting for normal scope entry'return end local bf=F:
+GetTagged('ScopeZone')[1]if not bf or not bf:IsA('BasePart')then W.status=
+'Waiting for shooting line'return end local bg=bf:GetAttribute('ScopeFacing')if
+typeof(bg)~='Vector3'then bg=bf.CFrame.LookVector end bg=Vector3.new(bg.X,0,bg.Z
+)if bg.Magnitude<0.001 then W.status='Waiting for shooting direction'return end
+bg=bg.Unit local bh=bf.Position+Vector3.new(0,bf.Size.Y/2,0)if j:GetAttribute(
+'OnScopeLine')then if not a2(CFrame.lookAt(bh-bg*(bf.Size.Z/2+5),bh+bg))then
+return end task.wait(0.4)if not W.active then return end S.stand(CFrame.lookAt(
+bh,bh+bg))aM=true au=os.clock()+5 elseif a2(CFrame.lookAt(bh,bh+bg))then aM=true
+au=os.clock()+5 end W.status='Entering shooting line'return end return true end
+local function bf(bg)if bg:IsA('BasePart')and bg.Name=='FrostFlyerHit'and type(
+bg:GetAttribute('FlyerId'))=='number'then aH[bg]=true end end for bg,bh in
+ipairs(F:GetTagged('ShotTarget'))do bf(bh)end aV(F:GetInstanceAddedSignal(
+'ShotTarget'),bf)aV(F:GetInstanceRemovedSignal('ShotTarget'),function(bg)aH[bg],
+aI[bg]=nil,nil end)aV(E:GetAttributeChangedSignal('FrostWeatherPlan'),function()
+aL=false end)local bg=H:FindFirstChild('FrostFlyerCaught')if bg and bg:IsA(
+'RemoteEvent')then aV(bg.OnClientEvent,function(bh)if not W.active or type(bh)~=
+'table'or type(bh.id)~='number'then return end local bi=aJ[bh.id]local bj=bi~=
+nil and os.clock()-bi<10 aJ[bh.id]=nil if bj then W.mothCatches+=1 W.mothShards
++=math.max(0,tonumber(bh.amount)or 0)end if bh.capped==true then aL=true end end
+)end local function bh()if not D.autoIceMoths then W.mothStatus='Off'return
+false end if aL then W.mothStatus='Blizzard shard cap reached'return false end
+local bi=workspace.CurrentCamera local bj,bk,bl local bm=os.clock()for bn,bo in
+pairs(aJ)do if bm-bo>=10 then aJ[bn]=nil end end for bn in pairs(aH)do if bn.
+Parent and bn:IsDescendantOf(workspace)and bn.CanQuery and M.canShoot(j,bn.
+Position.Z)then local bo=bi and(bn.Position-bi.CFrame.Position).Magnitude or 0
+local bp=bm>=(aI[bn]or 0)if not bj or(bp and not bl)or(bp==bl and bo<bk)then bj,
+bk,bl=bn,bo,bp end end end if not bj then W.mothStatus=
+'Waiting for reachable ice moths'return false end W.mothStatus=
+'Tracking ice moths'if not be()then return true end if R.inScene()then W.
+mothStatus='Waiting for catch scene'return true end if bm<an or bm<(aI[bj]or 0)
+then return true end if not aZ()then W.mothStatus=
+'Native firing callback unavailable'return true end bi=workspace.CurrentCamera
+if not bi or(bj.Position-bi.CFrame.Position).Magnitude<0.01 then return true end
+local bn=bi.CFrame local bo=CFrame.lookAt(bn.Position,bj.Position)bi.CFrame=bo
+local bp,bq=pcall(function()local bp,bq=aF(bi)local br,bs=aE(bi)if bp~=bj or not
+bq or not M.canShoot(j,bq.Z)then return false end if br and bs and(bs-bn.
+Position).Magnitude<(bq-bn.Position).Magnitude then return false end aJ[bj:
+GetAttribute('FlyerId')]=bm aD()return true end)if bi.CFrame==bo then bi.CFrame=
+bn end if not bp or not bq then aI[bj]=bm+0.5 W.mothStatus=bp and
 'Waiting for a clear moth shot'or'Moth shot interrupted; retrying'return true
-end V.mothShots+=1 V.mothStatus='Shooting ice moths'V.status=V.mothStatus am=bi+
-math.max(0.35,tonumber(bf:GetAttribute('ShotGap'))or(K.ShotCooldown+0.05))aH[bf]
-=bi+0.8 return true end local function be()if not ba()then return end local bf=
-a0()local bg=J.MaxPets or J.BagHolds if type(bg)=='number'and#P.state.Pets>=bg
-then V.status='Animal inventory is full'return end if not bf then V.status=
-'Selected zone is out of range'return end V.zone=bf a1(bf)if S.isPlaying()then V
-.status='Catch animation'return end if os.clock()<av then V.status=
-'Manual shooting'return end if ar and os.clock()<as then V.status=
-'Waiting for catch result'return end ar=nil local bh,bi=a2(bf)if not bh then V.
-status='Waiting for a suitable animal'return end V.target,V.targetIncome=bh.Name
-,bi V.status='Target '..bh.Name..' / base $'..tostring(bi)..'/s'if os.clock()<am
-then return end local bj=K.pose(bh,workspace:GetServerTimeNow())if not bj then
-return end if not aV()then V.status='Auto snipe needs native callback access'
-return end local bk=workspace:FindFirstChild('HerdView')local bl for bm,bn in
-ipairs(bk and bk:GetChildren()or{})do if bn:IsA('Model')and bn:GetAttribute(
-'HerdId')==bh.Id then bl=bn break end end if not bl then V.status=
-'Waiting for target model'return end local bm=bl:FindFirstChild('Hitbox')local
-bn=bm and bm:IsA('BasePart')and bm.Position or bl:GetPivot().Position local bo=
-workspace.CurrentCamera if not bo or(bn-bo.CFrame.Position).Magnitude<0.01 then
-return end local bp=bo.CFrame local bq=CFrame.lookAt(bp.Position,bn)bo.CFrame=bq
-local br,bs=pcall(function()local br=aD(bo)if br and br:GetAttribute('HerdId')==
-bh.Id then aC()return true end return false end)if bo.CFrame==bq then bo.CFrame=
-bp end if not br then error(bs)end if not bs then ae[bh.Id]=os.clock()+1 V.
-status='Waiting for a clear shot'return end au=os.clock()+1 V.shots+=1 am=os.
-clock()+math.max(C.shotInterval,K.ShotCooldown+0.05)ae[bh.Id]=os.clock()+8 ar,as
-=bh.Id,os.clock()+5 end local function bf()local bg=j:FindFirstChild(
-'AfkStation')local bh=bg and bg:FindFirstChild('Tap')local bi=bh and bh:
-FindFirstChild('Button')if not bg or not bg.Enabled or not bi or not bi:IsA(
-'GuiButton')or not bi.Visible or not bi.Active then return end al=os.clock()+0.5
-if type(filtergc)=='function'and type(debug.getupvalues)=='function'then for bj,
-bk in ipairs(filtergc('function',{Name='tapped'},false))do if getfenv(bk).script
-==H:FindFirstChild('AfkStation')then local bl=false for bm,bn in pairs(debug.
-getupvalues(bk))do if type(bn)=='function'and debug.info(bn,'n')=='finish'then
-for bo,bp in pairs(debug.getupvalues(bn))do if bp==bi then bl=true end end end
-end if bl then bk()V.boosts+=1 al=os.clock()+N.Boost.Cooldown+0.1 return end end
-end end if type(getconnections)~='function'then V.status=
-'Auto boost requires button callback access'return end for bj,bk in ipairs(
-getconnections(bi.Activated))do local bl=bk.Function if type(bl)=='function'then
-local bm,bn=pcall(getfenv,bl)if bm and bn.script==H:FindFirstChild('AfkStation')
-then bl()V.boosts+=1 al=os.clock()+N.Boost.Cooldown+0.1 return end end end end
-local bg,bh=nil,0 local bi,bj=nil,0 local function bk()if not C.fastCatches or(
-not C.autoSnipe and not C.autoTrain)or os.clock()<aw then return end aw=os.
+end W.mothShots+=1 W.mothStatus='Shooting ice moths'W.status=W.mothStatus an=bm+
+math.max(0.35,tonumber(bj:GetAttribute('ShotGap'))or(L.ShotCooldown+0.05))aI[bj]
+=bm+0.8 return true end local function bi()if not be()then return end local bj=
+a4()local bk=K.MaxPets or K.BagHolds if type(bk)=='number'and#Q.state.Pets>=bk
+then W.status='Animal inventory is full'return end if not bj then W.status=
+'Selected zone is out of range'return end W.zone=bj a5(bj)if T.isPlaying()then W
+.status='Catch animation'return end if os.clock()<aw then W.status=
+'Manual shooting'return end if as and os.clock()<at then W.status=
+'Waiting for catch result'return end as=nil local bl,bm=a6(bj)if not bl then W.
+status='Waiting for a suitable animal'return end W.target,W.targetIncome=bl.Name
+,bm W.status='Target '..bl.Name..' / base $'..tostring(bm)..'/s'if os.clock()<an
+then return end local bn=L.pose(bl,workspace:GetServerTimeNow())if not bn then
+return end if not aZ()then W.status='Auto snipe needs native callback access'
+return end local bo=workspace:FindFirstChild('HerdView')local bp for bq,br in
+ipairs(bo and bo:GetChildren()or{})do if br:IsA('Model')and br:GetAttribute(
+'HerdId')==bl.Id then bp=br break end end if not bp then W.status=
+'Waiting for target model'return end local bq=bp:FindFirstChild('Hitbox')local
+br=bq and bq:IsA('BasePart')and bq.Position or bp:GetPivot().Position local bs=
+workspace.CurrentCamera if not bs or(br-bs.CFrame.Position).Magnitude<0.01 then
+return end local bt=bs.CFrame local bu=CFrame.lookAt(bt.Position,br)bs.CFrame=bu
+local bv,bw=pcall(function()local bv=aE(bs)if bv and bv:GetAttribute('HerdId')==
+bl.Id then aD()return true end return false end)if bs.CFrame==bu then bs.CFrame=
+bt end if not bv then error(bw)end if not bw then af[bl.Id]=os.clock()+1 W.
+status='Waiting for a clear shot'return end av=os.clock()+1 W.shots+=1 an=os.
+clock()+math.max(D.shotInterval,L.ShotCooldown+0.05)af[bl.Id]=os.clock()+8 as,at
+=bl.Id,os.clock()+5 end local function bj()local bk=k:FindFirstChild(
+'AfkStation')local bl=bk and bk:FindFirstChild('Tap')local bm=bl and bl:
+FindFirstChild('Button')if not bk or not bk.Enabled or not bm or not bm:IsA(
+'GuiButton')or not bm.Visible or not bm.Active then return end am=os.clock()+0.5
+if type(filtergc)=='function'and type(debug.getupvalues)=='function'then for bn,
+bo in ipairs(filtergc('function',{Name='tapped'},false))do if getfenv(bo).script
+==I:FindFirstChild('AfkStation')then local bp=false for bq,br in pairs(debug.
+getupvalues(bo))do if type(br)=='function'and debug.info(br,'n')=='finish'then
+for bs,bt in pairs(debug.getupvalues(br))do if bt==bm then bp=true end end end
+end if bp then bo()W.boosts+=1 am=os.clock()+O.Boost.Cooldown+0.1 return end end
+end end if type(getconnections)~='function'then W.status=
+'Auto boost requires button callback access'return end for bn,bo in ipairs(
+getconnections(bm.Activated))do local bp=bo.Function if type(bp)=='function'then
+local bq,br=pcall(getfenv,bp)if bq and br.script==I:FindFirstChild('AfkStation')
+then bp()W.boosts+=1 am=os.clock()+O.Boost.Cooldown+0.1 return end end end end
+local bk,bl=nil,0 local bm,bn=nil,0 local function bo()if not D.fastCatches or(
+not D.autoSnipe and not D.autoTrain)or os.clock()<ax then return end ax=os.
 clock()+0.8 if type(filtergc)=='function'and type(debug.getprotos)=='function'
 and type(debug.getconstants)=='function'and type(debug.getupvalues)=='function'
-then local bl,bm=pcall(function()if os.clock()>=bh then bh=os.clock()+3 local bl
-={}for bm,bn in ipairs({'clickToContinue','offerSkip'})do for bo,bp in ipairs(
-filtergc('function',{Name=bn},false))do if getfenv(bp).script==H:FindFirstChild(
-'ShotCutscene')then for bq,br in ipairs(debug.getprotos(bp))do local bs=debug.
-getconstants(br)if table.find(bs,'KeyCode')and table.find(bs,'MouseButton1')then
-table.insert(bl,{line=debug.info(br,'l'),skip=bn=='offerSkip'})end end end end
-end bg=#bl>0 and bl or nil end local bl=false for bm,bn in ipairs(bg or{})do for
-bo,bp in ipairs(filtergc('function',{StartLine=bn.line},false))do if getfenv(bp)
-.script==H:FindFirstChild('ShotCutscene')then local bq=debug.getupvalues(bp)
-local br,bs,bt=false,nil,nil for bu,bv in pairs(bq)do if bn.skip then if type(bv
-)=='table'and typeof(bv.prompt)=='Instance'and bv.prompt.Parent and not bv.cover
-then br,bs=true,bv end elseif bv==false then br,bt=true,bu end end if br then
-local bu=pcall(bp,{KeyCode=Enum.KeyCode.Space,UserInputType=Enum.UserInputType.
-Keyboard},false)local bv=bu and(bn.skip and bs and bs.cover~=nil or not bn.skip
-and bt~=nil and debug.getupvalues(bp)[bt]==true)if bv then V.skipState=bn.skip
-and'Skip requested'or'Continue requested'end bl=bv or bl end end end end return
-bl end)if bl and bm then V.continues=(V.continues or 0)+1 bj=os.clock()if not bi
-or os.clock()-bi<6 then return end end end if type(keypress)~='function'or type(
+then local bp,bq=pcall(function()if os.clock()>=bl then bl=os.clock()+3 local bp
+={}for bq,br in ipairs({'clickToContinue','offerSkip'})do for bs,bt in ipairs(
+filtergc('function',{Name=br},false))do if getfenv(bt).script==I:FindFirstChild(
+'ShotCutscene')then for bu,bv in ipairs(debug.getprotos(bt))do local bw=debug.
+getconstants(bv)if table.find(bw,'KeyCode')and table.find(bw,'MouseButton1')then
+table.insert(bp,{line=debug.info(bv,'l'),skip=br=='offerSkip'})end end end end
+end bk=#bp>0 and bp or nil end local bp=false for bq,br in ipairs(bk or{})do for
+bs,bt in ipairs(filtergc('function',{StartLine=br.line},false))do if getfenv(bt)
+.script==I:FindFirstChild('ShotCutscene')then local bu=debug.getupvalues(bt)
+local bv,bw,bx=false,nil,nil for by,bz in pairs(bu)do if br.skip then if type(bz
+)=='table'and typeof(bz.prompt)=='Instance'and bz.prompt.Parent and not bz.cover
+then bv,bw=true,bz end elseif bz==false then bv,bx=true,by end end if bv then
+local by=pcall(bt,{KeyCode=Enum.KeyCode.Space,UserInputType=Enum.UserInputType.
+Keyboard},false)local bz=by and(br.skip and bw and bw.cover~=nil or not br.skip
+and bx~=nil and debug.getupvalues(bt)[bx]==true)if bz then W.skipState=br.skip
+and'Skip requested'or'Continue requested'end bp=bz or bp end end end end return
+bp end)if bp and bq then W.continues=(W.continues or 0)+1 bn=os.clock()if not bm
+or os.clock()-bm<6 then return end end end if type(keypress)~='function'or type(
 keyrelease)~='function'then return end if type(isrbxactive)=='function'and not
-isrbxactive()then return end if c:GetFocusedTextBox()then return end if not S.
-isPlaying()then return end keypress(32)V.skipState=
-'Retrying native continue input'V.skipFallbacks=(V.skipFallbacks or 0)+1 ax=true
-task.wait(0.04)keyrelease(32)ax=false end local bl=game:GetService('Lighting')
-local bm,bn=false,false local bo,bp,bq={},{},1 local function br()for bs,bt in
-pairs(bo)do for bu,bv in pairs(bt)do pcall(function()if bs[bu]==bv.applied then
-bs[bu]=bv.original end end)end end table.clear(bo)bp,bq={},1 end local function 
-bs(bt,bu,bv)local bw,bx=pcall(function()return bt[bu]end)if not bw or bx==bv
-then return end if pcall(function()bt[bu]=bv end)then bo[bt]=bo[bt]or{}bo[bt][bu
-]={original=bx,applied=bv}end end local function bt(bu)if bu:IsA(
-'ParticleEmitter')or bu:IsA('Trail')or bu:IsA('Beam')or bu:IsA('PostEffect')then
-bs(bu,'Enabled',false)elseif bu:IsA('BasePart')then bs(bu,'CastShadow',false)end
-end local function bu(bv)if bm then bt(bv)end end aR(workspace.DescendantAdded,
-bu)aR(bl.DescendantAdded,bu)aR(workspace.DescendantRemoving,function(bv)bo[bv]=
-nil end)aR(bl.DescendantRemoving,function(bv)bo[bv]=nil end)local function bv()
-if C.fpsBoost~=bm then bm=C.fpsBoost if bm then bs(bl,'GlobalShadows',false)bp=
-workspace:GetDescendants()for bw,bx in ipairs(bl:GetDescendants())do table.
-insert(bp,bx)end bq=1 else br()end end if bm then for bw=1,500 do local bx=bp[bq
-]if not bx then break end bp[bq]=false bq+=1 if bx.Parent then bt(bx)end end if
-bq>#bp then bp,bq={},1 end end if C.disable3D~=bn then local bw=pcall(function()
-f:Set3dRenderingEnabled(not C.disable3D)end)if bw then bn=C.disable3D else C.
-disable3D=false end end aN:SetAttribute('FPSBoost',bm)aN:SetAttribute(
-'RenderingDisabled',bn)end local function bw()bv()if not i:GetAttribute(
-'DataLoaded')or not aY()then V.status='Waiting for character and data'return end
-if i:GetAttribute('AfkTraining')and C.autoBoost and os.clock()>=al then bf()end
-if S.isPlaying()then if not bi then bi=os.clock()bj=os.clock()V.skipState=
-'Waiting for skip or continue prompt'end bk()else bi=nil end if os.clock()<av
-and Q.isActive()then V.status='Manual shooting'return end if S.isPlaying()or T.
-isBlack()or(U.active()and not i:GetAttribute('AfkTraining')and not Q.isActive())
-or os.clock()<au then V.status=S.isPlaying()and(V.skipState or'Catch animation')
-or'Waiting for the game to return control'return end local bx=bd()if bx then aJ=
-true return end if aJ then aJ=false if not C.autoSnipe and Q.isActive()and aL
-then Q.exit()aL=false end end a5()aU()if a6()then return end if a8()then return
-end if C.autoTrain and C.autoSnipe then local by=ah=='Train'and C.trainSeconds
-or C.snipeSeconds local bz=ah=='Train'and i:GetAttribute('AfkTraining')or ah==
-'Snipe'and Q.isActive()if not aj and bz then aj=true ai=os.clock()end if aj and
-os.clock()-ai>=by then ah=ah=='Train'and'Snipe'or'Train'aj=false end elseif C.
-autoSnipe then ah='Snipe'aj=false elseif C.autoTrain then ah='Train'aj=false
-else V.status='Ready'aL=false if aM and i:GetAttribute('AfkTraining')then G.
-AfkLeave:FireServer()aM=false end return end if ah=='Train'then a9()else be()end
-end function V.cleanup()if not V.active then return end V.active=false if bn
-then pcall(function()f:Set3dRenderingEnabled(true)end)end br()if ax and type(
-keyrelease)=='function'then pcall(keyrelease,32)ax=false end for bx,by in
-ipairs(ac)do by:Disconnect()end if af and coroutine.status(af)~='dead'then task.
-cancel(af)end if ag and coroutine.status(ag)~='dead'then task.cancel(ag)end aL=
-false if aM and i:GetAttribute('AfkTraining')then pcall(function()G.AfkLeave:
-FireServer()end)end aN:Destroy()end local bx=Instance.new('BindableFunction')bx.
-Name='Cleanup connected tools'bx.OnInvoke=V.cleanup bx.Parent=aN local by=h if
-by and type(by.onCleanup)=='function'then by.onCleanup(V.cleanup)end af=task.
-spawn(function()while V.active do local bz,bA=pcall(bw)if not bz then V.status=
-'Retrying / '..tostring(bA)warn('ZeroH Animal Sniper: '..tostring(bA))task.wait(
-3)end if V.active then aN:SetAttribute('AutoTrain',C.autoTrain)aN:SetAttribute(
-'Phase',ah)aN:SetAttribute('AutoSnipe',C.autoSnipe)aN:SetAttribute(
-'AutoIceMoths',C.autoIceMoths)aN:SetAttribute('MothStatus',V.mothStatus)aN:
-SetAttribute('MothShots',V.mothShots)aN:SetAttribute('MothCatches',V.mothCatches
-)aN:SetAttribute('MothShards',V.mothShards)aN:SetAttribute('FastCatches',C.
-fastCatches)aN:SetAttribute('Continues',V.continues or 0)aN:SetAttribute(
-'SkipFallbacks',V.skipFallbacks or 0)aN:SetAttribute('CatchSeconds',bi and os.
-clock()-bi or 0)aN:SetAttribute('SkipIdleSeconds',bi and os.clock()-bj or 0)aN:
-SetAttribute('SkipState',V.skipState or'')aN:SetAttribute('Status',V.status)aN:
-SetAttribute('Shots',V.shots)aN:SetAttribute('Catches',V.catches)aN:
-SetAttribute('Boosts',V.boosts)aN:SetAttribute('Purchases',V.purchases)aN:
-SetAttribute('Sold',V.sold)local bB=math.max((os.clock()-X)/60,1/60)local bC=
-math.max((i:GetAttribute('ScopePoints')or Y)-Y,0)aN:SetAttribute('Rewards',V.
-rewards or 0)aN:SetAttribute('SessionPoints',bC)aN:SetAttribute(
-'CatchesPerMinute',V.catches/bB)aN:SetAttribute('Target',V.target or'')aN:
-SetAttribute('TargetPriority',C.priority)aO.Text=C.sessionStats and string.
+isrbxactive()then return end if d:GetFocusedTextBox()then return end if not T.
+isPlaying()then return end keypress(32)W.skipState=
+'Retrying native continue input'W.skipFallbacks=(W.skipFallbacks or 0)+1 ay=true
+task.wait(0.04)keyrelease(32)ay=false end local bp=game:GetService('Lighting')
+local bq,br=false,false local bs,bt,bu={},{},1 local function bv()for bw,bx in
+pairs(bs)do for by,bz in pairs(bx)do pcall(function()if bw[by]==bz.applied then
+bw[by]=bz.original end end)end end table.clear(bs)bt,bu={},1 end local function 
+bw(bx,by,bz)local bA,bB=pcall(function()return bx[by]end)if not bA or bB==bz
+then return end if pcall(function()bx[by]=bz end)then bs[bx]=bs[bx]or{}bs[bx][by
+]={original=bB,applied=bz}end end local function bx(by)if by:IsA(
+'ParticleEmitter')or by:IsA('Trail')or by:IsA('Beam')or by:IsA('PostEffect')then
+bw(by,'Enabled',false)elseif by:IsA('BasePart')then bw(by,'CastShadow',false)end
+end local function by(bz)if bq then bx(bz)end end aV(workspace.DescendantAdded,
+by)aV(bp.DescendantAdded,by)aV(workspace.DescendantRemoving,function(bz)bs[bz]=
+nil end)aV(bp.DescendantRemoving,function(bz)bs[bz]=nil end)local function bz()
+if D.fpsBoost~=bq then bq=D.fpsBoost if bq then bw(bp,'GlobalShadows',false)bt=
+workspace:GetDescendants()for bA,bB in ipairs(bp:GetDescendants())do table.
+insert(bt,bB)end bu=1 else bv()end end if bq then for bA=1,500 do local bB=bt[bu
+]if not bB then break end bt[bu]=false bu+=1 if bB.Parent then bx(bB)end end if
+bu>#bt then bt,bu={},1 end end if D.disable3D~=br then local bA=pcall(function()
+g:Set3dRenderingEnabled(not D.disable3D)end)if bA then br=D.disable3D else D.
+disable3D=false end end aO:SetAttribute('FPSBoost',bq)aO:SetAttribute(
+'RenderingDisabled',br)end local function bA()bz()if not j:GetAttribute(
+'DataLoaded')or not a1()then W.status='Waiting for character and data'return end
+if j:GetAttribute('AfkTraining')and D.autoBoost and os.clock()>=am then bj()end
+if T.isPlaying()then if not bm then bm=os.clock()bn=os.clock()W.skipState=
+'Waiting for skip or continue prompt'end bo()else bm=nil end if os.clock()<aw
+and R.isActive()then W.status='Manual shooting'return end if T.isPlaying()or U.
+isBlack()or(V.active()and not j:GetAttribute('AfkTraining')and not R.isActive())
+or os.clock()<av then W.status=T.isPlaying()and(W.skipState or'Catch animation')
+or'Waiting for the game to return control'return end local bB=bh()if bB then aK=
+true return end if aK then aK=false if not D.autoSnipe and R.isActive()and aM
+then R.exit()aM=false end end a9()aY()if ba()then return end if bc()then return
+end if D.autoTrain and D.autoSnipe then local bC=ai=='Train'and D.trainSeconds
+or D.snipeSeconds local bD=ai=='Train'and j:GetAttribute('AfkTraining')or ai==
+'Snipe'and R.isActive()if not ak and bD then ak=true aj=os.clock()end if ak and
+os.clock()-aj>=bC then ai=ai=='Train'and'Snipe'or'Train'ak=false end elseif D.
+autoSnipe then ai='Snipe'ak=false elseif D.autoTrain then ai='Train'ak=false
+else W.status='Ready'aM=false if aN and j:GetAttribute('AfkTraining')then H.
+AfkLeave:FireServer()aN=false end return end if ai=='Train'then bd()else bi()end
+end function W.cleanup()if not W.active then return end W.active=false if br
+then pcall(function()g:Set3dRenderingEnabled(true)end)end bv()if ay and type(
+keyrelease)=='function'then pcall(keyrelease,32)ay=false end for bB,bC in
+ipairs(ad)do bC:Disconnect()end if ag and coroutine.status(ag)~='dead'then task.
+cancel(ag)end if ah and coroutine.status(ah)~='dead'then task.cancel(ah)end aM=
+false if aN and j:GetAttribute('AfkTraining')then pcall(function()H.AfkLeave:
+FireServer()end)end aO:Destroy()end local bB=Instance.new('BindableFunction')bB.
+Name='Cleanup connected tools'bB.OnInvoke=W.cleanup bB.Parent=aO local bC=i if
+bC and type(bC.onCleanup)=='function'then bC.onCleanup(W.cleanup)end ag=task.
+spawn(function()while W.active do local bD,bE=pcall(bA)if not bD then W.status=
+'Retrying / '..tostring(bE)warn('ZeroH Animal Sniper: '..tostring(bE))task.wait(
+3)end if W.active then aO:SetAttribute('AutoTrain',D.autoTrain)aO:SetAttribute(
+'Phase',ai)aO:SetAttribute('AutoSnipe',D.autoSnipe)aO:SetAttribute(
+'AutoIceMoths',D.autoIceMoths)aO:SetAttribute('MothStatus',W.mothStatus)aO:
+SetAttribute('MothShots',W.mothShots)aO:SetAttribute('MothCatches',W.mothCatches
+)aO:SetAttribute('MothShards',W.mothShards)aO:SetAttribute('FastCatches',D.
+fastCatches)aO:SetAttribute('Continues',W.continues or 0)aO:SetAttribute(
+'SkipFallbacks',W.skipFallbacks or 0)aO:SetAttribute('CatchSeconds',bm and os.
+clock()-bm or 0)aO:SetAttribute('SkipIdleSeconds',bm and os.clock()-bn or 0)aO:
+SetAttribute('SkipState',W.skipState or'')aO:SetAttribute('Status',W.status)aO:
+SetAttribute('Shots',W.shots)aO:SetAttribute('Catches',W.catches)aO:
+SetAttribute('Boosts',W.boosts)aO:SetAttribute('Purchases',W.purchases)aO:
+SetAttribute('Sold',W.sold)local bF=math.max((os.clock()-Y)/60,1/60)local bG=
+math.max((j:GetAttribute('ScopePoints')or Z)-Z,0)aO:SetAttribute('Rewards',W.
+rewards or 0)aO:SetAttribute('SessionPoints',bG)aO:SetAttribute(
+'CatchesPerMinute',W.catches/bF)aO:SetAttribute('Target',W.target or'')aO:
+SetAttribute('TargetPriority',D.priority)aQ.Text=D.sessionStats and string.
 format([[%s
-%d catches / %d sold / +%d points / %.1f catches per minute]],V.
-status,V.catches,V.sold,bC,V.catches/bB)or V.status aO.Visible=C.showHUD end
-task.wait(aJ and 0.05 or 0.2)end end)return V end B[10770730129]=function(aa)
+%d catches / %d sold / +%d points / %.1f catches per minute]],W.
+status,W.catches,W.sold,bG,W.catches/bF)or W.status aQ.Visible=D.showHUD end
+task.wait(aK and 0.05 or 0.2)end end)return W end C[10770730129]=function(aa)
 local ab=(function()return function(ab)if not ab.playing or not ab.grounded or
 ab.busy then return nil,'Waiting for control'end if not ab.opponentHasBall or ab
 .unsafeOwnGoal then return nil,'No safe opponent challenge'end if ab.ballHeight>
@@ -1200,63 +1252,64 @@ if bu then local bB=aw.kickState()if bB then bA=aQ({intent='Lob',charge=0,view=
 by},bB,bz,0.016)end elseif bp then if az.chain and al.chainHeaders~=false then
 az.headerSearches=(az.headerSearches or 0)+1 local bB=bd(bs)local bC=bc(bs.
 AssemblyLinearVelocity).Magnitude az.nativeHeaderLob=aj.nativeLobHeader(bC,bB.
-Magnitude)local C=az.nativeHeaderLob and 1.45 or 1.05 az.headerIntent=bB az.
+Magnitude)local bD=az.nativeHeaderLob and 1.45 or 1.05 az.headerIntent=bB az.
 headerMotion=bB.Magnitude>0.1 and bB.Unit*math.min(bC,40)or Vector3.zero az.
 headerDirection=az.headerMotion.Magnitude>0.1 and az.headerMotion.Unit or bx
-local D=bB.Magnitude>0.1 and bB.Unit*aj.headerTarget(bB.Magnitude,bC)or Vector3.
-zero az.headerWindow=C az.headerSearch={motion=az.headerMotion,direction=az.
-headerDirection,target=D,vertical=a5,nativeLob=az.nativeHeaderLob}local E,F=
-pcall(aR,{intent='Lob',charge=az.nativeHeaderLob and 0.12 or 0,view=by,maxLead=C
-,families={'Header','RunningHeader','JumpHeader'}},bz,0.016)if E and F and F.
-family.header and typeof(F.plan.vel)=='Vector3'then local G=bB.Magnitude>0.1 and
-bB.Unit*bc(F.plan.vel).Magnitude or Vector3.zero if G.Magnitude>40 then G=G.Unit
-*40 end if az.nativeHeaderLob then az.headerMotion=G elseif(G-az.headerMotion).
-Magnitude>1 then az.headerMotion=G az.headerDirection=G.Magnitude>0.1 and G.Unit
-or bx az.headerSearch={motion=G,direction=az.headerDirection,target=bB,vertical=
-a5}E,F=pcall(aR,{intent='Lob',charge=0,view=by,maxLead=1.05,families={'Header',
-'RunningHeader','JumpHeader'}},bz,0.016)end end az.headerWindow=nil az.
-headerSearch=nil if not E then az.lastHeaderError=tostring(F)end if E and F and
-F.family.header and not(F.family.bicycle or F.family.dive)and F.plan.t-bz<=C+
-0.02 then bA=F az.headerPlans=(az.headerPlans or 0)+1 az.headerLaunchSpeed=az.
-headerMotion.Magnitude end if not bA then az.headerMotion=nil local G,H=av.
-freeState()if typeof(G)=='Vector3'then local I=G.Y-(av.groundBallY(G)-0.84)if I
->=at.Rules.Header.MinBallHeight or I>=2.5 and typeof(H)=='Vector3'and H.Y>0 then
-return false,'Waiting for a reachable header'end end end end if not bA then bA=
-aR({intent='Lob',charge=0,view=by,maxLead=0.7,families=bq and{'VolleyPush',
-'VolleyPass','SideVolley','Volley','RunningHeader','Header'}or{'VolleyPass',
-'VolleyPush','Volley','SideVolley'}},bz,0.016)end end if not bA then return
-false,'No reachable lob contact yet'end if(bA.family.header and not(bq or az.
-chain and al.chainHeaders~=false))or bA.family.bicycle or bA.family.dive then
-return false,'Wait for a foot contact'end az.headerContact=bA.family.header==
-true aN=bc(bs.AssemblyLinearVelocity)aO=bs.CFrame.LookVector if az.bicycle then
-local bB=aK and aK.LookVector or bs.CFrame.LookVector local bC,C=aj.
-bicycleMotion(aN.X,aN.Z,bB.X,bB.Z)az.bicycleMotion=Vector3.new(bC,0,C)aN=az.
-bicycleMotion end local bB={family=bA.family,charge=0,foot=bA.plan.leg,from=bA.
-plan.ball,groundY=av.groundBallY(bA.plan.ball),P=at.Flight.params(bt),rng=Random
-.new(42)}bB=bn(bB,bs,az.chain,bq)bA.aim=bB.aim bA.charge=bB.charge bA.pick.
-straight=true bA.pick.exact=false bA.pick.errorScale=0 bA.pick.maxLaunch=nil bA.
-paceAs=(bB.pace or 1)<0.999 and bB.pace or false local bC=ao.solve(bB)bC.spin=
-Vector3.zero local C=at.Flight.simulate(bB.from,bC.vel,bC.spin,0,bB.P,bB.groundY
-,3)local D=0 local E,F for G=2,C.n do local H=C.pos[G].Y-(bB.groundY-0.84)D=math
-.max(D,H)if not E and C.vel[G].Y<0 and H<=((bq or az.headerContact)and math.max(
-8,bB.from.Y-bB.groundY)or 9.6)and H>=((bq or az.headerContact)and 2 or 8)then E=
-(G-1)*at.Flight.STEP F=C.pos[G]end end if not E or D>31 or D<((bq or az.
-headerContact)and 5 or 9)then return false,'No controlled self-lob path'end
-local G=bc(F-bA.plan.ball).Magnitude local H=az.headerContact and az.
-headerMotion or az.lobMotion or bc(bs.AssemblyLinearVelocity)local I=H.Magnitude
-*E local J=(az.chain or az.bicycle or az.lobMotion)and math.max(25,I+6)or 25 az.
-pathCheck={distance=G,maximum=J,speed=H.Magnitude,header=az.headerContact}if G>J
-then return false,'The lob would travel too far'end if not ak.active or not am:
-IsAllowed()or ap.Character~=br then return false,'Setup cancelled'end az.
-prediction={height=D,dropTime=E,distance=G,position=F,flightTime=C.landT or 2}az
-.recovering=bq==true aD=br aH=bt:GetAttribute('KickFlight')aG=bA.plan.t aI=bA.
-plan.ball aM=bA.id aP=bA.family.name aF=os.clock()aE='contact'az.busy=true aJ=
-nil if az.headerContact then az.headerPending=true az.headerFamily=bA.family.
-name az.headerWindow=az.nativeHeaderLob and 1.45 or 1.05 az.headerSearch={motion
-=az.headerMotion or bd(bs),direction=az.headerDirection or bx,target=az.
-headerIntent or bd(bs),vertical=a5,nativeLob=az.nativeHeaderLob}end az.holdUntil
-=os.clock()+math.max(2.5,(bA.plan.t-bz)+az.prediction.flightTime+0.5)az.status=
-az.headerContact and'Chain: preparing a soft header'or bq and
+local bE=bB.Magnitude>0.1 and bB.Unit*aj.headerTarget(bB.Magnitude,bC)or Vector3
+.zero az.headerWindow=bD az.headerSearch={motion=az.headerMotion,direction=az.
+headerDirection,target=bE,vertical=a5,nativeLob=az.nativeHeaderLob}local bF,bG=
+pcall(aR,{intent='Lob',charge=az.nativeHeaderLob and 0.12 or 0,view=by,maxLead=
+bD,families={'Header','RunningHeader','JumpHeader'}},bz,0.016)if bF and bG and
+bG.family.header and typeof(bG.plan.vel)=='Vector3'then local D=bB.Magnitude>0.1
+and bB.Unit*bc(bG.plan.vel).Magnitude or Vector3.zero if D.Magnitude>40 then D=D
+.Unit*40 end if az.nativeHeaderLob then az.headerMotion=D elseif(D-az.
+headerMotion).Magnitude>1 then az.headerMotion=D az.headerDirection=D.Magnitude>
+0.1 and D.Unit or bx az.headerSearch={motion=D,direction=az.headerDirection,
+target=bB,vertical=a5}bF,bG=pcall(aR,{intent='Lob',charge=0,view=by,maxLead=1.05
+,families={'Header','RunningHeader','JumpHeader'}},bz,0.016)end end az.
+headerWindow=nil az.headerSearch=nil if not bF then az.lastHeaderError=tostring(
+bG)end if bF and bG and bG.family.header and not(bG.family.bicycle or bG.family.
+dive)and bG.plan.t-bz<=bD+0.02 then bA=bG az.headerPlans=(az.headerPlans or 0)+1
+az.headerLaunchSpeed=az.headerMotion.Magnitude end if not bA then az.
+headerMotion=nil local D,E=av.freeState()if typeof(D)=='Vector3'then local F=D.Y
+-(av.groundBallY(D)-0.84)if F>=at.Rules.Header.MinBallHeight or F>=2.5 and
+typeof(E)=='Vector3'and E.Y>0 then return false,'Waiting for a reachable header'
+end end end end if not bA then bA=aR({intent='Lob',charge=0,view=by,maxLead=0.7,
+families=bq and{'VolleyPush','VolleyPass','SideVolley','Volley','RunningHeader',
+'Header'}or{'VolleyPass','VolleyPush','Volley','SideVolley'}},bz,0.016)end end
+if not bA then return false,'No reachable lob contact yet'end if(bA.family.
+header and not(bq or az.chain and al.chainHeaders~=false))or bA.family.bicycle
+or bA.family.dive then return false,'Wait for a foot contact'end az.
+headerContact=bA.family.header==true aN=bc(bs.AssemblyLinearVelocity)aO=bs.
+CFrame.LookVector if az.bicycle then local bB=aK and aK.LookVector or bs.CFrame.
+LookVector local bC,bD=aj.bicycleMotion(aN.X,aN.Z,bB.X,bB.Z)az.bicycleMotion=
+Vector3.new(bC,0,bD)aN=az.bicycleMotion end local bB={family=bA.family,charge=0,
+foot=bA.plan.leg,from=bA.plan.ball,groundY=av.groundBallY(bA.plan.ball),P=at.
+Flight.params(bt),rng=Random.new(42)}bB=bn(bB,bs,az.chain,bq)bA.aim=bB.aim bA.
+charge=bB.charge bA.pick.straight=true bA.pick.exact=false bA.pick.errorScale=0
+bA.pick.maxLaunch=nil bA.paceAs=(bB.pace or 1)<0.999 and bB.pace or false local
+bC=ao.solve(bB)bC.spin=Vector3.zero local bD=at.Flight.simulate(bB.from,bC.vel,
+bC.spin,0,bB.P,bB.groundY,3)local bE=0 local bF,bG for D=2,bD.n do local E=bD.
+pos[D].Y-(bB.groundY-0.84)bE=math.max(bE,E)if not bF and bD.vel[D].Y<0 and E<=((
+bq or az.headerContact)and math.max(8,bB.from.Y-bB.groundY)or 9.6)and E>=((bq or
+az.headerContact)and 2 or 8)then bF=(D-1)*at.Flight.STEP bG=bD.pos[D]end end if
+not bF or bE>31 or bE<((bq or az.headerContact)and 5 or 9)then return false,
+'No controlled self-lob path'end local D=bc(bG-bA.plan.ball).Magnitude local E=
+az.headerContact and az.headerMotion or az.lobMotion or bc(bs.
+AssemblyLinearVelocity)local F=E.Magnitude*bF local G=(az.chain or az.bicycle or
+az.lobMotion)and math.max(25,F+6)or 25 az.pathCheck={distance=D,maximum=G,speed=
+E.Magnitude,header=az.headerContact}if D>G then return false,
+'The lob would travel too far'end if not ak.active or not am:IsAllowed()or ap.
+Character~=br then return false,'Setup cancelled'end az.prediction={height=bE,
+dropTime=bF,distance=D,position=bG,flightTime=bD.landT or 2}az.recovering=bq==
+true aD=br aH=bt:GetAttribute('KickFlight')aG=bA.plan.t aI=bA.plan.ball aM=bA.id
+aP=bA.family.name aF=os.clock()aE='contact'az.busy=true aJ=nil if az.
+headerContact then az.headerPending=true az.headerFamily=bA.family.name az.
+headerWindow=az.nativeHeaderLob and 1.45 or 1.05 az.headerSearch={motion=az.
+headerMotion or bd(bs),direction=az.headerDirection or bx,target=az.headerIntent
+or bd(bs),vertical=a5,nativeLob=az.nativeHeaderLob}end az.holdUntil=os.clock()+
+math.max(2.5,(bA.plan.t-bz)+az.prediction.flightTime+0.5)az.status=az.
+headerContact and'Chain: preparing a soft header'or bq and
 'Air turn: preparing a corrective volley'or'Soft lob: preparing contact'aS(bA)a3
 =math.max(bA.plan.t+0.85,workspace:GetServerTimeNow()+0.85)aw.holdFree(a3)return
 true end local function bp(bq)local br,bs,bt,bu,bv=bf()local bw=br and ay.
@@ -1305,34 +1358,35 @@ then local bv,bw,bx,by,bz=bf()if not bw or not bx or(not by and not(bz and bc(bx
 'Role')~='Outfield'then return false,'Join as an outfield player'end local bA,bB
 =ao.bicycleView(bw)if not bA then return false,bB end aK=bA az.bicycle=true az.
 bicycleDeadline=os.clock()+6 bb()az.finishPlan=nil az.bicycleStrikeAt=nil aD=bv
-local bC=bv:FindFirstChild('ControllerManager')local C=bc(bw.
-AssemblyLinearVelocity)if C.Magnitude<0.75 and bC and bC.MovingDirection.
-Magnitude>0.2 then C=bc(bC.MovingDirection)*bC.BaseMoveSpeed end if C.Magnitude>
-18 then C=C.Unit*18 end if C.Magnitude<0.75 then C=Vector3.zero end az.
-bicycleMotion=C if bz and bx.Position.Y-av.groundBallY(bx.Position)>=5 then az.
-rainbowReleased=bg(bv,bx,bz)and ax.busy()or false aE='airborne'az.busy=false az.
-status='Using your airborne ball for the bicycle'return true end az.bicycleSetup
-='lob'aE='queued'az.requestUntil=os.clock()+1.8 az.alignUntil=os.clock()+0.1 az.
-touches=0 az.status='Aligning self-bicycle setup'return true end if bq=='lob'
-then local bv,bw,bx,by,bz=bf()if bw and bx and(by or bz)and bv:GetAttribute(
-'Role')=='Outfield'then aD=bv az.lobMotion=bd(bw)az.stabilizing=true bb()aE=
-'queued'az.requestUntil=os.clock()+1.8 az.alignUntil=os.clock()+0.1 az.touches=0
-az.status='Preparing moving self-lob'return true end end az.touches=0 local bv,
-bw=bp(bq)if not bv and bq=='lob'and(bw=='No reachable lob contact yet'or bw==
-'Let the current setup finish')then local bx,by,bz,bA,bB=bf()if by and(bA or bB)
-and bx:GetAttribute('Role')=='Outfield'then aD=bx aE='queued'az.requestUntil=os.
-clock()+1.4 az.status='Lob queued; waiting for a foot contact'return true end
-end return bv,bw end)az.checking=false if not aE then az.busy=false end if not
-bv then az.bicycle=false az.stabilizing=false ba()bj(bw or'Setup unavailable')
-end return bv end local function bq(br,bs)bi(br)if not aR then return end local
-bt=workspace:GetServerTimeNow()local bu=aR({intent='Shoot',charge=1,maxLead=0.65
-,families={'Bicycle','SideVolley','Volley','DivingHeader','JumpHeader','Header'}
-},bt,0.016)if not bu or bu.plan.t-bt>0.8 or bu.plan.t-bt<0.08 then return end
-return ao.finishReady(bu)and bu.family.label or nil end local function br()if
-not az.busy and not az.chain and not az.bicycle then if aE=='airborne'and os.
-clock()>=az.holdUntil then bj('Ready')end return end local bs,bt,bu,bv,bw=bf()
-local bx if not ak.active then bx='Controls unloaded'elseif not am:IsAllowed()
-then bx='Validate your ZeroH key'elseif bs~=aD or not bt then bx=
+local bC=bv:FindFirstChild('ControllerManager')local bD=bc(bw.
+AssemblyLinearVelocity)if bD.Magnitude<0.75 and bC and bC.MovingDirection.
+Magnitude>0.2 then bD=bc(bC.MovingDirection)*bC.BaseMoveSpeed end if bD.
+Magnitude>18 then bD=bD.Unit*18 end if bD.Magnitude<0.75 then bD=Vector3.zero
+end az.bicycleMotion=bD if bz and bx.Position.Y-av.groundBallY(bx.Position)>=5
+then az.rainbowReleased=bg(bv,bx,bz)and ax.busy()or false aE='airborne'az.busy=
+false az.status='Using your airborne ball for the bicycle'return true end az.
+bicycleSetup='lob'aE='queued'az.requestUntil=os.clock()+1.8 az.alignUntil=os.
+clock()+0.1 az.touches=0 az.status='Aligning self-bicycle setup'return true end
+if bq=='lob'then local bv,bw,bx,by,bz=bf()if bw and bx and(by or bz)and bv:
+GetAttribute('Role')=='Outfield'then aD=bv az.lobMotion=bd(bw)az.stabilizing=
+true bb()aE='queued'az.requestUntil=os.clock()+1.8 az.alignUntil=os.clock()+0.1
+az.touches=0 az.status='Preparing moving self-lob'return true end end az.touches
+=0 local bv,bw=bp(bq)if not bv and bq=='lob'and(bw==
+'No reachable lob contact yet'or bw=='Let the current setup finish')then local
+bx,by,bz,bA,bB=bf()if by and(bA or bB)and bx:GetAttribute('Role')=='Outfield'
+then aD=bx aE='queued'az.requestUntil=os.clock()+1.4 az.status=
+'Lob queued; waiting for a foot contact'return true end end return bv,bw end)az.
+checking=false if not aE then az.busy=false end if not bv then az.bicycle=false
+az.stabilizing=false ba()bj(bw or'Setup unavailable')end return bv end local 
+function bq(br,bs)bi(br)if not aR then return end local bt=workspace:
+GetServerTimeNow()local bu=aR({intent='Shoot',charge=1,maxLead=0.65,families={
+'Bicycle','SideVolley','Volley','DivingHeader','JumpHeader','Header'}},bt,0.016)
+if not bu or bu.plan.t-bt>0.8 or bu.plan.t-bt<0.08 then return end return ao.
+finishReady(bu)and bu.family.label or nil end local function br()if not az.busy
+and not az.chain and not az.bicycle then if aE=='airborne'and os.clock()>=az.
+holdUntil then bj('Ready')end return end local bs,bt,bu,bv,bw=bf()local bx if
+not ak.active then bx='Controls unloaded'elseif not am:IsAllowed()then bx=
+'Validate your ZeroH key'elseif bs~=aD or not bt then bx=
 'Character changed; restart your setup'elseif not bu then bx=
 'Ball reset; restart with possession'elseif bs:GetAttribute('Role')~='Outfield'
 then bx='Join as an outfield player'elseif az.chain and bs:GetAttribute(
@@ -1362,10 +1416,10 @@ workspace:GetServerTimeNow()>(by and 0.12 or 0.18)then local bz=bd(bt)local bA=
 by and az.headerIntent or aN local bB=not(az.headerContact and az.
 nativeHeaderLob)and bA and bz.Magnitude>2 and bA.Magnitude>2 and bz.Unit:Dot(bA.
 Unit)<(by and 0.98 or 0.35)local bC=by and bA and(bz.Magnitude>2)~=(bA.Magnitude
->2)if(bB or bC)and os.clock()>=(az.replanAt or 0)then local C=false if aU then
-for D,E in pairs(debug.getupvalues(aU))do if type(E)=='table'and E.id==aM and E.
-plan and not E.struck then aU(true)C=true break end end end if C then aE=
-'airborne'az.busy=false az.recovering=false az.headerContact=false az.
+>2)if(bB or bC)and os.clock()>=(az.replanAt or 0)then local bD=false if aU then
+for bE,bF in pairs(debug.getupvalues(aU))do if type(bF)=='table'and bF.id==aM
+and bF.plan and not bF.struck then aU(true)bD=true break end end end if bD then
+aE='airborne'az.busy=false az.recovering=false az.headerContact=false az.
 headerPending=false az.headerFamily=nil az.headerWindow=nil az.headerSearch=nil
 aA=os.clock()+(by and 0.04 or 0.08)az.replanAt=os.clock()+(by and 0.14 or 0.35)
 az.replans=(az.replans or 0)+1 az.status='Chain: replanning after your turn'
@@ -1374,17 +1428,17 @@ return end end end local bz=at.Flight.decode(bu:GetAttribute('KickFlight'))if bu
 and bl(bz.family)and bz.t>=aG-0.08 and bz.vel.Y>=((az.recovering or az.
 headerContact)and 8 or 28)then local bA=au.decode(bu:GetAttribute(au.ATTR))local
 bB=bA and bA.pos.Y-(av.groundBallY(bA.pos)-0.84)or 0 local bC=az.chain and al.
-chainHeaders~=false local C=bA and(bA.kind=='check'or bC and bA.kind=='kick')and
-bA.vel.Y>-8 if bC and bA and bA.by==bs:GetAttribute('DribbleId')and(bA.kind==
-'check'or bA.kind=='kick')then local D,E=av.freeState()if typeof(D)=='Vector3'
-and typeof(E)=='Vector3'then bB=D.Y-(av.groundBallY(D)-0.84)C=E.Y>-8 end end if
-aj.lobReady({mine=aJ~=nil and bw and bA and bA.by==bs:GetAttribute('DribbleId'),
-vertical=bz.vel.Y,minVertical=(az.recovering or az.headerContact)and 8 or 28,age
-=aJ and os.clock()-aJ or 0,height=bB,rising=C})then if az.headerContact then az.
-headers=(az.headers or 0)+1 az.headerStreak=(az.headerStreak or 0)+1 az.
-bestHeaderStreak=math.max(az.bestHeaderStreak or 0,az.headerStreak)elseif az.
-chain then az.headerStreak=0 end az.lobs+=1 az.status=az.bicycle and
-'Lob confirmed; finding bicycle contact'or az.headerContact and
+chainHeaders~=false local bD=bA and(bA.kind=='check'or bC and bA.kind=='kick')
+and bA.vel.Y>-8 if bC and bA and bA.by==bs:GetAttribute('DribbleId')and(bA.kind
+=='check'or bA.kind=='kick')then local bE,bF=av.freeState()if typeof(bE)==
+'Vector3'and typeof(bF)=='Vector3'then bB=bE.Y-(av.groundBallY(bE)-0.84)bD=bF.Y>
+-8 end end if aj.lobReady({mine=aJ~=nil and bw and bA and bA.by==bs:
+GetAttribute('DribbleId'),vertical=bz.vel.Y,minVertical=(az.recovering or az.
+headerContact)and 8 or 28,age=aJ and os.clock()-aJ or 0,height=bB,rising=bD})
+then if az.headerContact then az.headers=(az.headers or 0)+1 az.headerStreak=(az
+.headerStreak or 0)+1 az.bestHeaderStreak=math.max(az.bestHeaderStreak or 0,az.
+headerStreak)elseif az.chain then az.headerStreak=0 end az.lobs+=1 az.status=az.
+bicycle and'Lob confirmed; finding bicycle contact'or az.headerContact and
 'Header up; chain follows your movement'or'Soft lob up; choose your finish'aE=
 'airborne'az.busy=false az.accepted=bz if az.recovering then az.recoveries=(az.
 recoveries or 0)+1 az.recovering=false end elseif aJ and os.clock()-aJ>1.2 then
@@ -1403,51 +1457,51 @@ bicycleStrikeAt~=nil and bu:GetAttribute('KickFlight')~=aL and by and by.family
 =='Bicycle'and by.by==bs:GetAttribute('DribbleId')and by.t>=aG-0.12 local bA=ay.
 getAnimator(bs)local bB=(aE=='contact'or aE=='airborne')and aJ~=nil and bw and
 az.releasedVelocity and az.releasedVelocity.Y>=28 local bC=aE=='contact'and bB
-if bB and not az.lobHandoff and aU then for C,D in pairs(debug.getupvalues(aU))
-do if type(D)=='table'and D.id==aM and D.struck==true then aU(false)a3=math.max(
-a3,workspace:GetServerTimeNow()+0.85)aw.holdFree(a3)az.lobHandoff=true az.
-lobHandoffs=(az.lobHandoffs or 0)+1 break end end end local C=aE=='airborne'or
-bC local D=(az.busy and not bC)or(ax.busy()and not az.rainbowReleased)or
+if bB and not az.lobHandoff and aU then for bD,bE in pairs(debug.getupvalues(aU)
+)do if type(bE)=='table'and bE.id==aM and bE.struck==true then aU(false)a3=math.
+max(a3,workspace:GetServerTimeNow()+0.85)aw.holdFree(a3)az.lobHandoff=true az.
+lobHandoffs=(az.lobHandoffs or 0)+1 break end end end local bD=aE=='airborne'or
+bC local bE=(az.busy and not bC)or(ax.busy()and not az.rainbowReleased)or
 require(as.KickClient).cancellable()or not bA or(bA.body and bA.body.active)or
-bs:GetAttribute('BodyState')~='Animated'local E,F az.bicycleWaiting={phase=aE,
-busy=D,ownFree=bw==true}if C and bw and not D then bi(bt)local G=ao.bicycleView(
-bt)if aR and G then bt.CFrame=CFrame.lookAt(bt.Position,bt.Position+bc(G.
-LookVector))local H={}az.bicycleWhy=H local I=os.clock()for J,K in ipairs({true,
-false})do az.findRising=K for L,M in ipairs({0.65,1,1.45})do az.findWindow=M E=
-aR({intent='Shoot',charge=1,minLead=0.16,maxLead=M,view=G,families={'Bicycle'},
-why=H},workspace:GetServerTimeNow(),0.016)F=E and ao.bicyclePlan(E)if F then
-break end end if F then break end end az.findWindow=nil az.findRising=nil if not
-F and ao.bicycleFallback then E=aR({intent='Shoot',charge=1,minLead=0.16,maxLead
-=1.45,view=G,families={'Bicycle'}},workspace:GetServerTimeNow(),0.016)F=E and ao
-.bicycleFallback(E)end az.planningSeconds=os.clock()-I end end local G,H=av.
-freeState()local I=aE=='airborne'and H and H.Y<=0 and bu.Position.Y-av.
-groundBallY(bu.Position)<4 local J,K=aj.bicycle({interrupted=not bv and not bw
-and bu:GetAttribute('Possessor')~=0,confirmed=bz,expired=os.clock()>az.
-bicycleDeadline,finishing=aE=='bicycleFinish',lobReady=C,busy=D,contact=E~=nil,
-safeGoal=F~=nil,lead=E and E.plan.t-workspace:GetServerTimeNow()or 0})if I then
-az.cancel('Missed bicycle contact; use your nearby ball to retry')elseif J==
-'done'then az.bicycles+=1 az.cancel(K)elseif J=='stop'then az.cancel(K)elseif J
-=='finish'then az.finishPlan=F E.aim={kind='Point',point=F.target,dir=bc(F.
-target-E.plan.ball).Unit,atGoal=true}E.charge=1 E.pick.errorScale=0 E.pick.
-straight=true E.pick.exact=false E.paceAs=false aE='bicycleFinish'aM=E.id aG=E.
-plan.t aL=bu:GetAttribute('KickFlight')az.busy=false az.contactRising=E.plan.
-ballVel and E.plan.ballVel.Y>0 or false az.contactLead=E.plan.t-workspace:
-GetServerTimeNow()az.status=F.nativeFallback and
-'Bicycle contact scheduled; native goal aim'or
+bs:GetAttribute('BodyState')~='Animated'local bF,bG az.bicycleWaiting={phase=aE,
+busy=bE,ownFree=bw==true}if bD and bw and not bE then bi(bt)local D=ao.
+bicycleView(bt)if aR and D then bt.CFrame=CFrame.lookAt(bt.Position,bt.Position+
+bc(D.LookVector))local E={}az.bicycleWhy=E local F=os.clock()for G,H in ipairs({
+true,false})do az.findRising=H for I,J in ipairs({0.65,1,1.45})do az.findWindow=
+J bF=aR({intent='Shoot',charge=1,minLead=0.16,maxLead=J,view=D,families={
+'Bicycle'},why=E},workspace:GetServerTimeNow(),0.016)bG=bF and ao.bicyclePlan(bF
+)if bG then break end end if bG then break end end az.findWindow=nil az.
+findRising=nil if not bG and ao.bicycleFallback then bF=aR({intent='Shoot',
+charge=1,minLead=0.16,maxLead=1.45,view=D,families={'Bicycle'}},workspace:
+GetServerTimeNow(),0.016)bG=bF and ao.bicycleFallback(bF)end az.planningSeconds=
+os.clock()-F end end local D,E=av.freeState()local F=aE=='airborne'and E and E.Y
+<=0 and bu.Position.Y-av.groundBallY(bu.Position)<4 local G,H=aj.bicycle({
+interrupted=not bv and not bw and bu:GetAttribute('Possessor')~=0,confirmed=bz,
+expired=os.clock()>az.bicycleDeadline,finishing=aE=='bicycleFinish',lobReady=bD,
+busy=bE,contact=bF~=nil,safeGoal=bG~=nil,lead=bF and bF.plan.t-workspace:
+GetServerTimeNow()or 0})if F then az.cancel(
+'Missed bicycle contact; use your nearby ball to retry')elseif G=='done'then az.
+bicycles+=1 az.cancel(H)elseif G=='stop'then az.cancel(H)elseif G=='finish'then
+az.finishPlan=bG bF.aim={kind='Point',point=bG.target,dir=bc(bG.target-bF.plan.
+ball).Unit,atGoal=true}bF.charge=1 bF.pick.errorScale=0 bF.pick.straight=true bF
+.pick.exact=false bF.paceAs=false aE='bicycleFinish'aM=bF.id aG=bF.plan.t aL=bu:
+GetAttribute('KickFlight')az.busy=false az.contactRising=bF.plan.ballVel and bF.
+plan.ballVel.Y>0 or false az.contactLead=bF.plan.t-workspace:GetServerTimeNow()
+az.status=bG.nativeFallback and'Bicycle contact scheduled; native goal aim'or
 'Bicycle contact scheduled; silent goal aim'az.bicycleAttempts=(az.
-bicycleAttempts or 0)+1 bk()aS(E)end return end if not az.chain then return end
+bicycleAttempts or 0)+1 bk()aS(bF)end return end if not az.chain then return end
 local by=not bv and not bw and bu:GetAttribute('Possessor')~=0 local bz if not
 az.busy and bw then bz=bq(bt,bu)end local bA=al.chainSetupStyle or'Mixed'local
-bB=bd(bt)local bC=az.lastLaunch and az.lastLaunch.direction local C=bC and bB.
-Magnitude>=10 and(bB.Unit.X*bC.X+bB.Unit.Z*bC.Z)<0.35 local D=bA=='Rainbow'or(bA
-=='Mixed'and(az.touches==0 or C and os.clock()-(az.lastRainbowAt or-10)>2.5)and
-bB.Magnitude>=10)local E,F=aj.chain({interrupted=by,finish=bz~=nil,expired=az.
-deadline~=nil and os.clock()>az.deadline,touches=az.touches,busy=az.busy or ax.
-busy(),cooling=os.clock()<aA,possession=bv,ownFreeBall=bw,near=bc(bu.Position-bt
-.Position).Magnitude<22,rainbow=D,stopForFinish=false})if E=='ready'then az.
-cancel('Ready for '..bz..' - press Shoot')az.holdUntil=os.clock()+3 elseif E==
-'stop'then az.cancel(F)elseif E~='wait'then local G,H=bp(E)if not G then az.
-status=H or'Waiting for a reachable setup'aA=os.clock()+(al.chainHeaders~=false
+bB=bd(bt)local bC=az.lastLaunch and az.lastLaunch.direction local bD=bC and bB.
+Magnitude>=10 and(bB.Unit.X*bC.X+bB.Unit.Z*bC.Z)<0.35 local bE=bA=='Rainbow'or(
+bA=='Mixed'and(az.touches==0 or bD and os.clock()-(az.lastRainbowAt or-10)>2.5)
+and bB.Magnitude>=10)local bF,bG=aj.chain({interrupted=by,finish=bz~=nil,expired
+=az.deadline~=nil and os.clock()>az.deadline,touches=az.touches,busy=az.busy or
+ax.busy(),cooling=os.clock()<aA,possession=bv,ownFreeBall=bw,near=bc(bu.Position
+-bt.Position).Magnitude<22,rainbow=bE,stopForFinish=false})if bF=='ready'then az
+.cancel('Ready for '..bz..' - press Shoot')az.holdUntil=os.clock()+3 elseif bF==
+'stop'then az.cancel(bG)elseif bF~='wait'then local D,E=bp(bF)if not D then az.
+status=E or'Waiting for a reachable setup'aA=os.clock()+(al.chainHeaders~=false
 and 0.12 or 0.3)end end if bz and not az.busy then az.status='Chain active; '..
 bz..' available - Shoot to finish'end end function az.tick()if(az.busy or az.
 chain or az.bicycle or az.checking)and ao.controlsReady and not ao.
@@ -1467,74 +1521,75 @@ cancel('Setup left bicycle range; move in front of goal')return end if aV~=by
 then bk()aV=by aY=by.FacingDirection a_=by.BaseMoveSpeed end aZ=math.min(a_ or
 by.BaseMoveSpeed,18)by.BaseMoveSpeed=aZ local bA=az.bicycle and(aE=='airborne'or
 aE=='contact'and aJ~=nil)and bx if not bA then local bB=bu.
-AssemblyLinearVelocity local bC=bc(bB)local C=aj.sprintSpeed(bC.Magnitude,bs)if
-bC.Magnitude>C then bC=bC.Unit*C bu.AssemblyLinearVelocity=Vector3.new(bC.X,bB.Y
-,bC.Z)end return end local bB=bc(bz.LookVector).Unit local bC=(az.bicycleMotion
-or Vector3.zero)/math.max(by.BaseMoveSpeed,1)if bA then local C,D,E=av.freeSim()
-if C then if not a0 or E~=a2 or os.clock()>=(a1 or 0)then a0=at.Flight.simulate(
-C.pos,C.vel,C.spin,C.t,at.Flight.params(bv),av.groundBallY(C.pos),1.5)a2=E a1=os
-.clock()+0.05 az.guideForecasts=(az.guideForecasts or 0)+1 end az.guideIntercept
-=nil for F=0.16,1.45,0.05 do local G=at.Flight.sample(a0,C.t+F)local H=G.Y-(av.
-groundBallY(G)-0.84)if H<=11.5 and H>=8 then local I=G+bB*(at.Rules.Bicycle.
-Reach*math.sin(at.Rules.Bicycle.Lean))-bB:Cross(Vector3.yAxis)*at.Rules.Bicycle.
-HipSide local J=bc(I-bu.Position)local K,L=aj.bicycleIntercept(J.X,J.Z,F,math.
-min(20,by.BaseMoveSpeed))if K then bC=Vector3.new(K,0,L)/math.max(by.
-BaseMoveSpeed,1)az.guideIntercept={lead=F,distance=J.Magnitude,speed=math.sqrt(K
-*K+L*L)}break end end end end end aW=bC aX=bB by.MovingDirection=bC by.
-FacingDirection=bB if bA then local C=bC*math.min(by.BaseMoveSpeed,20)local D=bu
-.AssemblyLinearVelocity local E=bc(D):Lerp(C,0.65)bu.AssemblyLinearVelocity=
-Vector3.new(E.X,D.Y,E.Z)end end function az.recover()if not az.chain or az.busy
-or az.bicycle or os.clock()<(az.recoveryAt or 0)then return false end az.
-recoveryAt=os.clock()+0.6 az.recovering=true local bs,bt=bh(function()return bp(
-'recover')end)if not bs then az.recovering=false az.status=bt or
-'Waiting for a recovery touch'end return bs end function az.findBicycle(bs,bt)if
-not az.findWindow then return bs(bt)end local bu=table.clone(bt)bu.maxLead=math.
-min(bt.maxLead or 1.45,az.findWindow)if not az.findRising then return bs(bu)end
-local bv,bw for bx=bu.minLead or 0.16,bu.maxLead,1/60 do local by,bz=bu.ballAt(
-bu.now+bx)if bz.Y<=0 then break end local bA=by.Y-bu.pitchY if bA>=at.Rules.
-Bicycle.MinBallHeight and bA<=at.Rules.Bicycle.MaxBallHeight then bv=bv or bx bw
-=bx end end if not bv then return nil end bu.minLead=bv bu.maxLead=bw local bx=
-bs(bu)if bx and bx.ballVel and bx.ballVel.Y>0 then return bx end return nil end
-function az.findHeader(bs,bt)if not az.headerWindow then return bs(bt)end local
-bu=table.clone(bt)bu.maxLead=math.min(bt.maxLead or 1.2,az.headerWindow)local bv
-=az.headerSearch if bv and bv.nativeLob then local bw=bv.direction local bx if
-az.headerPending and aD==ap.Character then local by=be(aD)local bz=by and bd(by)
-if bz then bx=bz end if bz and bz.Magnitude>0.1 then bw=bz.Unit end end if bw
-then bu.aimDir=bw bu.aimPoint=nil end local by=bs(bu)if not by and bu.canTurn~=
-false then local bz=table.clone(bu)bz.canTurn=false by=bs(bz)end if by and bw
-then az.headerDirection=bw if bx then az.headerIntent=bx end az.headerSearch=
-table.clone(bv)az.headerSearch.direction=bw end return by end local bw if bv and
-az.headerPending and aD==ap.Character then local bx=be(aD)if bx then bw=bd(bx)
-local by=bw.Magnitude>0.1 and bw.Unit*bv.motion.Magnitude or Vector3.zero local
-bz=bw.Magnitude>0.1 and bw.Unit*aj.headerTarget(bw.Magnitude,bc(bx.
-AssemblyLinearVelocity).Magnitude)or Vector3.zero bv={motion=by,direction=bw.
-Magnitude>0.1 and bw.Unit or bv.direction,target=bz,vertical=a5}end end if bv
-then local bx=bv.motion.Magnitude bu.canTurn=false bu.aimDir=bv.direction bu.
-aimPoint=nil bu.outLaunch=math.atan2(bv.vertical,bx)bu.outSpeed=math.sqrt(bx*bx+
-bv.vertical*bv.vertical)if typeof(bv.target)=='Vector3'then bu.target=bv.target
-bu.topSpeed=math.max(bu.topSpeed or 0,bv.target.Magnitude)end end local function 
-bx(by)local bz=bs(by)local bA=bv and bv.target if bz and typeof(bA)=='Vector3'
-and typeof(bz.vel)=='Vector3'and not aj.headerApproach(bz.vel.X,bz.vel.Z,bA.X,bA
-.Z)then local bB=table.clone(by)bB.minLead=math.max(by.minLead or 0,bz.t-by.now+
-1/30)bz=bB.minLead<=bB.maxLead and bs(bB)or nil if bz and typeof(bz.vel)==
-'Vector3'and not aj.headerApproach(bz.vel.X,bz.vel.Z,bA.X,bA.Z)then bz=nil end
-end return bz end local function by(bz,bA)if not bv or type(bz.ballAt)~=
-'function'or type(bz.now)~='number'or type(bz.pitchY)~='number'then return bx(bz
-)end local bB=aj.headerWindows(bz.minLead or 0.08,bz.maxLead or 1.05,function(bB
-)local bC=bz.ballAt(bz.now+bB)return bC.Y-bz.pitchY end,bA)for bC,C in ipairs(bB
-)do local D=table.clone(bz)D.minLead=C[1]D.maxLead=C[2]local E=bz.ballAt(bz.now+
-(C[1]+C[2])*0.5)local F=bv.motion.Magnitude local G=aj.headerVertical(E.Y-bz.
-pitchY,at.Flight.params(av.getBall()).gravity,F,false)D.outLaunch=math.atan2(G,F
-)D.outSpeed=math.sqrt(F*F+G*G)local H=bx(D)if H then return H end end end local
-bz=by(bu)if not bz and bv then local bA=table.clone(bu)bA.canTurn=true bz=by(bA)
-end if not bz and bv and type(bu.ballAt)=='function'and type(bu.now)=='number'
-and type(bu.pitchY)=='number'then bz=by(bu,13.6)if not bz then local bA=table.
-clone(bu)bA.canTurn=true bz=by(bA,13.6)end end if bz and bw then az.headerMotion
-=bv.motion az.headerDirection=bv.direction az.headerSearch=bv az.headerIntent=bw
-end return bz end function az.feedback()local bs=az.prediction local bt=az.
-status..'\n\nChain  '..(az.chain and'On'or'Off')..' / '..az.touches..' touches'
-bt..='\nHeaders  '..(az.headers or 0)..' / Recoveries  '..(az.recoveries or 0)bt
-..='\nIn a row  '..(az.chain and(az.headerStreak or 0)or 0)..' / Best  '..(az.
+AssemblyLinearVelocity local bC=bc(bB)local bD=aj.sprintSpeed(bC.Magnitude,bs)if
+bC.Magnitude>bD then bC=bC.Unit*bD bu.AssemblyLinearVelocity=Vector3.new(bC.X,bB
+.Y,bC.Z)end return end local bB=bc(bz.LookVector).Unit local bC=(az.
+bicycleMotion or Vector3.zero)/math.max(by.BaseMoveSpeed,1)if bA then local bD,
+bE,bF=av.freeSim()if bD then if not a0 or bF~=a2 or os.clock()>=(a1 or 0)then a0
+=at.Flight.simulate(bD.pos,bD.vel,bD.spin,bD.t,at.Flight.params(bv),av.
+groundBallY(bD.pos),1.5)a2=bF a1=os.clock()+0.05 az.guideForecasts=(az.
+guideForecasts or 0)+1 end az.guideIntercept=nil for bG=0.16,1.45,0.05 do local
+D=at.Flight.sample(a0,bD.t+bG)local E=D.Y-(av.groundBallY(D)-0.84)if E<=11.5 and
+E>=8 then local F=D+bB*(at.Rules.Bicycle.Reach*math.sin(at.Rules.Bicycle.Lean))-
+bB:Cross(Vector3.yAxis)*at.Rules.Bicycle.HipSide local G=bc(F-bu.Position)local
+H,I=aj.bicycleIntercept(G.X,G.Z,bG,math.min(20,by.BaseMoveSpeed))if H then bC=
+Vector3.new(H,0,I)/math.max(by.BaseMoveSpeed,1)az.guideIntercept={lead=bG,
+distance=G.Magnitude,speed=math.sqrt(H*H+I*I)}break end end end end end aW=bC aX
+=bB by.MovingDirection=bC by.FacingDirection=bB if bA then local bD=bC*math.min(
+by.BaseMoveSpeed,20)local bE=bu.AssemblyLinearVelocity local bF=bc(bE):Lerp(bD,
+0.65)bu.AssemblyLinearVelocity=Vector3.new(bF.X,bE.Y,bF.Z)end end function az.
+recover()if not az.chain or az.busy or az.bicycle or os.clock()<(az.recoveryAt
+or 0)then return false end az.recoveryAt=os.clock()+0.6 az.recovering=true local
+bs,bt=bh(function()return bp('recover')end)if not bs then az.recovering=false az
+.status=bt or'Waiting for a recovery touch'end return bs end function az.
+findBicycle(bs,bt)if not az.findWindow then return bs(bt)end local bu=table.
+clone(bt)bu.maxLead=math.min(bt.maxLead or 1.45,az.findWindow)if not az.
+findRising then return bs(bu)end local bv,bw for bx=bu.minLead or 0.16,bu.
+maxLead,1/60 do local by,bz=bu.ballAt(bu.now+bx)if bz.Y<=0 then break end local
+bA=by.Y-bu.pitchY if bA>=at.Rules.Bicycle.MinBallHeight and bA<=at.Rules.Bicycle
+.MaxBallHeight then bv=bv or bx bw=bx end end if not bv then return nil end bu.
+minLead=bv bu.maxLead=bw local bx=bs(bu)if bx and bx.ballVel and bx.ballVel.Y>0
+then return bx end return nil end function az.findHeader(bs,bt)if not az.
+headerWindow then return bs(bt)end local bu=table.clone(bt)bu.maxLead=math.min(
+bt.maxLead or 1.2,az.headerWindow)local bv=az.headerSearch if bv and bv.
+nativeLob then local bw=bv.direction local bx if az.headerPending and aD==ap.
+Character then local by=be(aD)local bz=by and bd(by)if bz then bx=bz end if bz
+and bz.Magnitude>0.1 then bw=bz.Unit end end if bw then bu.aimDir=bw bu.aimPoint
+=nil end local by=bs(bu)if not by and bu.canTurn~=false then local bz=table.
+clone(bu)bz.canTurn=false by=bs(bz)end if by and bw then az.headerDirection=bw
+if bx then az.headerIntent=bx end az.headerSearch=table.clone(bv)az.headerSearch
+.direction=bw end return by end local bw if bv and az.headerPending and aD==ap.
+Character then local bx=be(aD)if bx then bw=bd(bx)local by=bw.Magnitude>0.1 and
+bw.Unit*bv.motion.Magnitude or Vector3.zero local bz=bw.Magnitude>0.1 and bw.
+Unit*aj.headerTarget(bw.Magnitude,bc(bx.AssemblyLinearVelocity).Magnitude)or
+Vector3.zero bv={motion=by,direction=bw.Magnitude>0.1 and bw.Unit or bv.
+direction,target=bz,vertical=a5}end end if bv then local bx=bv.motion.Magnitude
+bu.canTurn=false bu.aimDir=bv.direction bu.aimPoint=nil bu.outLaunch=math.atan2(
+bv.vertical,bx)bu.outSpeed=math.sqrt(bx*bx+bv.vertical*bv.vertical)if typeof(bv.
+target)=='Vector3'then bu.target=bv.target bu.topSpeed=math.max(bu.topSpeed or 0
+,bv.target.Magnitude)end end local function bx(by)local bz=bs(by)local bA=bv and
+bv.target if bz and typeof(bA)=='Vector3'and typeof(bz.vel)=='Vector3'and not aj
+.headerApproach(bz.vel.X,bz.vel.Z,bA.X,bA.Z)then local bB=table.clone(by)bB.
+minLead=math.max(by.minLead or 0,bz.t-by.now+1/30)bz=bB.minLead<=bB.maxLead and
+bs(bB)or nil if bz and typeof(bz.vel)=='Vector3'and not aj.headerApproach(bz.vel
+.X,bz.vel.Z,bA.X,bA.Z)then bz=nil end end return bz end local function by(bz,bA)
+if not bv or type(bz.ballAt)~='function'or type(bz.now)~='number'or type(bz.
+pitchY)~='number'then return bx(bz)end local bB=aj.headerWindows(bz.minLead or
+0.08,bz.maxLead or 1.05,function(bB)local bC=bz.ballAt(bz.now+bB)return bC.Y-bz.
+pitchY end,bA)for bC,bD in ipairs(bB)do local bE=table.clone(bz)bE.minLead=bD[1]
+bE.maxLead=bD[2]local bF=bz.ballAt(bz.now+(bD[1]+bD[2])*0.5)local bG=bv.motion.
+Magnitude local D=aj.headerVertical(bF.Y-bz.pitchY,at.Flight.params(av.getBall()
+).gravity,bG,false)bE.outLaunch=math.atan2(D,bG)bE.outSpeed=math.sqrt(bG*bG+D*D)
+local E=bx(bE)if E then return E end end end local bz=by(bu)if not bz and bv
+then local bA=table.clone(bu)bA.canTurn=true bz=by(bA)end if not bz and bv and
+type(bu.ballAt)=='function'and type(bu.now)=='number'and type(bu.pitchY)==
+'number'then bz=by(bu,13.6)if not bz then local bA=table.clone(bu)bA.canTurn=
+true bz=by(bA,13.6)end end if bz and bw then az.headerMotion=bv.motion az.
+headerDirection=bv.direction az.headerSearch=bv az.headerIntent=bw end return bz
+end function az.feedback()local bs=az.prediction local bt=az.status..
+'\n\nChain  '..(az.chain and'On'or'Off')..' / '..az.touches..' touches'bt..=
+'\nHeaders  '..(az.headers or 0)..' / Recoveries  '..(az.recoveries or 0)bt..=
+'\nIn a row  '..(az.chain and(az.headerStreak or 0)or 0)..' / Best  '..(az.
 bestHeaderStreak or 0)if az.bicycle then bt..='\nSelf-bicycle  Active'end if bs
 then bt..=string.format(
 [[
@@ -1897,7 +1952,7 @@ end)bf.solve=hookfunction(ax.Strike.solve,function(bi)local bj=bf.handler if bj
 and bj.active then local bk,bl=pcall(bj.solve,bi)if bk and bl then return bl end
 end return bf.solve(bi)end)end bf.handler=aK function aK.shouldSuppressPreview()
 return aK.active and aa.silentGoal and(aK.previewIntent or aK.lastIntent)==
-'Shoot'and a:IsAllowed()and aK.inShootingRange and aK.inShootingRange()end local
+'Shoot'and b:IsAllowed()and aK.inShootingRange and aK.inShootingRange()end local
 bi=av:FindFirstChild('KickPreview')if bi then local bj=require(bi)if type(bj.due
 )=='function'and type(bj.hide)=='function'and type(bj.show)=='function'then
 local bk=bf.previewGate or{hidden=false}bf.previewGate=bk if bk.revision~=56
@@ -1942,7 +1997,7 @@ pendingTrickPlan=nil if aQ then aQ.cancel('Manual shot')end if aP and(aP.chain
 or aP.bicycle or aP.busy)then aP.cancel('Manual action: setup stopped')end end
 if bj=='Shoot'then aK.chargingUntil=os.clock()+2 end if bj=='Shoot'then if aK.
 updateTrajectory then aK.updateTrajectory()end return aK.enforceFullCharge()end
-end function aK.enforceFullCharge()if not aa.silentGoal or not a:IsAllowed()or
+end function aK.enforceFullCharge()if not aa.silentGoal or not b:IsAllowed()or
 not aK.inShootingRange or not aK.inShootingRange()then return end for bj,bk in
 pairs(debug.getupvalues(bf.releaseOriginal or bf.releaseTarget))do if type(bk)==
 'table'and bk.intent=='Shoot'and type(bk.since)=='number'then local bl=os.clock(
@@ -2043,107 +2098,107 @@ Parent bw[#bw+1]={position=by.Position,velocity=bd(by),keeper=bz and(bz:
 GetAttribute('Role')=='Goalkeeper'or bz:GetAttribute('AIKeeperAct')~=nil or bz:
 GetAttribute('Goalkeeper')==true or bz.Name:lower():find('goalie'))}end return
 bw end local function bv(bw,bx,by,bz,bA)local bB=ay local bC=by.x+by.out*bB
-local C=(bC-bw.from.X)*by.out local D=C>0 and{from=bw.from,dir=Vector3.new(by.
-out,0,0),dist=C+0.0001}or nil local E=ax.Flight.simulate(bw.from,bx.vel,bx.spin,
-0,bw.P,bw.groundY,4,D)local F,G,H for I=2,E.n do local J,K=E.pos[I-1],E.pos[I]if
-(J.X-bC)*by.out<=0 and(K.X-bC)*by.out>0 then local L=(bC-J.X)/(K.X-J.X)F=J:Lerp(
-K,L)G=(I-2+L)*ax.Flight.STEP H=I break end end if not F or F.Y<by.ground+bB or F
-.Y>by.top-bB or math.abs(F.Z-by.z)>by.halfWidth-bB then return nil end local I=
-math.huge local J=ad.tight(by,bw.from)if J then local K=bB+(by.top-by.ground)/
-40.8+0.2 for L=2,H do local M=E.pos[L-1]local N=L==H and F or E.pos[L]if math.
-min(math.abs(M.X-by.x),math.abs(N.X-by.x))<K or(M.X-by.x)*(N.X-by.x)<=0 then I=
-math.min(I,ad.frameMargin(M,N,by,bB))end end if I<0.12 then return nil end end
-local K,L=20,20 if bz or aa.automatic or bw._legitActive or aa.avoidKeeper then
-for M,N in ipairs(bA or bu(by))do local O,P,Q=N.position,N.velocity,N.keeper
-local R=O+P*math.min(G,0.45)if Q and math.abs(O.X-by.x)<40 then local S=Vector3.
-new(R.X,math.clamp(F.Y,R.Y-2.8,R.Y+3.2),R.Z)local T=2+math.clamp((G-0.18)*7,0,9)
-L=math.min(L,(F-S).Magnitude-T)end K=math.min(K,(F-R).Magnitude)for S=2,math.
-min(E.n,math.ceil(G/ax.Flight.STEP)),6 do local T=(S-1)*ax.Flight.STEP local U=O
-+P*math.min(T,0.45)local V=E.pos[S]local W=Vector3.new(U.X,math.clamp(V.Y,U.Y-
-2.2,U.Y+2.3),U.Z)K=math.min(K,(V-W).Magnitude)if Q and math.abs(V.X-U.X)<35 then
-local X=Vector3.new(U.X,math.clamp(V.Y,U.Y-2.8,U.Y+3.2),U.Z)local Y=2+math.
-clamp((T-0.18)*7,0,9)L=math.min(L,(V-X).Magnitude-Y)end end end if K<ay+1.25 and
-not bz then return nil end end return F,G,K,E,L,I end function aK.evaluate(bw,bx
-,by)local bz=aN local bA=bk(bw.from)if not bA or bw.family.header or bw.family.
-bicycle or bw.family.dive then return nil end local bB=aK.legitActive(bw.from)
-local bC=bB and aK.legitContext(bA,bw.from)if aa.legitMode then bw=table.clone(
-bw)bw._legitActive=bB end local C=aa.automatic or bB local D=C and ad.tight(bA,
-bw.from)local E=(Vector3.new(bA.x,bw.from.Y,bA.z)-bw.from).Magnitude>=75 local F
-=bw.from.Z-bA.z local G=C and math.abs(F)>bA.halfWidth*0.6 local H=F>0 and-1 or
-1 local I=math.min(70,ax.Rules.Server.MaxSpin-5)local J=bB and math.clamp(aa.
-legitCurveStrength or I,0,I)or C and I or math.clamp(aa.curveStrength,0,I)local
-K=(C or aa.autoCurve)and{0,-J*0.5,J*0.5,-J*0.75,J*0.75,-J,J}or{0}local L=C and{
-0.86,0.65,0.18}or{(aa.targetHeight or 72)/100}local M={-1,1,0}if D then K={0,-J*
-0.25,J*0.25,-J*0.5,J*0.5,-J,J}L={0.86,0.65,0.35}M={H,H*0.75,H*0.35,-H,-H*0.75,0}
-end if by then K=(C or aa.autoCurve)and{0,-J*0.5,J*0.5,-J,J}or{0}L={C and 0.86
-or L[1]}M={-1,1}if D then K={0,-J*0.5,J*0.5,-J,J}L={0.82,0.5}M={H,H*0.65,-H,0}
-end end local N={}if bB then N=ae.points(bC,E,by)K=by and{0,-J,J}or{0,-J*0.35,J*
-0.35,-J*0.65,J*0.65,-J,J}else for O,P in ipairs(L)do for Q,R in ipairs(M)do N[#N
-+1]={side=R,height=P}end end end if bw.previewOnly then N={{side=bC and bC.side
-or 0,height=bC and bC.height or L[1]}}K={0,-J,J}end local O=aK.curveDirection()K
-=ae.directedCurves(K,O,J,by)local P,Q local R={}local S=(C or aa.avoidKeeper)and
-bu(bA)or nil local T=os.clock()for U,V in ipairs(K)do if aK.curveDirection()~=O
-then return nil end for W,X in ipairs(N)do local Y,Z=X.height,X.side if not aK.
-active or bz~=aN then return nil end if bw.idleWarm and(ap:IsMouseButtonPressed(
-Enum.UserInputType.MouseButton1)or aP and(aP.busy or aP.bicycle)or aK.
-extraActive)then return nil end local _=bp(bA,Z,math.clamp((bA.top-bA.ground)*Y,
-2,bA.top-bA.ground-1.5))local bD=bs(bw,_,V)local bE,bF=pcall(bt,bD)if bE and bF
-and bF.vel.Magnitude>0.1 then local bG,bH,bI,bJ,bK,bL=bv(bD,bF,bA,nil,S)aK.
-candidates+=1 if bG then local bM=(bG.Y-bA.ground)/(bA.top-bA.ground)local bN=
-not bJ.landT or bJ.landT>=bH+(bB and 0.04 or-0.025)local bO=bJ.rollAt and math.
-max(0,bH-bJ.rollAt)or 0 local bP=C and math.min(bI,10)*0.35-bH*4 or bI-bH*1.5-
-math.abs(V)*0.008 if C and bK<20 then bP+=math.clamp(bK,-6,bB and 6 or 12)*0.45
-end if C and not bB and E and bK<20 and V==0 then bP-=1.4 end if C and not bB
-and bM>=0.8 then bP+=0.6 end if D then bP+=math.min(bL,1.25)*0.35 end if C and E
-then bP-=bO*5+(bN and 0 or 0.9)if bN and bM>=0.65 then bP+=0.35 end end local bQ
-,bR=0,0 if bB and V~=0 then local bS=Vector3.new(bG.X-bw.from.X,0,bG.Z-bw.from.Z
-)if bS.Magnitude>0.01 then local bT=Vector3.new(-bS.Z,0,bS.X).Unit for bU,bV in
-ipairs({0.25,0.5,0.75})do local bW=math.clamp(math.floor(bH*bV/ax.Flight.STEP)+1
-,1,bJ.n)bR=math.max(bR,math.abs((bJ.pos[bW]-bw.from):Dot(bT)))end end end if G
-then local bS=math.clamp(math.floor(bH*0.5/ax.Flight.STEP)+1,1,bJ.n)local bT=bJ.
-pos[bS]local bU=math.clamp((bT.X-bw.from.X)/(bG.X-bw.from.X),0,1)local bV=bw.
-from.Z+(bG.Z-bw.from.Z)*bU bQ=(bV-bT.Z)*math.sign(F)if not bB then if math.sign(
-Z)==H then bP+=D and 0.45 or 1.15 end bP+=math.clamp(bQ,-4,4)*(D and 0.04 or
-0.12)end end local bS={target=_,curve=V,point=bG,time=bH,clearance=bI,score=bP,
-path=not bB and bJ or nil,from=bw.from,family=bw.family.name,preview=aa.
-showTrajectory and ah.sample(bJ,bH,ax.Flight.STEP,bG)or nil,previewVel=bF.vel,
-previewSpin=bF.spin,charge=bw.charge,created=os.clock(),height=bM,
-requestedHeight=Y,airborne=bN,rollingTime=bO,side=Z,farCorner=math.sign(Z)==H,
-bend=bQ,visibleBend=bR,keeperMargin=bK,tightAngle=D,frameMargin=bL,legit=bB,
-legitKey=bC and bC.key,curveDirection=O}table.insert(R,bS)if not P or bP>P.score
-then P=bS end if V~=0 and(not Q or bP>Q.score)then Q=bS end end end if bx and os
-.clock()-T>=0.0015 then aX:checkpoint()T=os.clock()if S then S=bu(bA)end end end
-end if bB then local bD=ae.choose(R,bC,E,J)if bD then bD.created=os.clock()end
-return bD end if C and P then if D then P.created=os.clock()return P end local
-bD,bE for bF,bG in ipairs(R)do if bG.curve~=0 and bG.height>=0.65 and bG.score>=
-P.score-0.4 and bG.clearance>=math.min(6,P.clearance-1.2)and bG.time<=P.time+
-math.min(0.12,P.time*0.1+0.03)then local bH=bG.score+math.abs(bG.curve)/math.
-max(J,1)*0.06 if not bD or bH>bD.rank then bD={plan=bG,rank=bH}end end if math.
-abs(bG.curve)>=J*0.95 and bG.score>=P.score-0.7 and(not E or not P.airborne or
-bG.airborne)and bG.clearance>=math.min(6,P.clearance-1.5)and bG.time<=P.time+
-math.min(0.2,P.time*0.15+0.04)then local bH=bG.score+(bG.height>=0.65 and 0.15
-or 0)if not bE or bH>bE.rank then bE={plan=bG,rank=bH}end end end local bF=bE
-and bE.plan or bD and bD.plan or P bF.created=os.clock()return bF end if aa.
-preferCurve and Q and P and Q.score>=P.score-2.5 and Q.clearance>=math.min(4,P.
-clearance)and Q.time<=P.time+0.3 then return Q end if P then P.created=os.clock(
-)end return P end local bw=aK.evaluate function aK.evaluate(bx,by,bz)if not by
-then return bw(bx,by,bz)end local bA=aN local bB=aX:enter()local bC=table.pack(
-pcall(bw,bx,by,bz))aX:leave(bB)if bA~=aN or not aK.active then return nil end if
-not bC[1]then error(bC[2])end return table.unpack(bC,2,bC.n)end local function 
-bx(by,bz)local bA=bk(bz.from)local bB=aK.legitActive(bz.from)local bC=(aa.
-automatic or bB)and bA and ad.tight(bA,bz.from)or false return by and by.family
-==bz.family.name and by.curveDirection==aK.curveDirection()and ae.
-matchesDirection(aK.curveDirection(),by.curve)and(by.legit or false)==bB and(not
-bB or bA and by.legitKey==aK.legitContext(bA,bz.from).key)and math.abs(by.charge
--bz.charge)<0.08 and(by.from-bz.from).Magnitude<5 and os.clock()-by.created<0.5
-and(by.tightAngle or false)==bC end local function by(bz)local bA for bB=#aY,1,-
-1 do local bC=aY[bB]if bx(bC,bz)and(not bA or bC.complete and not bA.complete)
-then bA=bC end end return bA end local function bz(bA,bB)if not aa.
-showTrajectory or aK.previewShot or not a:IsAllowed()then return end local bC=aK
-.committedPreviewAt and os.clock()-aK.committedPreviewAt<2.5 and aK.
-committedPreviewPlan or aZ.visible and aZ.plan if not bC and aK.
-releasedPreviewAt and os.clock()-aK.releasedPreviewAt<2.5 then bC=aK.
-releasedPreviewPlan end if not bC or not bC.target or typeof(bC.target)~=
+local bD=(bC-bw.from.X)*by.out local bE=bD>0 and{from=bw.from,dir=Vector3.new(by
+.out,0,0),dist=bD+0.0001}or nil local bF=ax.Flight.simulate(bw.from,bx.vel,bx.
+spin,0,bw.P,bw.groundY,4,bE)local bG,D,E for F=2,bF.n do local G,H=bF.pos[F-1],
+bF.pos[F]if(G.X-bC)*by.out<=0 and(H.X-bC)*by.out>0 then local I=(bC-G.X)/(H.X-G.
+X)bG=G:Lerp(H,I)D=(F-2+I)*ax.Flight.STEP E=F break end end if not bG or bG.Y<by.
+ground+bB or bG.Y>by.top-bB or math.abs(bG.Z-by.z)>by.halfWidth-bB then return
+nil end local F=math.huge local G=ad.tight(by,bw.from)if G then local H=bB+(by.
+top-by.ground)/40.8+0.2 for I=2,E do local J=bF.pos[I-1]local K=I==E and bG or
+bF.pos[I]if math.min(math.abs(J.X-by.x),math.abs(K.X-by.x))<H or(J.X-by.x)*(K.X-
+by.x)<=0 then F=math.min(F,ad.frameMargin(J,K,by,bB))end end if F<0.12 then
+return nil end end local H,I=20,20 if bz or aa.automatic or bw._legitActive or
+aa.avoidKeeper then for J,K in ipairs(bA or bu(by))do local L,M,N=K.position,K.
+velocity,K.keeper local O=L+M*math.min(D,0.45)if N and math.abs(L.X-by.x)<40
+then local P=Vector3.new(O.X,math.clamp(bG.Y,O.Y-2.8,O.Y+3.2),O.Z)local Q=2+math
+.clamp((D-0.18)*7,0,9)I=math.min(I,(bG-P).Magnitude-Q)end H=math.min(H,(bG-O).
+Magnitude)for P=2,math.min(bF.n,math.ceil(D/ax.Flight.STEP)),6 do local Q=(P-1)*
+ax.Flight.STEP local R=L+M*math.min(Q,0.45)local S=bF.pos[P]local T=Vector3.new(
+R.X,math.clamp(S.Y,R.Y-2.2,R.Y+2.3),R.Z)H=math.min(H,(S-T).Magnitude)if N and
+math.abs(S.X-R.X)<35 then local U=Vector3.new(R.X,math.clamp(S.Y,R.Y-2.8,R.Y+3.2
+),R.Z)local V=2+math.clamp((Q-0.18)*7,0,9)I=math.min(I,(S-U).Magnitude-V)end end
+end if H<ay+1.25 and not bz then return nil end end return bG,D,H,bF,I,F end
+function aK.evaluate(bw,bx,by)local bz=aN local bA=bk(bw.from)if not bA or bw.
+family.header or bw.family.bicycle or bw.family.dive then return nil end local
+bB=aK.legitActive(bw.from)local bC=bB and aK.legitContext(bA,bw.from)if aa.
+legitMode then bw=table.clone(bw)bw._legitActive=bB end local bD=aa.automatic or
+bB local bE=bD and ad.tight(bA,bw.from)local bF=(Vector3.new(bA.x,bw.from.Y,bA.z
+)-bw.from).Magnitude>=75 local bG=bw.from.Z-bA.z local D=bD and math.abs(bG)>bA.
+halfWidth*0.6 local E=bG>0 and-1 or 1 local F=math.min(70,ax.Rules.Server.
+MaxSpin-5)local G=bB and math.clamp(aa.legitCurveStrength or F,0,F)or bD and F
+or math.clamp(aa.curveStrength,0,F)local H=(bD or aa.autoCurve)and{0,-G*0.5,G*
+0.5,-G*0.75,G*0.75,-G,G}or{0}local I=bD and{0.86,0.65,0.18}or{(aa.targetHeight
+or 72)/100}local J={-1,1,0}if bE then H={0,-G*0.25,G*0.25,-G*0.5,G*0.5,-G,G}I={
+0.86,0.65,0.35}J={E,E*0.75,E*0.35,-E,-E*0.75,0}end if by then H=(bD or aa.
+autoCurve)and{0,-G*0.5,G*0.5,-G,G}or{0}I={bD and 0.86 or I[1]}J={-1,1}if bE then
+H={0,-G*0.5,G*0.5,-G,G}I={0.82,0.5}J={E,E*0.65,-E,0}end end local K={}if bB then
+K=ae.points(bC,bF,by)H=by and{0,-G,G}or{0,-G*0.35,G*0.35,-G*0.65,G*0.65,-G,G}
+else for L,M in ipairs(I)do for N,O in ipairs(J)do K[#K+1]={side=O,height=M}end
+end end if bw.previewOnly then K={{side=bC and bC.side or 0,height=bC and bC.
+height or I[1]}}H={0,-G,G}end local L=aK.curveDirection()H=ae.directedCurves(H,L
+,G,by)local M,N local O={}local P=(bD or aa.avoidKeeper)and bu(bA)or nil local Q
+=os.clock()for R,S in ipairs(H)do if aK.curveDirection()~=L then return nil end
+for T,U in ipairs(K)do local V,W=U.height,U.side if not aK.active or bz~=aN then
+return nil end if bw.idleWarm and(ap:IsMouseButtonPressed(Enum.UserInputType.
+MouseButton1)or aP and(aP.busy or aP.bicycle)or aK.extraActive)then return nil
+end local X=bp(bA,W,math.clamp((bA.top-bA.ground)*V,2,bA.top-bA.ground-1.5))
+local Y=bs(bw,X,S)local Z,_=pcall(bt,Y)if Z and _ and _.vel.Magnitude>0.1 then
+local bH,bI,bJ,bK,bL,bM=bv(Y,_,bA,nil,P)aK.candidates+=1 if bH then local bN=(bH
+.Y-bA.ground)/(bA.top-bA.ground)local bO=not bK.landT or bK.landT>=bI+(bB and
+0.04 or-0.025)local bP=bK.rollAt and math.max(0,bI-bK.rollAt)or 0 local bQ=bD
+and math.min(bJ,10)*0.35-bI*4 or bJ-bI*1.5-math.abs(S)*0.008 if bD and bL<20
+then bQ+=math.clamp(bL,-6,bB and 6 or 12)*0.45 end if bD and not bB and bF and
+bL<20 and S==0 then bQ-=1.4 end if bD and not bB and bN>=0.8 then bQ+=0.6 end if
+bE then bQ+=math.min(bM,1.25)*0.35 end if bD and bF then bQ-=bP*5+(bO and 0 or
+0.9)if bO and bN>=0.65 then bQ+=0.35 end end local bR,bS=0,0 if bB and S~=0 then
+local bT=Vector3.new(bH.X-bw.from.X,0,bH.Z-bw.from.Z)if bT.Magnitude>0.01 then
+local bU=Vector3.new(-bT.Z,0,bT.X).Unit for bV,bW in ipairs({0.25,0.5,0.75})do
+local bX=math.clamp(math.floor(bI*bW/ax.Flight.STEP)+1,1,bK.n)bS=math.max(bS,
+math.abs((bK.pos[bX]-bw.from):Dot(bU)))end end end if D then local bT=math.
+clamp(math.floor(bI*0.5/ax.Flight.STEP)+1,1,bK.n)local bU=bK.pos[bT]local bV=
+math.clamp((bU.X-bw.from.X)/(bH.X-bw.from.X),0,1)local bW=bw.from.Z+(bH.Z-bw.
+from.Z)*bV bR=(bW-bU.Z)*math.sign(bG)if not bB then if math.sign(W)==E then bQ+=
+bE and 0.45 or 1.15 end bQ+=math.clamp(bR,-4,4)*(bE and 0.04 or 0.12)end end
+local bT={target=X,curve=S,point=bH,time=bI,clearance=bJ,score=bQ,path=not bB
+and bK or nil,from=bw.from,family=bw.family.name,preview=aa.showTrajectory and
+ah.sample(bK,bI,ax.Flight.STEP,bH)or nil,previewVel=_.vel,previewSpin=_.spin,
+charge=bw.charge,created=os.clock(),height=bN,requestedHeight=V,airborne=bO,
+rollingTime=bP,side=W,farCorner=math.sign(W)==E,bend=bR,visibleBend=bS,
+keeperMargin=bL,tightAngle=bE,frameMargin=bM,legit=bB,legitKey=bC and bC.key,
+curveDirection=L}table.insert(O,bT)if not M or bQ>M.score then M=bT end if S~=0
+and(not N or bQ>N.score)then N=bT end end end if bx and os.clock()-Q>=0.0015
+then aX:checkpoint()Q=os.clock()if P then P=bu(bA)end end end end if bB then
+local bH=ae.choose(O,bC,bF,G)if bH then bH.created=os.clock()end return bH end
+if bD and M then if bE then M.created=os.clock()return M end local bH,bI for bJ,
+bK in ipairs(O)do if bK.curve~=0 and bK.height>=0.65 and bK.score>=M.score-0.4
+and bK.clearance>=math.min(6,M.clearance-1.2)and bK.time<=M.time+math.min(0.12,M
+.time*0.1+0.03)then local bL=bK.score+math.abs(bK.curve)/math.max(G,1)*0.06 if
+not bH or bL>bH.rank then bH={plan=bK,rank=bL}end end if math.abs(bK.curve)>=G*
+0.95 and bK.score>=M.score-0.7 and(not bF or not M.airborne or bK.airborne)and
+bK.clearance>=math.min(6,M.clearance-1.5)and bK.time<=M.time+math.min(0.2,M.time
+*0.15+0.04)then local bL=bK.score+(bK.height>=0.65 and 0.15 or 0)if not bI or bL
+>bI.rank then bI={plan=bK,rank=bL}end end end local bJ=bI and bI.plan or bH and
+bH.plan or M bJ.created=os.clock()return bJ end if aa.preferCurve and N and M
+and N.score>=M.score-2.5 and N.clearance>=math.min(4,M.clearance)and N.time<=M.
+time+0.3 then return N end if M then M.created=os.clock()end return M end local
+bw=aK.evaluate function aK.evaluate(bx,by,bz)if not by then return bw(bx,by,bz)
+end local bA=aN local bB=aX:enter()local bC=table.pack(pcall(bw,bx,by,bz))aX:
+leave(bB)if bA~=aN or not aK.active then return nil end if not bC[1]then error(
+bC[2])end return table.unpack(bC,2,bC.n)end local function bx(by,bz)local bA=bk(
+bz.from)local bB=aK.legitActive(bz.from)local bC=(aa.automatic or bB)and bA and
+ad.tight(bA,bz.from)or false return by and by.family==bz.family.name and by.
+curveDirection==aK.curveDirection()and ae.matchesDirection(aK.curveDirection(),
+by.curve)and(by.legit or false)==bB and(not bB or bA and by.legitKey==aK.
+legitContext(bA,bz.from).key)and math.abs(by.charge-bz.charge)<0.08 and(by.from-
+bz.from).Magnitude<5 and os.clock()-by.created<0.5 and(by.tightAngle or false)==
+bC end local function by(bz)local bA for bB=#aY,1,-1 do local bC=aY[bB]if bx(bC,
+bz)and(not bA or bC.complete and not bA.complete)then bA=bC end end return bA
+end local function bz(bA,bB)if not aa.showTrajectory or aK.previewShot or not b:
+IsAllowed()then return end local bC=aK.committedPreviewAt and os.clock()-aK.
+committedPreviewAt<2.5 and aK.committedPreviewPlan or aZ.visible and aZ.plan if
+not bC and aK.releasedPreviewAt and os.clock()-aK.releasedPreviewAt<2.5 then bC=
+aK.releasedPreviewPlan end if not bC or not bC.target or typeof(bC.target)~=
 'Vector3'or bC.curveDirection~=bB or not ae.matchesDirection(bB,bC.curve)then
 return end local bD=bk(bA.from)if not bD or math.abs(bC.target.X-bD.x)>3 then
 return end local bE=bs(bA,bC.target,bC.curve)local bF=bt(bE)if not bF then
@@ -2161,11 +2216,11 @@ if aK.nativePreviewThread==coroutine.running()and os.clock()-(aK.nativePreviewAt
 or 0)<0.05 then if aK.captureTrajectoryParameters then aK.
 captureTrajectoryParameters(bA)end return{vel=Vector3.zero,spin=Vector3.zero}end
 if aP then local bB=aP.solve(bA)if bB then return bB end end local bB=aK.
-pendingTrickPlan if bB and a:IsAllowed()and os.clock()-bB.created<2.5 and type(
+pendingTrickPlan if bB and b:IsAllowed()and os.clock()-bB.created<2.5 and type(
 bA)=='table'and bA.family and bA.family.name==bB.family and typeof(bA.from)==
 'Vector3'and(bB.manualAerial or(bB.legit or false)==aK.legitActive(bA.from))and(
 bA.from-bB.from).Magnitude<4 then aK.lastPlan=bB return bt(bs(bA,bB.target,bB.
-curve))end local bC=aK.pendingBicycleAim if bC and a:IsAllowed()and os.clock()-
+curve))end local bC=aK.pendingBicycleAim if bC and b:IsAllowed()and os.clock()-
 bC.created<2.5 and type(bA)=='table'and bA.family and bA.family.bicycle and
 typeof(bA.from)=='Vector3'and(bA.from-bC.from).Magnitude<6 then return aS(bA,bC)
 end aK.solveCalls=(aK.solveCalls or 0)+1 aK.lastAimKind=type(bA)=='table'and
@@ -2194,8 +2249,8 @@ bE,bK,true)[1]end return bt(bs(bA,bA.aim.point,bI))end local bA=aE.route(aD:
 RemoteEvent('ReturnLobby'))local bB=aD:RemoteEvent('LobbyChooseTeam')local bC=
 false function aK.cycleLobby(bD)if not aK.active or aK.cycling or bC or os.
 clock()<a5 then return false end local bE=as.Character bC=true local bF,bG=
-pcall(function()return a:Guard()end)bC=false if not aK.active then return false
-end if not bF or not bG or not a:IsAllowed()then aK.cycleStatus=
+pcall(function()return b:Guard()end)bC=false if not aK.active then return false
+end if not bF or not bG or not b:IsAllowed()then aK.cycleStatus=
 'Validate your ZeroH key'return false end if as.Character~=bE then aK.
 cycleStatus='Character changed; retry shortcut'return false end local bH=bj()or
 a4 if not bH then aK.cycleStatus='Join a team first'return false end if
@@ -2205,14 +2260,14 @@ local bJ=bI and'Goalkeeper'or'Outfield'local bK,bL=aO.canRejoin(bH,bI)if not bK
 then aK.cycleStatus=bL return false end if aP then aP.cancel('Returned to lobby'
 )end aK.cycling=true a5=os.clock()+3 local bM=false local bN=pcall(function()if
 bj()then aK.cycleStatus='Returning to lobby'bA:FireServer()local bN=os.clock()+6
-repeat task.wait(0.05)until not aK.active or not a:IsAllowed()or not bj()or os.
+repeat task.wait(0.05)until not aK.active or not b:IsAllowed()or not bj()or os.
 clock()>=bN if not aK.active or bj()then aK.cycleStatus=
 'The server did not return you to the lobby'return end end if not aK.active or
-not a:IsAllowed()then aK.cycleStatus='Lobby shortcut interrupted'return end aK.
+not b:IsAllowed()then aK.cycleStatus='Lobby shortcut interrupted'return end aK.
 cycleStatus='Rejoining '..bH bB:FireServer(bH,bI and'Keeper'or nil)local bN=os.
-clock()+5 repeat task.wait(0.05)until not aK.active or not a:IsAllowed()or(bj()
+clock()+5 repeat task.wait(0.05)until not aK.active or not b:IsAllowed()or(bj()
 ==bH and as.Character and as.Character:GetAttribute('Role')==bJ)or os.clock()>=
-bN if not aK.active or not a:IsAllowed()then aK.cycleStatus=
+bN if not aK.active or not b:IsAllowed()then aK.cycleStatus=
 'Lobby shortcut interrupted'return end local bO=as.Character and as.Character:
 GetAttribute('Role')==bJ bM=bj()==bH and bO==true aK.cycleStatus=bM and(
 'Rejoined '..bH..(bI and' as goalkeeper'or' as outfield player'))or bI and
@@ -2285,10 +2340,10 @@ bR.script==aw then for bS,bT in pairs(debug.getupvalues(bP))do if bT==bM or bN
 and bT==bN then bJ.functions[bL]=bP return bP end end end end if bL=='cancel'and
 bN then local bO=av:FindFirstChild('KickUI')local bP=bO and require(bO)local bQ,
 bR=nil,0 if bP then for bS,bT in ipairs(getgc())do if type(bT)=='function'then
-local bU,bV=pcall(getfenv,bT)if bU and bV.script==aw then local bW,C,D,E=false,
-false,false,false for F,G in pairs(debug.getupvalues(bT))do bW=bW or G==bN C=C
-or G==aG D=D or G==bP E=E or G==bM end if bW and C and D and not E then bQ=bT bR
-+=1 end end end end end if bR==1 then bJ.functions[bL]=bQ aK.
+local bU,bV=pcall(getfenv,bT)if bU and bV.script==aw then local bW,bX,D,E=false,
+false,false,false for F,G in pairs(debug.getupvalues(bT))do bW=bW or G==bN bX=bX
+or G==aG D=D or G==bP E=E or G==bM end if bW and bX and D and not E then bQ=bT
+bR+=1 end end end end end if bR==1 then bJ.functions[bL]=bQ aK.
 nativeCancelAvailable=true return bQ end aK.nativeCancelAvailable=false end end
 local function bL(bM)local bN=bk(bM.plan.ball)if not bN then return false end if
 not bM.aim then local bO=bM.plan.ball.Z>bN.z and-1 or 1 bM.aim=br(bM.plan.ball,
@@ -2305,9 +2360,9 @@ Unit)end local function bN(bO,bP,bQ)local bR=aF.getBall()local bS=bR and bk(bO.
 plan.ball)if not bS or not bO.family.bicycle then return end local bT={family=bO
 .family,charge=1,foot=bO.plan.leg,from=bO.plan.ball,groundY=aF.groundBallY(bO.
 plan.ball),P=ax.Flight.params(bR),exact=false,straight=true,errorScale=0,rng=
-Random.new(42)}local bU for bV,bW in ipairs({0.85,0.55})do for C,D in ipairs({-1
-,1,0})do local E=bp(bS,D,(bS.top-bS.ground)*bW)for F,G in ipairs(bP and{0}or{0,-
-35,35,-70,70})do local H=bs(bT,E,G)H.errorScale=0 H.exact=false H.maxLaunch=nil
+Random.new(42)}local bU for bV,bW in ipairs({0.85,0.55})do for bX,D in ipairs({-
+1,1,0})do local E=bp(bS,D,(bS.top-bS.ground)*bW)for F,G in ipairs(bP and{0}or{0,
+-35,35,-70,70})do local H=bs(bT,E,G)H.errorScale=0 H.exact=false H.maxLaunch=nil
 local I=bf.solve(H)local J,K,L,M,N=bv(H,I,bS,true)if J then local O=math.min(L,
 10)*0.35-K*4+math.clamp(N,-6,12)*0.45-(M.landT and M.landT<K and 2 or 0)-math.
 abs(G)*0.002 if not bU or O>bU.score then bU={target=E,curve=G,score=O,from=bT.
@@ -2324,117 +2379,117 @@ local bU=aX:enter()local bV,bW=pcall(function()local bV={family=bP.family,charge
 =1,foot=bP.plan.leg,from=bP.plan.ball,groundY=aF.groundBallY(bP.plan.ball),P=ax.
 Flight.params(bR),exact=false,straight=true,errorScale=0,maxLaunch=bP.pick.
 maxLaunch,rng=Random.new(42),_legitActive=false}local bW=am.curves(bQ.curveMode,
-bQ.strength,ax.Rules.Server.MaxSpin)local C for D,E in ipairs(bW)do for F,G in
+bQ.strength,ax.Rules.Server.MaxSpin)local bX for D,E in ipairs(bW)do for F,G in
 ipairs({0.82,0.55})do for H,I in ipairs({-1,1,0})do if not aK.active or bT~=aN
 then return end local J=bp(bS,I,(bS.top-bS.ground)*G)local K=bs(bV,J,E)local L=
 bt(K)local M,N,O,P,Q=bv(K,L,bS,true)if M then local R=not P.landT or P.landT>=N
 local S=math.min(O,10)*0.35-N*4+math.clamp(Q,-6,12)*0.45-(R and 0 or 2.5)if bQ.
-curveMode=='Auto'and E~=0 then S+=0.25 end if not C or S>C.score then C={target=
-J,curve=E,score=S,from=bV.from,family=bP.family.name,charge=1,created=os.clock()
-,manualAerial=true,curveMode=bQ.curveMode,point=M,time=N}end end aX:checkpoint()
-end end end return C end)aX:leave(bU)if not bV or bT~=aN or not aK.active then
-return end return bW end local function bP(bQ,bR,bS,bT,bU,bV,bW,C)local D=bM(bU)
-local E={{'Bicycle'},{'SideVolley','Volley'},{'DivingHeader','JumpHeader',
-'RunningHeader','Header'}}for F,G in ipairs(E)do local H=C and C.finish or aa.
-finishChoice or'Auto'local I=H=='Auto'or H==({'Bicycle','Volley','Header'})[F]if
-I and(F~=1 or D)then local J=table.clone(bR)J.families=G if F==1 then J.view=D
-end local K,L=pcall(bQ,J,bS,bT)if not K then L=nil end if L then if C then local
-M=bO(L,C)if M then L.preparedShot=M L.aim=br(L.plan.ball,M.target)L.charge=1 L.
-pick.errorScale=0 L.pick.straight=true L.pick.exact=false return L end else
-local M if F==1 and aa.silentGoal then local N=aK.pendingBicycleAim if N and os.
-clock()-N.created<0.3 and(N.from-L.plan.ball).Magnitude<2 then M=N else M=aR(L,
-not bV or bW,bW)end if M then L.aim=br(L.plan.ball,M.target)if bW then L.
-preparedBicycle=M else aK.pendingBicycleAim=M end end end if bW then if L.family
-.bicycle then if M or not aa.silentGoal then return L end else local N=bk(L.plan
-.ball)if N then L.aim=br(L.plan.ball,bp(N,L.plan.ball.Z>N.z and-1 or 1,bq(N)))
-local O=false if L.family.header then O=bL(L)else local P={family=L.family,
-charge=1,foot=L.plan.leg,from=L.plan.ball,groundY=aF.groundBallY(L.plan.ball),
-aim=L.aim,P=ax.Flight.params(aF.getBall()),errorScale=0,straight=true,rng=Random
-.new(42),exact=false}local Q=aK.evaluate(P,true,true)if Q then L.preparedShot=Q
-L.aim=br(L.plan.ball,Q.target)O=true end end if O then L.charge=1 L.pick.
-errorScale=0 L.pick.straight=true L.pick.exact=false return L end end end elseif
-not bV or M or bL(L)then return L end end end end end end local bQ,bR=nil,0
-local function bS()local bT=bI(as.Character)if bT==bQ or os.clock()<bR then
-return end bR=os.clock()+2 local bU=bT and bK('planFree',bT)if not bU then
-return end bf.freePlanners=bf.freePlanners or setmetatable({},{__mode='k'})if
-not bf.freePlanners[bU]then local bV={root=bT}bV.original=hookfunction(bU,
-function(bW,C,D)local E=bf.handler if E and E.active and E.prioritizeAirContact
-then local F,G=pcall(E.prioritizeAirContact,bV.original,bW,C,D,bV.root)if F and
-G then return G end end return bV.original(bW,C,D)end)bf.freePlanners[bU]=bV end
-bQ=bT end function aK.prioritizeAirContact(bT,bU,bV,bW,C)if not aa.autoTricks or
-not a:IsAllowed()or bI(as.Character)~=C or type(bU)~='table'or bU.intent~=
-'Shoot'or bU.families or bU.ground or bU.noHeaders or ap:GetFocusedTextBox()or
-aK.cycling or not aK.controlsReady()then return end local D=aF.getBall()if not D
-or D:GetAttribute('Possessor')~=0 then return end local E,F=aF.freeState()local
-G=D.Position.Y-aF.groundBallY(D.Position)>3 if not G and not(F and F.Y>6)then
-return end return bP(bT,bU,bV,bW,C,false)end aP=ak(aK,aa,a,bK,{solve=bf.solve,
-controlsReady=aK.controlsReady,moveSpeed=function()local bT=as.PlayerScripts:
-FindFirstChild('Mannequin')local bU=bT and bT:FindFirstChild('Sprint')local bV=
-bU and bU:GetState()==true or aB.keepSprint and aB.keepSprint()==true local bW=
-require(au.MannequinAnimation).Tuning.Speed return bV and bW.Sprint or bW.Jog
-end,finishReady=bL,bicycleView=bM,bicyclePlan=aR,bicycleSolve=aS,bicycleFallback
-=function(bT)local bU=bT and bT.aim if not bT or not bT.family.bicycle or not bU
-or bU.atGoal~=true or bU.kind~='Point'or typeof(bU.point)~='Vector3'then return
-end return{target=bU.point,curve=0,nativeFallback=true,from=bT.plan.ball,family=
-bT.family.name,created=os.clock()}end})aK.selfSetup=aP function aK.setup(bT,bU)
-if aQ then aQ.cancel()end return aP.run(bT,bU)end function aK.afterSetupStrike(
-...)aP.afterStrike(...)if aQ then aQ.afterStrike(...)end local bT,bU,bV,bW=...
-local C=aK.lastPlan if C and C.preview and C.family==bW and typeof(bT)==
-'Vector3'and(C.from-bT).Magnitude<5 and os.clock()-C.created<1 then aK.
-previewUntil=os.clock()+0.4 aK.previewPlan=C aK.previewShot=C if aK.
-updateTrajectory then aK.updateTrajectory()end end local D=C and C.legit and C.
-family==bW and typeof(bT)=='Vector3'and(C.from-bT).Magnitude<5 if aa.legitMode
-and not(C and C.manualAerial)and a0:finish(C,D)then a1()end end local function 
-bT(bV)local bW=type(getthreadidentity)=='function'and getthreadidentity()or nil
-if bW and type(setthreadidentity)=='function'then setthreadidentity(2)end local
-C=table.pack(pcall(bV))if bW and type(setthreadidentity)=='function'then
-setthreadidentity(bW)end if not C[1]then error(C[2])end return table.unpack(C,2,
-C.n)end local function bV()local bW=as.Character local C=bI(bW)local D=aF.
-getBall()if not C or not D then return end local E=bW:GetAttribute('DribbleId')
-local F=D:GetAttribute('Possessor')local G,H,I=aF.freeSim()local J=(F==0 or aF.
-getSource()=='released')and I and I.by==E return{root=C,ball=D,owns=E and E~=0
-and F==E,ownFree=J==true,enemyOwned=F~=0 and F~=E and not J,outfield=bW:
-GetAttribute('Role')=='Outfield'and bj()~=nil,speed=bH(C.AssemblyLinearVelocity)
-.Magnitude}end local function bW()local C=as.PlayerScripts:FindFirstChild(
-'Mannequin')local D=C and C:FindFirstChild('Move')return D and D:GetState()or
-Vector2.zero end local function C()if not aK.controlsReady()or bb then return
-false end local D=as.PlayerGui:FindFirstChild('GameUI')local E=D and D:
-FindFirstChild('Practice')local F=E and E:FindFirstChild('Menu')for H,I in
-ipairs({'Window','Shade'})do local J=F and F:FindFirstChild(I)local K=J~=nil
-local L=false while J and J~=as.PlayerGui and K do if J:IsA('GuiObject')and not
-J.Visible then K=false elseif J:IsA('ScreenGui')then L=true K=J.Enabled end J=J.
-Parent end if K and L then return false end end return true end aQ=al(aK,aa,a,aP
-,{clock=os.clock,serverTime=function()return workspace:GetServerTimeNow()end,
-spawn=task.spawn,character=function()return as.Character end,typing=function()
-return ap:GetFocusedTextBox()~=nil end,controlsReady=C,matchesAerialFamily=am.
-matches,context=bV,moveInput=bW,busy=function()return require(av.SkillMoves.
-Playback).busy()end,readyFinish=function()local D=as.Character local E=D and aB.
-getAnimator(D)return D and D:GetAttribute('BodyState')=='Animated'and E and not(
-E.body and E.body.active)and not require(av.KickClient).cancellable()end,
-matchesStrike=function(D,E,F)return typeof(E)=='Vector3'and(E-D.plan.ball).
-Magnitude<6 and type(F)=='number'and math.abs(F-D.plan.t)<0.35 end,flick=
-function(D,E)return bT(function()return require(av.SkillMoves.Playback).request(
-{kind='Flick',dir=D},E)end)end,needsRecovery=function(D)local E,F=aF.freeState()
-if not E or not F then return false end local H=bW()local I=workspace.
-CurrentCamera.CFrame local J=bH(I.RightVector)*H.X+bH(I.LookVector)*H.Y local K=
-bH(F)return aj.airTurn({moving=J.Magnitude>0.2,ballMoving=K.Magnitude>2,height=E
-.Y-(aF.groundBallY(E)-0.84),near=bH(E-D.root.Position).Magnitude<10,directionDot
-=J.Magnitude>0.2 and K.Magnitude>2 and J.Unit:Dot(K.Unit)or 1})end,recover=
-function()return aP.recover()end,cancelContact=function(D)aK.pendingTrickPlan=
-nil local E=bI(as.Character)local F=E and bK('cancel',E)if F then for H,I in
-pairs(debug.getupvalues(F))do if type(I)=='table'and I.id==D.id and I.plan and
-not I.struck then bT(function()F(true)end)break end end end end,beginContact=
-function(D)return bT(function()local E=bK('begin',bI(as.Character))assert(E,
-'Contact controls unavailable')aK.pendingTrickPlan=D.preparedShot aK.
-pendingBicycleAim=D.preparedBicycle E(D)end)end,planFinish=function(D)return bT(
-function()local E=bI(as.Character)local F=E and bK('planFree',E)if not F then
-return end return bP(F,{intent='Shoot',charge=1,maxLead=1},workspace:
-GetServerTimeNow(),0.016,E,false,true,D)end)end})aK.trickExtras=aQ local D,E,F=
-false,0,0.05 local function H()if aV or aT or D or os.clock()<E or not aa.
-silentGoal or not a:IsAllowed()or ap:GetFocusedTextBox()or ap:
-IsMouseButtonPressed(Enum.UserInputType.MouseButton1)or aP.busy or aP.bicycle or
-aP.chain or aK.extraActive or not aK.inShootingRange()then return end local I=aG
-.kickState()local J=bI(as.Character)if not I or not J then return end E=os.
+curveMode=='Auto'and E~=0 then S+=0.25 end if not bX or S>bX.score then bX={
+target=J,curve=E,score=S,from=bV.from,family=bP.family.name,charge=1,created=os.
+clock(),manualAerial=true,curveMode=bQ.curveMode,point=M,time=N}end end aX:
+checkpoint()end end end return bX end)aX:leave(bU)if not bV or bT~=aN or not aK.
+active then return end return bW end local function bP(bQ,bR,bS,bT,bU,bV,bW,bX)
+local D=bM(bU)local E={{'Bicycle'},{'SideVolley','Volley'},{'DivingHeader',
+'JumpHeader','RunningHeader','Header'}}for F,G in ipairs(E)do local H=bX and bX.
+finish or aa.finishChoice or'Auto'local I=H=='Auto'or H==({'Bicycle','Volley',
+'Header'})[F]if I and(F~=1 or D)then local J=table.clone(bR)J.families=G if F==1
+then J.view=D end local K,L=pcall(bQ,J,bS,bT)if not K then L=nil end if L then
+if bX then local M=bO(L,bX)if M then L.preparedShot=M L.aim=br(L.plan.ball,M.
+target)L.charge=1 L.pick.errorScale=0 L.pick.straight=true L.pick.exact=false
+return L end else local M if F==1 and aa.silentGoal then local N=aK.
+pendingBicycleAim if N and os.clock()-N.created<0.3 and(N.from-L.plan.ball).
+Magnitude<2 then M=N else M=aR(L,not bV or bW,bW)end if M then L.aim=br(L.plan.
+ball,M.target)if bW then L.preparedBicycle=M else aK.pendingBicycleAim=M end end
+end if bW then if L.family.bicycle then if M or not aa.silentGoal then return L
+end else local N=bk(L.plan.ball)if N then L.aim=br(L.plan.ball,bp(N,L.plan.ball.
+Z>N.z and-1 or 1,bq(N)))local O=false if L.family.header then O=bL(L)else local
+P={family=L.family,charge=1,foot=L.plan.leg,from=L.plan.ball,groundY=aF.
+groundBallY(L.plan.ball),aim=L.aim,P=ax.Flight.params(aF.getBall()),errorScale=0
+,straight=true,rng=Random.new(42),exact=false}local Q=aK.evaluate(P,true,true)if
+Q then L.preparedShot=Q L.aim=br(L.plan.ball,Q.target)O=true end end if O then L
+.charge=1 L.pick.errorScale=0 L.pick.straight=true L.pick.exact=false return L
+end end end elseif not bV or M or bL(L)then return L end end end end end end
+local bQ,bR=nil,0 local function bS()local bT=bI(as.Character)if bT==bQ or os.
+clock()<bR then return end bR=os.clock()+2 local bU=bT and bK('planFree',bT)if
+not bU then return end bf.freePlanners=bf.freePlanners or setmetatable({},{
+__mode='k'})if not bf.freePlanners[bU]then local bV={root=bT}bV.original=
+hookfunction(bU,function(bW,bX,D)local E=bf.handler if E and E.active and E.
+prioritizeAirContact then local F,G=pcall(E.prioritizeAirContact,bV.original,bW,
+bX,D,bV.root)if F and G then return G end end return bV.original(bW,bX,D)end)bf.
+freePlanners[bU]=bV end bQ=bT end function aK.prioritizeAirContact(bT,bU,bV,bW,
+bX)if not aa.autoTricks or not b:IsAllowed()or bI(as.Character)~=bX or type(bU)
+~='table'or bU.intent~='Shoot'or bU.families or bU.ground or bU.noHeaders or ap:
+GetFocusedTextBox()or aK.cycling or not aK.controlsReady()then return end local
+D=aF.getBall()if not D or D:GetAttribute('Possessor')~=0 then return end local E
+,F=aF.freeState()local G=D.Position.Y-aF.groundBallY(D.Position)>3 if not G and
+not(F and F.Y>6)then return end return bP(bT,bU,bV,bW,bX,false)end aP=ak(aK,aa,b
+,bK,{solve=bf.solve,controlsReady=aK.controlsReady,moveSpeed=function()local bT=
+as.PlayerScripts:FindFirstChild('Mannequin')local bU=bT and bT:FindFirstChild(
+'Sprint')local bV=bU and bU:GetState()==true or aB.keepSprint and aB.keepSprint(
+)==true local bW=require(au.MannequinAnimation).Tuning.Speed return bV and bW.
+Sprint or bW.Jog end,finishReady=bL,bicycleView=bM,bicyclePlan=aR,bicycleSolve=
+aS,bicycleFallback=function(bT)local bU=bT and bT.aim if not bT or not bT.family
+.bicycle or not bU or bU.atGoal~=true or bU.kind~='Point'or typeof(bU.point)~=
+'Vector3'then return end return{target=bU.point,curve=0,nativeFallback=true,from
+=bT.plan.ball,family=bT.family.name,created=os.clock()}end})aK.selfSetup=aP
+function aK.setup(bT,bU)if aQ then aQ.cancel()end return aP.run(bT,bU)end
+function aK.afterSetupStrike(...)aP.afterStrike(...)if aQ then aQ.afterStrike(
+...)end local bT,bU,bV,bW=...local bX=aK.lastPlan if bX and bX.preview and bX.
+family==bW and typeof(bT)=='Vector3'and(bX.from-bT).Magnitude<5 and os.clock()-
+bX.created<1 then aK.previewUntil=os.clock()+0.4 aK.previewPlan=bX aK.
+previewShot=bX if aK.updateTrajectory then aK.updateTrajectory()end end local D=
+bX and bX.legit and bX.family==bW and typeof(bT)=='Vector3'and(bX.from-bT).
+Magnitude<5 if aa.legitMode and not(bX and bX.manualAerial)and a0:finish(bX,D)
+then a1()end end local function bT(bV)local bW=type(getthreadidentity)==
+'function'and getthreadidentity()or nil if bW and type(setthreadidentity)==
+'function'then setthreadidentity(2)end local bX=table.pack(pcall(bV))if bW and
+type(setthreadidentity)=='function'then setthreadidentity(bW)end if not bX[1]
+then error(bX[2])end return table.unpack(bX,2,bX.n)end local function bV()local
+bW=as.Character local bX=bI(bW)local D=aF.getBall()if not bX or not D then
+return end local E=bW:GetAttribute('DribbleId')local F=D:GetAttribute(
+'Possessor')local G,H,I=aF.freeSim()local J=(F==0 or aF.getSource()=='released')
+and I and I.by==E return{root=bX,ball=D,owns=E and E~=0 and F==E,ownFree=J==true
+,enemyOwned=F~=0 and F~=E and not J,outfield=bW:GetAttribute('Role')=='Outfield'
+and bj()~=nil,speed=bH(bX.AssemblyLinearVelocity).Magnitude}end local function 
+bW()local bX=as.PlayerScripts:FindFirstChild('Mannequin')local D=bX and bX:
+FindFirstChild('Move')return D and D:GetState()or Vector2.zero end local 
+function bX()if not aK.controlsReady()or bb then return false end local D=as.
+PlayerGui:FindFirstChild('GameUI')local E=D and D:FindFirstChild('Practice')
+local F=E and E:FindFirstChild('Menu')for H,I in ipairs({'Window','Shade'})do
+local J=F and F:FindFirstChild(I)local K=J~=nil local L=false while J and J~=as.
+PlayerGui and K do if J:IsA('GuiObject')and not J.Visible then K=false elseif J:
+IsA('ScreenGui')then L=true K=J.Enabled end J=J.Parent end if K and L then
+return false end end return true end aQ=al(aK,aa,b,aP,{clock=os.clock,serverTime
+=function()return workspace:GetServerTimeNow()end,spawn=task.spawn,character=
+function()return as.Character end,typing=function()return ap:GetFocusedTextBox()
+~=nil end,controlsReady=bX,matchesAerialFamily=am.matches,context=bV,moveInput=
+bW,busy=function()return require(av.SkillMoves.Playback).busy()end,readyFinish=
+function()local D=as.Character local E=D and aB.getAnimator(D)return D and D:
+GetAttribute('BodyState')=='Animated'and E and not(E.body and E.body.active)and
+not require(av.KickClient).cancellable()end,matchesStrike=function(D,E,F)return
+typeof(E)=='Vector3'and(E-D.plan.ball).Magnitude<6 and type(F)=='number'and math
+.abs(F-D.plan.t)<0.35 end,flick=function(D,E)return bT(function()return require(
+av.SkillMoves.Playback).request({kind='Flick',dir=D},E)end)end,needsRecovery=
+function(D)local E,F=aF.freeState()if not E or not F then return false end local
+H=bW()local I=workspace.CurrentCamera.CFrame local J=bH(I.RightVector)*H.X+bH(I.
+LookVector)*H.Y local K=bH(F)return aj.airTurn({moving=J.Magnitude>0.2,
+ballMoving=K.Magnitude>2,height=E.Y-(aF.groundBallY(E)-0.84),near=bH(E-D.root.
+Position).Magnitude<10,directionDot=J.Magnitude>0.2 and K.Magnitude>2 and J.Unit
+:Dot(K.Unit)or 1})end,recover=function()return aP.recover()end,cancelContact=
+function(D)aK.pendingTrickPlan=nil local E=bI(as.Character)local F=E and bK(
+'cancel',E)if F then for H,I in pairs(debug.getupvalues(F))do if type(I)==
+'table'and I.id==D.id and I.plan and not I.struck then bT(function()F(true)end)
+break end end end end,beginContact=function(D)return bT(function()local E=bK(
+'begin',bI(as.Character))assert(E,'Contact controls unavailable')aK.
+pendingTrickPlan=D.preparedShot aK.pendingBicycleAim=D.preparedBicycle E(D)end)
+end,planFinish=function(D)return bT(function()local E=bI(as.Character)local F=E
+and bK('planFree',E)if not F then return end return bP(F,{intent='Shoot',charge=
+1,maxLead=1},workspace:GetServerTimeNow(),0.016,E,false,true,D)end)end})aK.
+trickExtras=aQ local D,E,F=false,0,0.05 local function H()if aV or aT or D or os
+.clock()<E or not aa.silentGoal or not b:IsAllowed()or ap:GetFocusedTextBox()or
+ap:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)or aP.busy or aP.bicycle
+or aP.chain or aK.extraActive or not aK.inShootingRange()then return end local I
+=aG.kickState()local J=bI(as.Character)if not I or not J then return end E=os.
 clock()+0.2 D=true task.spawn(function()local K=os.clock()local L=aN local M=
 pcall(function()bT(function()local M=bK('situation',J)if not M then return end
 local N=aI.sample(I.seg,workspace:GetServerTimeNow()+0.25+math.min(F,0.2),I.P)
@@ -2458,14 +2513,14 @@ from)~='Vector3'then return end if not aK.previewHeld then aK.fullCharge('Shoot'
 )end function aK.refreshTrajectory()if I or os.clock()<J and not aK.
 previewUrgent or not aa.showTrajectory or not aa.silentGoal or not aK.
 previewHeld or aK.previewShot or not ap:IsMouseButtonPressed(Enum.UserInputType.
-MouseButton1)or ap:GetFocusedTextBox()or ar.MenuIsOpen or not a:IsAllowed()or
+MouseButton1)or ap:GetFocusedTextBox()or ar.MenuIsOpen or not b:IsAllowed()or
 not aK.inShootingRange()or aP.busy or aP.chain or aP.bicycle or aK.extraActive
 then return end local K=bI(as.Character)local L=aK.nativeTrajectoryParameters if
 not K or not L or os.clock()-(aK.nativeTrajectoryAt or 0)>0.25 then return end
 local M=table.clone(L)M.rng=Random.new(42)M.errorScale=0 M.previewOnly=true
 local N=aN local O=aK.curveDirection()I=true aK.previewUrgent=false J=os.clock()
 +0.05 task.spawn(function()local P=os.clock()local function Q(R)if R and aK.
-active and N==aN and aK.previewHeld and not aK.previewShot and a:IsAllowed()and
+active and N==aN and aK.previewHeld and not aK.previewShot and b:IsAllowed()and
 K==bI(as.Character)and R.curveDirection==aK.curveDirection()then aK.previewPlan=
 R aK.previewGuideUpdates=(aK.previewGuideUpdates or 0)+1 aK.updateTrajectory()
 end end local R,S=pcall(function()bT(function()if not aK.active or N~=aN or not
@@ -2545,10 +2600,10 @@ errorScale=0,rng=Random.new(42),maxLaunch=U.pick.maxLaunch}local X=bf.solve(W)
 local Y=bv(W,X,V)local Z=ac.trick({enabled=true,ready=true,inRange=true,freeBall
 =true,busy=false,repeated=false,nearBall=true,predictedGoal=Y~=nil,contactTime=U
 .plan.t-T})if not Z then aK.trickStatus='No safe trick goal path'return end if
-not aK.active or not aa.autoTricks or aK.cycling or not a:IsAllowed()then return
+not aK.active or not aa.autoTricks or aK.cycling or not b:IsAllowed()then return
 end ba(U)aK.trickAttempts=(aK.trickAttempts or 0)+1 aK.lastTrickFamily=U.family.
 name aK.trickStatus='Attempting '..U.family.label a7=S a6=os.clock()+1.5 end aO=
-an(aK,aa,a)aK.autoplay=aO function aK.defenseStep()if not aK.active or not a:
+an(aK,aa,b)aK.autoplay=aO function aK.defenseStep()if not aK.active or not b:
 IsAllowed()or os.clock()<bG or not(aa.autoPoke or aa.autoSlide)or ap:
 GetFocusedTextBox()or aK.cycling or not aK.controlsReady()then return end local
 N=as.Character local O=bI(N)local P=aF.getBall()local Q=bj()if not O or not P or
@@ -2562,76 +2617,76 @@ return end if S:GetAttribute('Role')=='Goalkeeper'then aK.defenseStatus=
 .freeState()U=typeof(U)=='Vector3'and U or P.Position V=typeof(V)=='Vector3'and
 V or Vector3.zero local W=bH(U-O.Position)local X=W.Magnitude if X<0.05 then
 return end local Y=bH(O.CFrame.LookVector).Unit local Z=bH(O.
-AssemblyLinearVelocity)local _=Z.Magnitude local bX=_>3 and Z.Unit or Y local bY
-=O:FindFirstChild('GroundSensor')local bZ=aB.getAnimator(N)local b_=O.Position
-if bZ and typeof(bZ.visualOffset)=='Vector3'then b_+=bZ.visualOffset end local
-b0=U-b_ local b1,b2=ac.pokeContact({x=b0.X,z=b0.Z,ballX=V.X,ballZ=V.Z,playerX=Z.
-X*0.7,playerZ=Z.Z*0.7,time=aA.CONTACT,forwardX=Y.X,forwardZ=Y.Z})local b3=bH(U+
-bH(V)*aA.CONTACT-b_)local b4=b3.Magnitude local b5=b4>0.01 and b3.Unit:Dot(Y)or
-1 local b6=ac.pokeContact({x=b0.X,z=b0.Z,ballX=V.X,ballZ=V.Z,playerX=Z.X*0.7,
-playerZ=Z.Z*0.7,time=aA.CONTACT+0.04,forwardX=Y.X,forwardZ=Y.Z})local b7=bZ and(
-bZ.kick or(bZ.kickS and not bZ.kickS.done)or aA.active(bZ)or(bZ.body and bZ.body
-.active))local b8=math.clamp(_*1.05,9,32)local b9=math.clamp(X/b8,0.08,0.45)
-local ca=U+bH(V)*b9 local cb=O.Position+bX*b8*b9 local cc=false for cd,ce in
-ipairs(ao:GetPlayers())do local cf=ce.Character local cg=bI(cf)if ce~=as and cg
-and cf:GetAttribute('Team')==Q then local ch=bH(cg.Position-O.Position)local ci=
-ch:Dot(bX)if ci>0 and ci<X+2 and(ch-bX*ci).Magnitude<2.5 then cc=true break end
-end end local cd=bh(N)[1]local ce=false if cd then for cf,cg in ipairs(aC:
-GetTagged('SoccerGoalFrame'))do if cg:IsA('BasePart')and math.abs(cg.Position.X-
-cd.x)>100 then local ch=bH(cg.Position-O.Position)if ch.Magnitude<18 and ch.
-Magnitude>0.01 and Y:Dot(ch.Unit)>0.65 then ce=true end end end end local cf=
-workspace:GetServerTimeNow()local cg=tonumber(as:GetAttribute('PokeReadyAt'))or
-0 local ch=tonumber(as:GetAttribute('SlideReadyAt'))or 0 local ci=bH(T.CFrame.
-LookVector)local cj={playing=N:GetAttribute('BodyState')=='Animated'and N:
-GetAttribute('Role')~='Goalkeeper',grounded=bY and bY.SensedPart~=nil,busy=b7
-and true or false,opponentHasBall=true,unsafeOwnGoal=ce,ballHeight=U.Y-(aF.
-groundBallY(U)-ay),maxHeight=aA.MAX_HEIGHT,pokeEnabled=aa.autoPoke,pokeReady=cf
->=cg,pokeDistance=b1,pokeRange=aA.MAX_REACH-0.6,facingDot=b2,minimumPokeDot=math
+AssemblyLinearVelocity)local _=Z.Magnitude local bY=_>3 and Z.Unit or Y local bZ
+=O:FindFirstChild('GroundSensor')local b_=aB.getAnimator(N)local b0=O.Position
+if b_ and typeof(b_.visualOffset)=='Vector3'then b0+=b_.visualOffset end local
+b1=U-b0 local b2,b3=ac.pokeContact({x=b1.X,z=b1.Z,ballX=V.X,ballZ=V.Z,playerX=Z.
+X*0.7,playerZ=Z.Z*0.7,time=aA.CONTACT,forwardX=Y.X,forwardZ=Y.Z})local b4=bH(U+
+bH(V)*aA.CONTACT-b0)local b5=b4.Magnitude local b6=b5>0.01 and b4.Unit:Dot(Y)or
+1 local b7=ac.pokeContact({x=b1.X,z=b1.Z,ballX=V.X,ballZ=V.Z,playerX=Z.X*0.7,
+playerZ=Z.Z*0.7,time=aA.CONTACT+0.04,forwardX=Y.X,forwardZ=Y.Z})local b8=b_ and(
+b_.kick or(b_.kickS and not b_.kickS.done)or aA.active(b_)or(b_.body and b_.body
+.active))local b9=math.clamp(_*1.05,9,32)local ca=math.clamp(X/b9,0.08,0.45)
+local cb=U+bH(V)*ca local cc=O.Position+bY*b9*ca local cd=false for ce,cf in
+ipairs(ao:GetPlayers())do local cg=cf.Character local ch=bI(cg)if cf~=as and ch
+and cg:GetAttribute('Team')==Q then local ci=bH(ch.Position-O.Position)local cj=
+ci:Dot(bY)if cj>0 and cj<X+2 and(ci-bY*cj).Magnitude<2.5 then cd=true break end
+end end local ce=bh(N)[1]local cf=false if ce then for cg,ch in ipairs(aC:
+GetTagged('SoccerGoalFrame'))do if ch:IsA('BasePart')and math.abs(ch.Position.X-
+ce.x)>100 then local ci=bH(ch.Position-O.Position)if ci.Magnitude<18 and ci.
+Magnitude>0.01 and Y:Dot(ci.Unit)>0.65 then cf=true end end end end local cg=
+workspace:GetServerTimeNow()local ch=tonumber(as:GetAttribute('PokeReadyAt'))or
+0 local ci=tonumber(as:GetAttribute('SlideReadyAt'))or 0 local cj=bH(T.CFrame.
+LookVector)local ck={playing=N:GetAttribute('BodyState')=='Animated'and N:
+GetAttribute('Role')~='Goalkeeper',grounded=bZ and bZ.SensedPart~=nil,busy=b8
+and true or false,opponentHasBall=true,unsafeOwnGoal=cf,ballHeight=U.Y-(aF.
+groundBallY(U)-ay),maxHeight=aA.MAX_HEIGHT,pokeEnabled=aa.autoPoke,pokeReady=cg
+>=ch,pokeDistance=b2,pokeRange=aA.MAX_REACH-0.6,facingDot=b3,minimumPokeDot=math
 .cos(math.min(aA.MAX_TURN,math.rad(65))),nativePokeRange=aA.MAX_REACH-0.35,
-nativePokeDistance=b4,nativePokeDot=b5,escapePokeDistance=b6,slideEnabled=aa.
-autoSlide,slideReady=cf>=ch,speed=_,distance=X,slideDot=W.Unit:Dot(bX),
-lateralError=(W-bX*W:Dot(bX)).Magnitude,fromBehind=ci.Magnitude>0.01 and ci.Unit
-:Dot(W.Unit)>0.8,teammateInLane=cc,interceptDistance=bH(ca-cb).Magnitude}local
-ck,cl=ab(cj)aK.defenseStatus=cl aK.lastDefenseState=cj if not ck then return end
-local cm=as.PlayerScripts local cn=cm:FindFirstChild(ck=='poke'and'Poke'or
-'Mannequin')local co=cn and cn:FindFirstChild(ck=='poke'and'Poke'or'Slide')if
-not co or not cn.Enabled or type(firesignal)~='function'then return end bG=os.
-clock()+0.3 local cp=ck=='poke'and cg or ch firesignal(co.Pressed)local cq=
-tonumber(as:GetAttribute(ck=='poke'and'PokeReadyAt'or'SlideReadyAt'))or 0 if cq>
-cp then bG=os.clock()+0.45 if ck=='poke'then aK.pokes=(aK.pokes or 0)+1 else aK.
-slides=(aK.slides or 0)+1 end aK.defenseStatus=ck=='poke'and'Poke started'or
-'Slide tackle started'end end function aK.updateTrajectory()local bX=aK.
-previewPlan local bY=bI(as.Character)local bZ=aK.previewHeld and ap:
-IsMouseButtonPressed(Enum.UserInputType.MouseButton1)local b_=bX and bX==aK.
-previewShot and(bZ or os.clock()<(aK.previewUntil or 0))local b0=aa.
-showTrajectory and aa.silentGoal and(bZ or b_)and not ap:GetFocusedTextBox()and
-not ar.MenuIsOpen and a:IsAllowed()and bY and not(aP.busy or aP.chain or aP.
-bicycle or aK.extraActive)and bX and bX.preview and(b_ or os.clock()-bX.created<
-1.25)and(b_ or(bY.Position-bX.from).Magnitude<24)and(b_ or bX.curveDirection==aK
-.curveDirection())and aK.inShootingRange()aZ.step(os.clock(),bX and bX.preview,
-b0,bX and bX.curveDirection,bX)end table.insert(aL,aq.Heartbeat:Connect(function
-(bX)aO.fastStep(bX)aP.tick()aQ.tick()aK.refreshTrajectory()bF+=bX if bF<0.1 then
-return end bF=0 local bY=aF.getBall()if bY~=L then L=bY K(
+nativePokeDistance=b5,nativePokeDot=b6,escapePokeDistance=b7,slideEnabled=aa.
+autoSlide,slideReady=cg>=ci,speed=_,distance=X,slideDot=W.Unit:Dot(bY),
+lateralError=(W-bY*W:Dot(bY)).Magnitude,fromBehind=cj.Magnitude>0.01 and cj.Unit
+:Dot(W.Unit)>0.8,teammateInLane=cd,interceptDistance=bH(cb-cc).Magnitude}local
+cl,cm=ab(ck)aK.defenseStatus=cm aK.lastDefenseState=ck if not cl then return end
+local cn=as.PlayerScripts local co=cn:FindFirstChild(cl=='poke'and'Poke'or
+'Mannequin')local cp=co and co:FindFirstChild(cl=='poke'and'Poke'or'Slide')if
+not cp or not co.Enabled or type(firesignal)~='function'then return end bG=os.
+clock()+0.3 local cq=cl=='poke'and ch or ci firesignal(cp.Pressed)local cr=
+tonumber(as:GetAttribute(cl=='poke'and'PokeReadyAt'or'SlideReadyAt'))or 0 if cr>
+cq then bG=os.clock()+0.45 if cl=='poke'then aK.pokes=(aK.pokes or 0)+1 else aK.
+slides=(aK.slides or 0)+1 end aK.defenseStatus=cl=='poke'and'Poke started'or
+'Slide tackle started'end end function aK.updateTrajectory()local bY=aK.
+previewPlan local bZ=bI(as.Character)local b_=aK.previewHeld and ap:
+IsMouseButtonPressed(Enum.UserInputType.MouseButton1)local b0=bY and bY==aK.
+previewShot and(b_ or os.clock()<(aK.previewUntil or 0))local b1=aa.
+showTrajectory and aa.silentGoal and(b_ or b0)and not ap:GetFocusedTextBox()and
+not ar.MenuIsOpen and b:IsAllowed()and bZ and not(aP.busy or aP.chain or aP.
+bicycle or aK.extraActive)and bY and bY.preview and(b0 or os.clock()-bY.created<
+1.25)and(b0 or(bZ.Position-bY.from).Magnitude<24)and(b0 or bY.curveDirection==aK
+.curveDirection())and aK.inShootingRange()aZ.step(os.clock(),bY and bY.preview,
+b1,bY and bY.curveDirection,bY)end table.insert(aL,aq.Heartbeat:Connect(function
+(bY)aO.fastStep(bY)aP.tick()aQ.tick()aK.refreshTrajectory()bF+=bY if bF<0.1 then
+return end bF=0 local bZ=aF.getBall()if bZ~=L then L=bZ K(
 'Ball reset; restart with possession')end bS()a4=bj()or a4 aK.updateRange()aO.
-step()if not aK.cycling and a:IsAllowed()and not ap:GetFocusedTextBox()then
-local bZ=type(getthreadidentity)=='function'and getthreadidentity()or nil if bZ
-and type(setthreadidentity)=='function'then setthreadidentity(2)end local b_,b0=
-pcall(aK.trickStep)if bZ and type(setthreadidentity)=='function'then
-setthreadidentity(bZ)end if not b_ then aK.trickStatus=
-'Trick contact unavailable'aK.lastTrickError=tostring(b0)a6=os.clock()+2 end end
-aK.defenseStep()aK.updateTrajectory()H()if aT and not aV and not D then local bZ
+step()if not aK.cycling and b:IsAllowed()and not ap:GetFocusedTextBox()then
+local b_=type(getthreadidentity)=='function'and getthreadidentity()or nil if b_
+and type(setthreadidentity)=='function'then setthreadidentity(2)end local b0,b1=
+pcall(aK.trickStep)if b_ and type(setthreadidentity)=='function'then
+setthreadidentity(b_)end if not b0 then aK.trickStatus=
+'Trick contact unavailable'aK.lastTrickError=tostring(b1)a6=os.clock()+2 end end
+aK.defenseStep()aK.updateTrajectory()H()if aT and not aV and not D then local b_
 =aT aT=nil if not aG.kickState()and not ap:IsMouseButtonPressed(Enum.
-UserInputType.MouseButton1)then return end local b_=by(bZ)if b_ and b_.complete
-then return end aV=true task.spawn(function()local b0,b1=pcall(aK.evaluate,bZ,
-true)if aK.active then if b0 and b1 then a2(b1,true)elseif b0 then aK.status=
+UserInputType.MouseButton1)then return end local b0=by(b_)if b0 and b0.complete
+then return end aV=true task.spawn(function()local b1,b2=pcall(aK.evaluate,b_,
+true)if aK.active then if b1 and b2 then a2(b2,true)elseif b1 then aK.status=
 'No safe predicted goal path'else aK.status='Trajectory calculation unavailable'
-end end aV=false end)end end))function aK.feedback()local bX=aK.lastPlan or aU
-if bX and(type(bX.height)~='number'or type(bX.time)~='number'or type(bX.
+end end aV=false end)end end))function aK.feedback()local bY=aK.lastPlan or aU
+if bY and(type(bY.height)~='number'or type(bY.time)~='number'or type(bY.
 clearance)~='number')then return aK.status..'\n\nAerial finish selected.'end if
-not bX then return aK.status..'\n\nTap Shoot to plan its trajectory.'..(aa.
-autoTricks and'\n\nTricks: '..(aK.trickStatus or'Waiting')or'')end return(bX.
-curveDirection and('Curve direction: '..bX.curveDirection..'\n\n')or
-'Smart curve direction\n\n')..(bX.legit and'Legit mode / mouse area\n\n'or'')..
+not bY then return aK.status..'\n\nTap Shoot to plan its trajectory.'..(aa.
+autoTricks and'\n\nTricks: '..(aK.trickStatus or'Waiting')or'')end return(bY.
+curveDirection and('Curve direction: '..bY.curveDirection..'\n\n')or
+'Smart curve direction\n\n')..(bY.legit and'Legit mode / mouse area\n\n'or'')..
 string.format(
 [[Curve  %+.0f / 70
 
@@ -2642,7 +2697,7 @@ Goal height  %.0f%%
 Clearance  %.1f studs
 
 Candidates  %d]]
-,bX.curve,bX.time,bX.airborne and'airborne'or'bounce / roll',bX.height*100,bX.
+,bY.curve,bY.time,bY.airborne and'airborne'or'bounce / roll',bY.height*100,bY.
 clearance,aK.candidates)end function aK.defenseFeedback()return string.format(
 [[%s
 
@@ -2652,24 +2707,24 @@ Slides started  %d
 
 Native cooldowns and possession checks stay active.]]
 ,aK.defenseStatus or'Waiting for an opening',aK.pokes or 0,aK.slides or 0)end
-function aK.cleanup()if not aK.active then return end aK.active=false local bX={
-}local function bY(bZ,b_)local b0,b1=pcall(b_)if not b0 or b1==false then bX[#bX
-+1]=bZ end end bY('trajectory',aZ.cleanup)bY('range',bn)bY('keeper',aO.cleanup)
-bY('skills',aP.cleanup)bY('extras',aQ.cleanup)bY('opponents',function()aM:
-cleanup()end)bY('budget',function()aX:invalidate()end)bY('bicycle render',
-function()aq:UnbindFromRenderStep('ZeroHSelfBicycleGuide')end)bY('charge render'
+function aK.cleanup()if not aK.active then return end aK.active=false local bY={
+}local function bZ(b_,b0)local b1,b2=pcall(b0)if not b1 or b2==false then bY[#bY
++1]=b_ end end bZ('trajectory',aZ.cleanup)bZ('range',bn)bZ('keeper',aO.cleanup)
+bZ('skills',aP.cleanup)bZ('extras',aQ.cleanup)bZ('opponents',function()aM:
+cleanup()end)bZ('budget',function()aX:invalidate()end)bZ('bicycle render',
+function()aq:UnbindFromRenderStep('ZeroHSelfBicycleGuide')end)bZ('charge render'
 ,function()aq:UnbindFromRenderStep('ZeroHFullShotCharge')end)aT,aU=nil,nil table
-.clear(aY)table.clear(a3)bY('cache',function()aW:clear()end)aK.pendingBicycleAim
+.clear(aY)table.clear(a3)bZ('cache',function()aW:clear()end)aK.pendingBicycleAim
 =nil aK.pendingTrickPlan=nil aK.lastPlan=nil aK.aimTarget=nil aK.previewHeld=
 false aK.previewPlan=nil aK.previewUntil=nil aK.previewShot=nil aK.
 releasedPreviewPlan=nil aK.releasedPreviewAt=nil aK.committedPreviewPlan=nil aK.
 committedPreviewAt=nil aK.chargingUntil=nil bb=false aK.binding=false bJ=nil a8=
-nil a9=nil ba=nil if bf.handler==aK then bf.handler=nil end for bZ,b_ in ipairs(
-aL)do bY('connection '..bZ,function()b_:Disconnect()end)end table.clear(aL)if aJ
+nil a9=nil ba=nil if bf.handler==aK then bf.handler=nil end for b_,b0 in ipairs(
+aL)do bZ('connection '..b_,function()b0:Disconnect()end)end table.clear(aL)if aJ
 .ZeroHRealSoccerControl==aK then aJ.ZeroHRealSoccerControl=nil end aK.
-lastCleanupError=#bX>0 and table.concat(bX,', ')or nil aJ.ZeroHLastSoccerCleanup
-={revision=aK.skillsRevision,failed=bX}return#bX==0 end return aK end B[
-10773229738]=function()local aa=getgenv()local ab=h or getfenv().STATE local ac=
+lastCleanupError=#bY>0 and table.concat(bY,', ')or nil aJ.ZeroHLastSoccerCleanup
+={revision=aK.skillsRevision,failed=bY}return#bY==0 end return aK end C[
+10773229738]=function()local aa=getgenv()local ab=i or getfenv().STATE local ac=
 {}if aa.ZeroHAutoGreen then for ad,ae in ipairs({'enabled','usePercentage',
 'percentage','autoBlock','autoSteal','stealInterval','defenseRange',
 'preserveFakes','jumpersOnly','showHUD','timingOffset','autoDribble',
@@ -2782,13 +2837,13 @@ local aK={}for aL=1,math.min(3,#ad.history)do local aM=ad.history[aL]table.
 insert(aK,aM.grade..(type(aM.ms)=='number'and string.format(' (%d ms)',aM.ms)or
 ''))end table.insert(aJ,#aK>0 and table.concat(aK,' / ')or
 'No release feedback yet')return table.concat(aJ,'\n')end return ad end local 
-function aa()if game.GameId>0 then for ab,ac in ipairs(m)do if ac.universeId==
+function aa()if game.GameId>0 then for ab,ac in ipairs(n)do if ac.universeId==
 game.GameId then return ac end end end if game.PlaceId>0 then for ab,ac in
-ipairs(m)do if ac.placeId==game.PlaceId then return ac end end end end local ab=
+ipairs(n)do if ac.placeId==game.PlaceId then return ac end end end end local ab=
 aa()local ac=not ab and game.PlaceId>0 if ac then ab={id=game.GameId>0 and
 tostring(game.GameId)or('place:'..tostring(game.PlaceId)),universeId=game.GameId
 >0 and game.GameId or nil,placeId=game.PlaceId,name='Current game',genre='Other'
-,color='#4E3B7F'}table.insert(m,ab)end local ad={[10563114921]=12515455924,[
+,color='#4E3B7F'}table.insert(n,ab)end local ad={[10563114921]=12515455924,[
 994732206]=65822190802,[1686885941]=90054350567,[383310974]=45613149171,[
 10766972131]=574182700,[7326934954]=30803114399,[7660436108]=178752691,[
 6035872082]=19617631951,[3317771874]=2740354081,[6701277882]=4851720188,[
@@ -2822,8 +2877,8 @@ tostring(game.GameId)or('place:'..tostring(game.PlaceId)),universeId=game.GameId
 =10184438839,[65241]=4574156551,[10776342404]=587820,[10776692342]=25969916,[
 10770730129]=117923617,[10773229738]=31375389,[10765771014]=12208,[10626746750]=
 2243455,[10495391267]=10493784,[10741302505]=10261929,[10268960646]=50102328}for
-ae,af in ipairs(m)do af.visits=ad[af.universeId]end local ae={'All genres'}local
-af={}for ag,ah in ipairs(m)do ah.name=ah.name:gsub('^%[%s*%]%s*',''):gsub(
+ae,af in ipairs(n)do af.visits=ad[af.universeId]end local ae={'All genres'}local
+af={}for ag,ah in ipairs(n)do ah.name=ah.name:gsub('^%[%s*%]%s*',''):gsub(
 '%s*%[%s*%]$','')if not af[ah.genre]then af[ah.genre]=true table.insert(ae,ah.
 genre)end end table.sort(ae,function(ag,ah)if ag=='All genres'then return true
 end if ah=='All genres'then return false end return ag<ah end)local function ag(
@@ -2844,10 +2899,10 @@ false,infiniteJump=false},connections={},metadataStatus=
 page='Game library',genre='All genres',sort='Most plays',themeName='Vice Sunset'
 ,query='',favorites={},appearance='Glass',reopen='Last page',universal={antiAfk=
 true,walkSpeed='16',jumpPower='50',infiniteJump=false},draft={text='',saved=nil}
-}local ak=game:GetService('HttpService')local al='ZeroH-settings-'..tostring(i.
+}local ak=game:GetService('HttpService')local al='ZeroH-settings-'..tostring(j.
 UserId)..'.json'local am=_G if type(getgenv)=='function'then local an,ao=pcall(
 getgenv)if an and type(ao)=='table'then am=ao end end local an='ZeroHSettings_'
-..tostring(i.UserId)local ao='Session only (executor file API unavailable)'local
+..tostring(j.UserId)local ao='Session only (executor file API unavailable)'local
 ap=type(writefile)=='function'and type(readfile)=='function'local aq=function()
 end local function ar(as)if type(as)~='table'then return as end local at={}for
 au,av in pairs(as)do at[au]=ar(av)end return at end local function as(at,au)if
@@ -2861,8 +2916,8 @@ type(az)and(type(az)~='number'or at(az))then av[ax]=az end end end local
 function av()if type(readfile)~='function'then return nil end for aw,ax in
 ipairs({al,al..'.bak'})do local ay,az=pcall(readfile,ax)if ay and type(az)==
 'string'then local aA,aB=pcall(ak.JSONDecode,ak,az)if aA and type(aB)=='table'
-and aB.version==1 and aB.userId==i.UserId then return aB end end end end local
-aw=am[an]local ax=type(aw)=='table'and aw.version==1 and aw.userId==i.UserId and
+and aB.version==1 and aB.userId==j.UserId then return aB end end end end local
+aw=am[an]local ax=type(aw)=='table'and aw.version==1 and aw.userId==j.UserId and
 aw or av()or{}au(aj,ax.hub)if type(ax.utilities)=='table'then ah.utilities.
 antiIdle=ax.utilities.antiIdle==true end if am.ZeroHAwayKeepAlive==true then ah.
 utilities.antiIdle=true end local ay={['Game library']=true,['Universal scripts'
@@ -2932,7 +2987,7 @@ stealInterval={0.75,2},defenseRange={2,8},timingOffset={-100,100},
 dribbleInterval={0.35,1.5}}for aJ,aK in pairs(aI)do aH[aJ]=math.clamp(aH[aJ],aK[
 1],aK[2])end if ap then ao='Autosave ready'end local function aJ(aK,aL,aM)local
 aN=Instance.new(aK)for aO,aP in pairs(aM)do aN[aO]=aP end aN.Parent=aL return aN
-end local function aK(aL,aM,aN,aO)local aP=e:Create(aL,TweenInfo.new(aM,aO or
+end local function aK(aL,aM,aN,aO)local aP=f:Create(aL,TweenInfo.new(aM,aO or
 Enum.EasingStyle.Quint,Enum.EasingDirection.Out),aN)aP:Play()return aP end local 
 function aL(aM,aN,aO)aJ('UICorner',aM,{CornerRadius=UDim.new(0,aN)})if aO then
 aJ('UIStroke',aM,{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=aO})end
@@ -2952,7 +3007,7 @@ aV and not aW and(aU and ai.accent or ai.border)or nil)aX:SetAttribute(
 'ZeroHControl',true)local aY=aX:FindFirstChildOfClass('UIStroke')if aY then aY.
 Transparency=aU and 0.55 or 0.2 end if not aV and not aW then aJ('UIGradient',aX
 ,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(229,229,235)),
-Rotation=90})end aX.Activated:Connect(function(...)if a:IsAllowed()then task.
+Rotation=90})end aX.Activated:Connect(function(...)if b:IsAllowed()then task.
 spawn(aT,...)end end)local aZ=(aV or aW)and 1 or 0 aX.BackgroundTransparency=aZ
 if aW then aX:SetAttribute('ToggleState',aS=='On')local a_=aL(aN(aX,
 'Switch track',aS=='On'and ai.accent or ai.border),12)a_.Size=UDim2.fromOffset(
@@ -3013,29 +3068,30 @@ PaddingLeft=UDim.new(0,aY),PaddingRight=UDim.new(0,aY)})end local function aX(aY
 BorderSizePixel=0,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.
 AutomaticSize.Y,ScrollingDirection=Enum.ScrollingDirection.Y,
 VerticalScrollBarInset=Enum.ScrollBarInset.Always,ScrollBarThickness=4,
-ScrollBarImageColor3=ag('#586B9A')})end local aY=aJ('ScreenGui',j,{Name=k,
+ScrollBarImageColor3=ag('#586B9A')})end local aY=aJ('ScreenGui',k,{Name=l,
 ResetOnSpawn=false,ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets,
 SafeAreaCompatibility=Enum.SafeAreaCompatibility.None,DisplayOrder=100,
-ZIndexBehavior=Enum.ZIndexBehavior.Sibling})if game.GameId==10776692342 then aY:
-SetAttribute('UiRole','Always')end local aZ=h if aZ and type(aZ.onCleanup)==
-'function'then aZ.onCleanup(function()if aY.Parent then aY:Destroy()end end)end
-aY:SetAttribute('CatalogCount',n)local a_=aJ('BindableFunction',aY,{Name=
+ZIndexBehavior=Enum.ZIndexBehavior.Sibling})aY:SetAttribute('GuiRevision',
+'2026-12-08-mobile-60')if game.GameId==10776692342 then aY:SetAttribute('UiRole'
+,'Always')end local aZ=i if aZ and type(aZ.onCleanup)=='function'then aZ.
+onCleanup(function()if aY.Parent then aY:Destroy()end end)end aY:SetAttribute(
+'CatalogCount',o)local a_=aJ('BindableFunction',aY,{Name=
 'Cleanup connected tools'})a_.OnInvoke=function(a0)aY:SetAttribute(
 'AnimalSniperLoaded',false)aY:SetAttribute('SoccerLoaded',false)aY:SetAttribute(
 'BasketballLoaded',false)if ah.stopFood then ah.stopFood()end if a0 and ah.
 resetUtilities then ah.resetUtilities()elseif ah.cleanup then ah.cleanup()end
-aq()if y then y.cleanup()y=nil end if z then z.cleanup()z=nil end if v then v.
-cleanup()v=nil end end local function a0()return aY.Parent==j end local a1=aN(aY
+aq()if z then z.cleanup()z=nil end if A then A.cleanup()A=nil end if w then w.
+cleanup()w=nil end end local function a0()return aY.Parent==k end local a1=aN(aY
 ,'Safe area')a1.Size=UDim2.fromScale(1,1)local a2=aL(aN(a1,'Glass hub',Color3.
 new(1,1,1)),26,ai.border)a2.Active=true a2.Visible=false a2.ClipsDescendants=
 true a2.AnchorPoint=Vector2.new(0.5,0.5)a2.Position=UDim2.fromScale(0.5,0.5)aM(
 a2,ai.panel,ai.deep,55)local a3=type(ax.window)=='table'and ax.window or{}local
 a4=Vector2.new(at(a3.x)and math.clamp(a3.x,-10000,10000)or 0,at(a3.y)and math.
-clamp(a3.y,-10000,10000)or 0)local a5,a6,a7 local function a8(a9)local ba=a1.
-AbsoluteSize local bb=6 local bc=math.max(0,(ba.X-a2.Size.X.Offset)*0.5-bb)local
-bd=math.max(0,(ba.Y-a2.Size.Y.Offset)*0.5-bb)a4=Vector2.new(math.clamp(a9.X,-bc,
-bc),math.clamp(a9.Y,-bd,bd))a2.Position=UDim2.new(0.5,a4.X,0.5,a4.Y)end local a9
-=aL(aN(a2,'Header',ai.sidebar),26)a9.ZIndex=2 ah.headerFill=aN(a9,
+clamp(a3.y,-10000,10000)or 0)local a5 local a6,a7 local function a8(a9)local ba=
+a1.AbsoluteSize local bb=6 local bc=math.max(0,(ba.X-a2.Size.X.Offset)*0.5-bb)
+local bd=math.max(0,(ba.Y-a2.Size.Y.Offset)*0.5-bb)a4=Vector2.new(math.clamp(a9.
+X,-bc,bc),math.clamp(a9.Y,-bd,bd))a2.Position=UDim2.new(0.5,a4.X,0.5,a4.Y)end
+local a9=aL(aN(a2,'Header',ai.sidebar),26)a9.ZIndex=2 ah.headerFill=aN(a9,
 'Square header edge',ai.sidebar)ah.headerFill.Position=UDim2.new(0,0,1,-26)ah.
 headerFill.Size=UDim2.new(1,0,0,26)local ba=aN(a9,'Window drag area')ba.Active=
 true local bb=aL(aJ('TextButton',a2,{Name='Dismiss navigation',Text='',
@@ -3063,33 +3119,33 @@ local bw=bu and bu.link local bx=bu and bu.action local by=bu and bu.
 secondaryAction local bz=math.min(376,a2.AbsoluteSize.X-24)local bA=(bw or bx)
 and bz<260 local bB=bA and 260 or((bw or bx)and 218 or(bt and 216 or 176))if by
 then bB+=56 end bv.Size=UDim2.fromOffset(bz,math.min(bB,a2.AbsoluteSize.Y-24))
-aW(bv,16)aV(bv,12)local bC=aO(bv,br,19,Enum.Font.GothamBold)bC.Size=UDim2.new(1,
-0,0,24)if bt then local bD=aO(bv,bt,13,Enum.Font.GothamMedium,ai.accent)bD.Size=
-UDim2.new(1,0,0,18)bD.LayoutOrder=1 end local bD=aO(bv,bs,14,Enum.Font.
-GothamMedium,ai.muted)bD.Size=UDim2.new(1,0,0,20)bD.AutomaticSize=Enum.
-AutomaticSize.Y bD.TextWrapped=true bD.TextTruncate=Enum.TextTruncate.None bD.
-LayoutOrder=2 local bE=aN(bv,'Dialog actions')bE.Size=UDim2.new(1,0,0,bA and 96
-or 44)bE.LayoutOrder=4 local bF if bw then local bG=aL(aJ('TextBox',bv,{Name=
-'Channel URL',Text=bw,TextEditable=false,ClearTextOnFocus=false,TextXAlignment=
-Enum.TextXAlignment.Left,TextSize=13,FontFace=Font.fromEnum(Enum.Font.
-GothamMedium),TextColor3=ai.ink,BackgroundColor3=ai.deep,Size=UDim2.new(1,0,0,42
-),LayoutOrder=3}),8,ai.border)aJ('UIPadding',bG,{PaddingLeft=UDim.new(0,9),
-PaddingRight=UDim.new(0,9)})bF=aP(bE,'Select link','Select link',function()bG:
-CaptureFocus()bG.CursorPosition=#bw+1 bG.SelectionStart=1 end,true)elseif bx
-then bF=aP(bE,bx.label,bx.label,function()bx.activate(bF,bD)end,true)end if bF
-then bF.Size=UDim2.new(1,bA and 0 or-74,0,44)bF.TextSize=12 end local bG=aP(bE,
-'Close dialog',bu and bu.cancelLabel or'Close',bp,not bF)bG.Size=bF and not bA
-and UDim2.fromOffset(66,44)or UDim2.new(1,0,0,44)bG.AnchorPoint=Vector2.new(1,0)
-bG.Position=UDim2.new(1,0,0,bA and 52 or 0)if by then local bH bH=aP(bv,by.label
-,by.label,function()by.activate(bH,bD)end)bH.Size=UDim2.new(1,0,0,44)bH.
-LayoutOrder=5 end bo.Visible=true if c.PreferredInput==Enum.PreferredInput.
-Gamepad then d.SelectedObject=bF or bG end end local br local bs local bt local
+aW(bv,16)aV(bv,12)local bC=aO(bv,br,19,Enum.Font.GothamBold)a.bind({target=bv,
+handle=bC,input=d})bC.Size=UDim2.new(1,0,0,24)if bt then local bD=aO(bv,bt,13,
+Enum.Font.GothamMedium,ai.accent)bD.Size=UDim2.new(1,0,0,18)bD.LayoutOrder=1 end
+local bD=aO(bv,bs,14,Enum.Font.GothamMedium,ai.muted)bD.Size=UDim2.new(1,0,0,20)
+bD.AutomaticSize=Enum.AutomaticSize.Y bD.TextWrapped=true bD.TextTruncate=Enum.
+TextTruncate.None bD.LayoutOrder=2 local bE=aN(bv,'Dialog actions')bE.Size=UDim2
+.new(1,0,0,bA and 96 or 44)bE.LayoutOrder=4 local bF if bw then local bG=aL(aJ(
+'TextBox',bv,{Name='Channel URL',Text=bw,TextEditable=false,ClearTextOnFocus=
+false,TextXAlignment=Enum.TextXAlignment.Left,TextSize=13,FontFace=Font.
+fromEnum(Enum.Font.GothamMedium),TextColor3=ai.ink,BackgroundColor3=ai.deep,Size
+=UDim2.new(1,0,0,42),LayoutOrder=3}),8,ai.border)aJ('UIPadding',bG,{PaddingLeft=
+UDim.new(0,9),PaddingRight=UDim.new(0,9)})bF=aP(bE,'Select link','Select link',
+function()bG:CaptureFocus()bG.CursorPosition=#bw+1 bG.SelectionStart=1 end,true)
+elseif bx then bF=aP(bE,bx.label,bx.label,function()bx.activate(bF,bD)end,true)
+end if bF then bF.Size=UDim2.new(1,bA and 0 or-74,0,44)bF.TextSize=12 end local
+bG=aP(bE,'Close dialog',bu and bu.cancelLabel or'Close',bp,not bF)bG.Size=bF and
+not bA and UDim2.fromOffset(66,44)or UDim2.new(1,0,0,44)bG.AnchorPoint=Vector2.
+new(1,0)bG.Position=UDim2.new(1,0,0,bA and 52 or 0)if by then local bH bH=aP(bv,
+by.label,by.label,function()by.activate(bH,bD)end)bH.Size=UDim2.new(1,0,0,44)bH.
+LayoutOrder=5 end bo.Visible=true if d.PreferredInput==Enum.PreferredInput.
+Gamepad then e.SelectedObject=bF or bG end end local br local bs local bt local
 bu local bv local bw=false local function bx(by)return{label='Teleport to game',
 activate=function(bz,bA)if bw then return end bw=true bz.Text=
-'Opening Roblox...'local bB=pcall(function()g:Teleport(by.placeId,i)end)bw=false
+'Opening Roblox...'local bB=pcall(function()h:Teleport(by.placeId,j)end)bw=false
 if a0()and bz:IsDescendantOf(aY)then bz.Text='Teleport to game'if not bB then bA
 .Text="Roblox couldn't open the join prompt. Try again."bA.TextColor3=ai.accent
-end end end}end local function by(bz)local bA=u(bz)local bB=bz.genre..' / '..aT(
+end end end}end local function by(bz)local bA=v(bz)local bB=bz.genre..' / '..aT(
 bz.visits)if bz~=ab then bq('Teleport to '..bz.name..'?',
 'Leave this experience and join '..bz.name..'?',bB..' / '..bA,{action=bx(bz),
 cancelLabel='Cancel'})return end local bC=ah.canLaunch and ah.canLaunch(bz)bq(bz
@@ -3106,93 +3162,104 @@ bC=aQ(aN(bB,'YouTube icon'),11,11,22,22)local bD=aL(aQ(aN(bC,'Play fallback',ag(
 Name='YouTube logo',Image=bA,BackgroundTransparency=1,Size=UDim2.fromScale(1,1),
 ScaleType=Enum.ScaleType.Fit})aQ(aO(bB,'YouTube',13,nil,ai.ink),42,0,105,44)
 local bE local bF=aP(a9,'Hide hub','',function()bE(false)end)aS(bF,'hide',12,12)
-local bG=aP(a1,'Open hub','Open Zeroh Hub',function()bE(true)end,true)bG.
-AnchorPoint=Vector2.new(1,0)bG.Position=UDim2.new(1,-12,0,10)bG.Size=UDim2.
-fromOffset(138,44)bG.Visible=false local bH local bI local bJ=false local bK=
-false local bL={}local bM local function bN(bO)local bP=bK bK=bJ and bO bb.
-Visible=bK bc.Visible=not bJ or bK if bP~=bK and c.PreferredInput==Enum.
-PreferredInput.Gamepad then d.SelectedObject=bK and bL[aj.page]or(bJ and bM or
-bL[aj.page])end end bM=aP(a9,'Open navigation','',function()be.CanvasPosition=
-Vector2.zero bN(true)end)aS(bM,'menu',12,12)local bO=aP(bc,'Close navigation',''
-,function()bN(false)end,false,true)aS(bO,'back',12,12)bb.Activated:Connect(
-function()bN(false)end)local bP={{'Game library','library','Library'},{
-'Game controls','sliders','Game tools'},{'Universal scripts','key','Universal'},
-{'Themes','palette','Themes'},{'More','menu','More'}}local bQ=aO(be,'BROWSE',10,
-Enum.Font.GothamBold,ai.muted)local bR=aO(be,'TOOLS',10,Enum.Font.GothamBold,ai.
-muted)local bS=aO(bc,'Right Shift to hide',11,nil,ai.muted)for bT,bV in ipairs(
-bP)do local bW=bV[1]local bX=aP(be,bW,'',function()bN(false)if bW=='More'then ah
-.openMore()return end if bW=='Game controls'then if ab and ah.canLaunch(ab)then
-ah.navigate(ab.universeId==10776692342 and'Snipe For Animals'or ab.universeId==
-10770730129 and'Ragdoll Soccer'or ab.universeId==10773229738 and
-'Basketball Duels'or ab==o and'Mining tools'or'Throw Food For Animals')else bq(
-'Game tools','This experience does not have a bundled game script yet.')end
-return end if aj.page==bW then return end aj.page=bW bI=nil bH(true)end,false,
-true)bL[bW]=bX local bY=aL(aN(bX,'Selection',ai.selected),9)bY.Size=UDim2.
-fromScale(1,1)bY.BackgroundTransparency=0.12 aL(aQ(aN(bY,'Accent',ai.accent),24,
-50,40,2),1)aS(bX,bV[2],34,7,ai.muted)aQ(aO(bX,bV[3],11,Enum.Font.GothamMedium),4
-,29,84,18)end local function bT()a2.BackgroundTransparency=0 end local function 
-bV(bW,bX,bY,bZ)local b_=aN(bW,bX)b_.Size=UDim2.new(1,0,0,bY)b_.LayoutOrder=bZ
-return b_ end bi.Parent=a9 bj.Parent=a9 bj.Text='ZEROH'bj.Font=Enum.Font.
-GothamBold aJ('ImageLabel',bi,{Name='ZH logo',Image=a:Logo(),Size=UDim2.
-fromScale(1,1),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})ah.
-themeButton=aP(a9,'Choose theme',aj.themeName,function()ah.openThemes()end)ah.
-themeButton.TextSize=11 aJ('UIPadding',ah.themeButton,{PaddingLeft=UDim.new(0,22
-),PaddingRight=UDim.new(0,8)})ah.themeSwatch=aL(aN(ah.themeButton,'Theme swatch'
-,ai.accent),4)aQ(ah.themeSwatch,10,13,10,10)function ah.navigate(bW)bp()aj.page=
-bW bI=nil bH(true)end function ah.sheet(bW,bX)bp()local bY=aL(aX(bo,bW),20,ai.
-border)bY.BackgroundColor3=ai.surface bY.BackgroundTransparency=0 bY.AnchorPoint
-=Vector2.new(0.5,0.5)bY.Position=UDim2.fromScale(0.5,0.5)bY.Size=UDim2.
-fromOffset(math.min(360,a2.AbsoluteSize.X-24),math.min(100+#bX*54,a2.
-AbsoluteSize.Y-28))aW(bY,18)aV(bY,10)local bZ=aO(bY,bW,20,Enum.Font.GothamBold)
-bZ.Size=UDim2.new(1,0,0,32)for b_,b0 in ipairs(bX)do local b1=aP(bY,b0.name,b0.
-name,b0.action)b1.Size=UDim2.new(1,0,0,44)b1.LayoutOrder=b_ end local b_=aP(bY,
-'Close menu','Close',bp)b_.Size=UDim2.new(1,0,0,40)b_.LayoutOrder=#bX+1 bo.
-Visible=true end function ah.openThemes()ah.navigate('Themes')end function ah.
-applyTheme(bW)if not ah.palettes[bW]or bW==aj.themeName then return end aj.
-themeName=bW for bX,bY in pairs(ah.palettes[bW])do ai[bX]=ag(bY)end bp()bH(false
+local bG=aL(aJ('TextButton',a1,{Name='ZH toggle',Text='',AutoButtonColor=false,
+BackgroundColor3=ai.surface,BorderSizePixel=0,Size=UDim2.fromOffset(56,56),
+ZIndex=100,Visible=false}),16,ai.accent)bG:SetAttribute('AccessibleLabel',
+'Toggle ZeroH Hub')local bH=aJ('ImageLabel',bG,{Name='ZH monogram',Image=b:Logo(
+),BackgroundTransparency=1,Size=UDim2.new(1,-16,1,-16),Position=UDim2.
+fromOffset(8,8),ScaleType=Enum.ScaleType.Fit,ZIndex=101})if bH.Image==''then
+local bI=aO(bG,'ZH',19,Enum.Font.GothamBold,ai.accent)bI.Size=UDim2.fromScale(1,
+1)bI.TextXAlignment=Enum.TextXAlignment.Center bI.ZIndex=101 end local bI=type(
+ax.launcher)=='table'and ax.launcher or{}local bJ=false local function bK()local
+bL=a1.AbsoluteSize if not bJ then local bM=at(bI.x)and bI.x or bL.X-72 local bN=
+at(bI.y)and bI.y or math.min(110,bL.Y*0.25)bG.Position=UDim2.fromOffset(bM,bN)bJ
+=true end if a7 then a7.fit()end end a7=a.bind({target=bG,handle=bG,input=d})bG.
+Activated:Connect(function()if a7.canTap()then bE(aY:GetAttribute('Minimized')==
+true,true)end end)local bL local bM local bN=false local bO=false local bP={}
+local bQ local function bR(bS)local bT=bO bO=bN and bS bb.Visible=bO bc.Visible=
+not bN or bO if bT~=bO and d.PreferredInput==Enum.PreferredInput.Gamepad then e.
+SelectedObject=bO and bP[aj.page]or(bN and bQ or bP[aj.page])end end bQ=aP(a9,
+'Open navigation','',function()be.CanvasPosition=Vector2.zero bR(true)end)aS(bQ,
+'menu',12,12)local bS=aP(bc,'Close navigation','',function()bR(false)end,false,
+true)aS(bS,'back',12,12)bb.Activated:Connect(function()bR(false)end)local bT={{
+'Game library','library','Library'},{'Game controls','sliders','Game tools'},{
+'Universal scripts','key','Universal'},{'Themes','palette','Themes'},{'More',
+'menu','More'}}local bV=aO(be,'BROWSE',10,Enum.Font.GothamBold,ai.muted)local bW
+=aO(be,'TOOLS',10,Enum.Font.GothamBold,ai.muted)local bX=aO(bc,
+'Right Shift to hide',11,nil,ai.muted)for bY,bZ in ipairs(bT)do local b_=bZ[1]
+local b0=aP(be,b_,'',function()bR(false)if b_=='More'then ah.openMore()return
+end if b_=='Game controls'then if ab and ah.canLaunch(ab)then ah.navigate(ab.
+universeId==10776692342 and'Snipe For Animals'or ab.universeId==10770730129 and
+'Ragdoll Soccer'or ab.universeId==10773229738 and'Basketball Duels'or ab==p and
+'Mining tools'or'Throw Food For Animals')else bq('Game tools',
+'This experience does not have a bundled game script yet.')end return end if aj.
+page==b_ then return end aj.page=b_ bM=nil bL(true)end,false,true)bP[b_]=b0
+local b1=aL(aN(b0,'Selection',ai.selected),9)b1.Size=UDim2.fromScale(1,1)b1.
+BackgroundTransparency=0.12 aL(aQ(aN(b1,'Accent',ai.accent),24,50,40,2),1)aS(b0,
+bZ[2],34,7,ai.muted)aQ(aO(b0,bZ[3],11,Enum.Font.GothamMedium),4,29,84,18)end
+local function bY()a2.BackgroundTransparency=0 end local function bZ(b_,b0,b1,b2
+)local b3=aN(b_,b0)b3.Size=UDim2.new(1,0,0,b1)b3.LayoutOrder=b2 return b3 end bi
+.Parent=ba bj.Parent=ba bj.Text='ZEROH'bj.Font=Enum.Font.GothamBold aJ(
+'ImageLabel',bi,{Name='ZH logo',Image=b:Logo(),Size=UDim2.fromScale(1,1),
+BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})ah.themeButton=aP(a9,
+'Choose theme',aj.themeName,function()ah.openThemes()end)ah.themeButton.TextSize
+=11 aJ('UIPadding',ah.themeButton,{PaddingLeft=UDim.new(0,22),PaddingRight=UDim.
+new(0,8)})ah.themeSwatch=aL(aN(ah.themeButton,'Theme swatch',ai.accent),4)aQ(ah.
+themeSwatch,10,13,10,10)function ah.navigate(b_)bp()aj.page=b_ bM=nil bL(true)
+end function ah.sheet(b_,b0)bp()local b1=aL(aX(bo,b_),20,ai.border)b1.
+BackgroundColor3=ai.surface b1.BackgroundTransparency=0 b1.AnchorPoint=Vector2.
+new(0.5,0.5)b1.Position=UDim2.fromScale(0.5,0.5)b1.Size=UDim2.fromOffset(math.
+min(360,a2.AbsoluteSize.X-24),math.min(100+#b0*54,a2.AbsoluteSize.Y-28))aW(b1,18
+)aV(b1,10)local b2=aO(b1,b_,20,Enum.Font.GothamBold)a.bind({target=b1,handle=b2,
+input=d})b2.Size=UDim2.new(1,0,0,32)for b3,b4 in ipairs(b0)do local b5=aP(b1,b4.
+name,b4.name,b4.action)b5.Size=UDim2.new(1,0,0,44)b5.LayoutOrder=b3 end local b3
+=aP(b1,'Close menu','Close',bp)b3.Size=UDim2.new(1,0,0,40)b3.LayoutOrder=#b0+1
+bo.Visible=true end function ah.openThemes()ah.navigate('Themes')end function ah
+.applyTheme(b_)if not ah.palettes[b_]or b_==aj.themeName then return end aj.
+themeName=b_ for b0,b1 in pairs(ah.palettes[b_])do ai[b0]=ag(b1)end bp()bL(false
 )aq()end function ah.openMore()ah.sheet('More in ZeroH',{{name='Settings',action
 =function()ah.navigate('Settings')end},{name='Favorites',action=function()ah.
 navigate('Favorites')end},{name='Overview',action=function()ah.navigate(
 'Overview')end},{name='Draft editor',action=function()ah.navigate('Editor')end},
 {name='Session tools',action=function()ah.navigate('Session tools')end},{name=
 'YouTube channel',action=function()bq('Zeroh Scripts','Copy the channel link.',
-nil,{link=bz})end}})end function ah.canLaunch(bW)return bW and(B[bW.universeId]
-~=nil or bW.id=='10766972131'or bW==o)end function ah.unloadedPage(bW,bX,bY)
-local bZ=aL(bV(bW,'Script unloaded',130,1),14,ai.border)bZ.BackgroundColor3=ai.
-surface aQ(aO(bZ,bY..' is unloaded',18,Enum.Font.GothamBold),16,16,bX-32,26)aQ(
-aO(bZ,'Choose Execute in the library to start a new session.',12,nil,ai.muted),
-16,46,bX-32,24)aQ(aP(bZ,'Back to library','Library',function()ah.navigate(
-'Game library')end),16,82,100,34)end function ah.launchGame(bW,bX)if bW.
-universeId==10776692342 then return bt(bX)end if bW.universeId==10770730129 then
-return bu(bX)end if bW.universeId==10773229738 then return bv(bX)end if bW.id==
-'10766972131'then bs()elseif bW==o then br()else error(
+nil,{link=bz})end}})end function ah.canLaunch(b_)return b_ and(C[b_.universeId]
+~=nil or b_.id=='10766972131'or b_==p)end function ah.unloadedPage(b_,b0,b1)
+local b2=aL(bZ(b_,'Script unloaded',130,1),14,ai.border)b2.BackgroundColor3=ai.
+surface aQ(aO(b2,b1..' is unloaded',18,Enum.Font.GothamBold),16,16,b0-32,26)aQ(
+aO(b2,'Choose Execute in the library to start a new session.',12,nil,ai.muted),
+16,46,b0-32,24)aQ(aP(b2,'Back to library','Library',function()ah.navigate(
+'Game library')end),16,82,100,34)end function ah.launchGame(b_,b0)if b_.
+universeId==10776692342 then return bt(b0)end if b_.universeId==10770730129 then
+return bu(b0)end if b_.universeId==10773229738 then return bv(b0)end if b_.id==
+'10766972131'then bs()elseif b_==p then br()else error(
 'No bundled launcher for this experience')end bE(true,true)end function ah.
 activeTab()if aj.page=='Themes'then return'Themes'end if aj.page=='Game library'
 or aj.page=='Favorites'or aj.page=='Overview'then return'Game library'end if aj.
 page=='Universal scripts'or aj.page=='Universal'or aj.page=='Session tools'then
 return'Universal scripts'end if aj.page=='Settings'or aj.page=='Editor'then
-return'More'end return'Game controls'end function ah.heading(bW,bX)local bY=bV(
-bW,'Dock page heading',44,0)local bZ=aj.page=='Themes'and'MAKE IT YOURS'or aj.
+return'More'end return'Game controls'end function ah.heading(b_,b0)local b1=bZ(
+b_,'Dock page heading',44,0)local b2=aj.page=='Themes'and'MAKE IT YOURS'or aj.
 page=='Game library'and'YOUR NEXT SESSION'or aj.page=='Settings'and
 'WORKSPACE PREFERENCES'or aj.page=='Universal scripts'and'EVERY EXPERIENCE'or
-'GAME CONTROLS'local b_=aO(bY,bZ,10,Enum.Font.GothamBold,ai.accent)aQ(b_,0,0,bX,
-16)local b0=aO(bY,aj.page=='Game library'and'Library'or aj.page,bX<450 and 23 or
-28,Enum.Font.GothamBold)aQ(b0,0,16,bX,30)end function ah.recolor()a2.
-BackgroundColor3=ai.panel local bW=a2:FindFirstChildOfClass('UIGradient')if bW
-then bW.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(0.55,0.55,0.55))bW.
+'GAME CONTROLS'local b3=aO(b1,b2,10,Enum.Font.GothamBold,ai.accent)aQ(b3,0,0,b0,
+16)local b4=aO(b1,aj.page=='Game library'and'Library'or aj.page,b0<450 and 23 or
+28,Enum.Font.GothamBold)aQ(b4,0,16,b0,30)end function ah.recolor()a2.
+BackgroundColor3=ai.panel local b_=a2:FindFirstChildOfClass('UIGradient')if b_
+then b_.Color=ColorSequence.new(Color3.new(1,1,1),Color3.new(0.55,0.55,0.55))b_.
 Rotation=35 end a9.BackgroundColor3=ai.sidebar a9.BackgroundTransparency=0 ah.
 headerFill.BackgroundColor3=ai.sidebar bd.BackgroundColor3=ai.sidebar ah.
-sidebarTop.BackgroundColor3=ai.sidebar local bX=a2:FindFirstChildOfClass(
-'UIStroke')if bX then bX.Color=ai.border end bc.BackgroundColor3=ai.surface
-local bY=bc:FindFirstChildOfClass('UIStroke')if bY then bY.Color=ai.border end
-bi.BackgroundColor3=ai.accent bi.TextColor3=ai.deep local bZ=bi:
-FindFirstChildOfClass('UIGradient')if bZ then bZ.Enabled=false end bj.TextColor3
+sidebarTop.BackgroundColor3=ai.sidebar local b0=a2:FindFirstChildOfClass(
+'UIStroke')if b0 then b0.Color=ai.border end bc.BackgroundColor3=ai.surface
+local b1=bc:FindFirstChildOfClass('UIStroke')if b1 then b1.Color=ai.border end
+bi.BackgroundColor3=ai.accent bi.TextColor3=ai.deep local b2=bi:
+FindFirstChildOfClass('UIGradient')if b2 then b2.Enabled=false end bj.TextColor3
 =ai.ink bl.BackgroundColor3=ai.border ah.themeButton.Text=aj.themeName ah.
 themeSwatch.BackgroundColor3=ai.accent ah.themeButton.BackgroundColor3=ai.
-surface ah.themeButton.TextColor3=ai.ink local b_=ah.themeButton:
-FindFirstChildOfClass('UIStroke')if b_ then b_.Color=ai.border end bf.
+surface ah.themeButton.TextColor3=ai.ink local b3=ah.themeButton:
+FindFirstChildOfClass('UIStroke')if b3 then b3.Color=ai.border end bf.
 ScrollBarImageColor3=ai.accent aY:SetAttribute('Layout','Studio')aY:
-SetAttribute('Theme',aj.themeName)if y and y.active and y.applyTheme then y.
+SetAttribute('Theme',aj.themeName)if z and z.active and z.applyTheme then z.
 applyTheme(ai)end end ah.scriptEntries={{id='infinite-yield',name=
 'Infinite Yield',description='Command console from the official EdgeIY project.'
 ,kind='Community / v6.5',icon='editor'},{id='movement',name=
@@ -3202,501 +3269,500 @@ applyTheme(ai)end end ah.scriptEntries={{id='infinite-yield',name=
 'Toggle idle prevention for this session.',kind='Built in',icon='key'},{id=
 'session',name='ZeroH Session Tools',description=
 'Camera FOV, place link, rejoin and respawn.',kind='Built in',icon='settings'}}
-function ah.humanoid()return i.Character and i.Character:FindFirstChildOfClass(
-'Humanoid')end function ah.applyMovement(bW,bX)local bY=ah.humanoid()assert(bY,
+function ah.humanoid()return j.Character and j.Character:FindFirstChildOfClass(
+'Humanoid')end function ah.applyMovement(b_,b0)local b1=ah.humanoid()assert(b1,
 'Wait for your character to spawn.')ah.originalHumanoids=ah.originalHumanoids or
-{}if not ah.originalHumanoids[bY]then ah.originalHumanoids[bY]={walk=bY.
-WalkSpeed,jump=bY.JumpPower,height=bY.JumpHeight}end if bW=='walkSpeed'then bY.
-WalkSpeed=bX elseif bY.UseJumpPower then bY.JumpPower=bX else bY.JumpHeight=bX*
-bX/(2*workspace.Gravity)end end function ah.releaseIdle(bW)if bW and bW~=ah.
-idlePulse then return end local bX=ah.idleCamera ah.idleCamera=nil ah.idlePulse=
-nil if bX then pcall(function()game:GetService('VirtualUser'):Button2Up(Vector2.
-zero,bX)end)end end function ah.antiIdle(bW)if ah.cleaned then return end ah.
-utilities.antiIdle=bW==true aY:SetAttribute('AntiIdleEnabled',ah.utilities.
+{}if not ah.originalHumanoids[b1]then ah.originalHumanoids[b1]={walk=b1.
+WalkSpeed,jump=b1.JumpPower,height=b1.JumpHeight}end if b_=='walkSpeed'then b1.
+WalkSpeed=b0 elseif b1.UseJumpPower then b1.JumpPower=b0 else b1.JumpHeight=b0*
+b0/(2*workspace.Gravity)end end function ah.releaseIdle(b_)if b_ and b_~=ah.
+idlePulse then return end local b0=ah.idleCamera ah.idleCamera=nil ah.idlePulse=
+nil if b0 then pcall(function()game:GetService('VirtualUser'):Button2Up(Vector2.
+zero,b0)end)end end function ah.antiIdle(b_)if ah.cleaned then return end ah.
+utilities.antiIdle=b_==true aY:SetAttribute('AntiIdleEnabled',ah.utilities.
 antiIdle)if ah.idleConnection then ah.idleConnection:Disconnect()ah.
 idleConnection=nil end ah.releaseIdle()if ah.utilities.antiIdle then ah.
-idleConnection=i.Idled:Connect(function()if ah.cleaned or not ah.utilities.
-antiIdle or ah.idleCamera then return end local bX=workspace.CurrentCamera if
-not bX then return end local bY=game:GetService('VirtualUser')local bZ={}ah.
-idlePulse=bZ ah.idleCamera=bX.CFrame local b_=pcall(function()bY:
-CaptureController()bY:Button2Down(Vector2.zero,ah.idleCamera)end)if not b_ then
-ah.releaseIdle()return end task.delay(0.1,function()ah.releaseIdle(bZ)end)end)
+idleConnection=j.Idled:Connect(function()if ah.cleaned or not ah.utilities.
+antiIdle or ah.idleCamera then return end local b0=workspace.CurrentCamera if
+not b0 then return end local b1=game:GetService('VirtualUser')local b2={}ah.
+idlePulse=b2 ah.idleCamera=b0.CFrame local b3=pcall(function()b1:
+CaptureController()b1:Button2Down(Vector2.zero,ah.idleCamera)end)if not b3 then
+ah.releaseIdle()return end task.delay(0.1,function()ah.releaseIdle(b2)end)end)
 end end ah.antiIdle(ah.utilities.antiIdle)function ah.cleanup()if ah.cleaned
 then return end ah.cleaned=true if ah.idleConnection then ah.idleConnection:
-Disconnect()end ah.releaseIdle()for bW,bX in ipairs(ah.connections)do bX:
-Disconnect()end for bW,bX in pairs(ah.originalHumanoids or{})do if bW.Parent
-then bW.WalkSpeed=bX.walk bW.JumpPower=bX.jump bW.JumpHeight=bX.height end end
+Disconnect()end ah.releaseIdle()for b_,b0 in ipairs(ah.connections)do b0:
+Disconnect()end for b_,b0 in pairs(ah.originalHumanoids or{})do if b_.Parent
+then b_.WalkSpeed=b0.walk b_.JumpPower=b0.jump b_.JumpHeight=b0.height end end
 if ah.originalCamera and ah.originalCamera.Parent then ah.originalCamera.
 FieldOfView=ah.originalFov end end function ah.resetUtilities()ah.antiIdle(false
 )ah.utilities.infiniteJump=false if ah.idleConnection then ah.idleConnection:
-Disconnect()ah.idleConnection=nil end for bW,bX in pairs(ah.originalHumanoids or
-{})do if bW.Parent then bW.WalkSpeed=bX.walk bW.JumpPower=bX.jump bW.JumpHeight=
-bX.height end end if ah.originalCamera and ah.originalCamera.Parent then ah.
-originalCamera.FieldOfView=ah.originalFov end end table.insert(ah.connections,c.
-JumpRequest:Connect(function()local bW=ah.humanoid()if ah.utilities.infiniteJump
-and bW then bW:ChangeState(Enum.HumanoidStateType.Jumping)end end))function ah.
-launchUniversal(bW,bX)if not a:Guard()then return end if ah.universalStatus[bW.
-id]=='Loading'then return end ah.universalStatus[bW.id]='Loading'bX.Text=
-'Loading...'task.spawn(function()local bY,bZ=pcall(function()if bW.id==
-'infinite-yield'then local bY=game:HttpGet(
+Disconnect()ah.idleConnection=nil end for b_,b0 in pairs(ah.originalHumanoids or
+{})do if b_.Parent then b_.WalkSpeed=b0.walk b_.JumpPower=b0.jump b_.JumpHeight=
+b0.height end end if ah.originalCamera and ah.originalCamera.Parent then ah.
+originalCamera.FieldOfView=ah.originalFov end end table.insert(ah.connections,d.
+JumpRequest:Connect(function()local b_=ah.humanoid()if ah.utilities.infiniteJump
+and b_ then b_:ChangeState(Enum.HumanoidStateType.Jumping)end end))function ah.
+launchUniversal(b_,b0)if not b:Guard()then return end if ah.universalStatus[b_.
+id]=='Loading'then return end ah.universalStatus[b_.id]='Loading'b0.Text=
+'Loading...'task.spawn(function()local b1,b2=pcall(function()if b_.id==
+'infinite-yield'then local b1=game:HttpGet(
 [[https://raw.githubusercontent.com/EdgeIY/infiniteyield/1ae716151b1e79c0314a5b24de3c212ede253f73/source]]
-,true)local bZ,b_=loadstring(bY)assert(bZ,b_)assert(a:IsAllowed(),
-'Validate your ZeroH key before execution.')bZ()elseif bW.id=='movement'then aj.
-page='Universal'elseif bW.id=='session'then aj.page='Session tools'elseif bW.id
+,true)local b2,b3=loadstring(b1)assert(b2,b3)assert(b:IsAllowed(),
+'Validate your ZeroH key before execution.')b2()elseif b_.id=='movement'then aj.
+page='Universal'elseif b_.id=='session'then aj.page='Session tools'elseif b_.id
 =='anti-idle'then ah.antiIdle(not ah.utilities.antiIdle)end end)if not a0()then
-return end ah.universalStatus[bW.id]=bY and'Ready'or'Retry'if not bY then bX.
-Text='Retry'bq(bW.name,'Could not load this script.',tostring(bZ))return end bG.
-Text='Open ZeroH Hub'bG.Size=UDim2.fromOffset(150,44)bp()bH(false)bE(true,true)
-end)end function ah.universalSection(bW,bX,bY)local bZ=bV(bW,
-'Universal scripts section',0,bY)bZ.AutomaticSize=Enum.AutomaticSize.Y aV(bZ,12)
-local b_=bV(bZ,'Universal scripts heading',53,0)aQ(aO(b_,'UNIVERSAL SCRIPTS',19,
-Enum.Font.GothamBold),0,0,bX,27)aQ(aO(b_,
-'Useful tools that work across experiences.',12,nil,ai.muted),0,31,bX,20)for b0,
-b1 in ipairs(ah.scriptEntries)do local b2=bX<450 local b3=aL(bV(bZ,b1.name,b2
-and 146 or 104,b0),16,ai.border)b3.BackgroundColor3=ai.surface b3.
-BackgroundTransparency=0 aS(b3,b1.icon,16,18,ai.accent)local b4=aO(b3,b1.name,14
-,Enum.Font.GothamBold)b4.TextWrapped=true b4.TextTruncate=Enum.TextTruncate.None
-aQ(b4,48,10,bX-160,b2 and 44 or 26)local b5=aO(b3,b1.description,12,nil,ai.muted
-)b5.TextWrapped=true b5.TextTruncate=Enum.TextTruncate.None aQ(b5,16,b2 and 90
-or 48,b2 and bX-32 or bX-132,b2 and 44 or 38)aQ(aO(b3,b1.kind,10,nil,ai.accent),
-b2 and 16 or 48,b2 and 66 or 32,b2 and bX-32 or bX-160,17)local b6 b6=aP(b3,
-'Execute '..b1.name,ah.universalStatus[b1.id]=='Retry'and'Retry'or'Execute',
-function()ah.launchUniversal(b1,b6)end,true)aQ(b6,bX-104,b2 and 14 or 30,88,44)
-b3:SetAttribute('ScriptId',b1.id)end return bZ end local function bW(bX)local bY
-={}local bZ=string.lower(aj.query:match('^%s*(.-)%s*$'))for b_,b0 in ipairs(m)do
-local b1=bX and aj.favorites[b0.id]or(not bX and((b0==ab)or((aj.genre==
-'All genres'or aj.genre==b0.genre)and string.find(string.lower(b0.name..' '..b0.
-genre),bZ,1,true)~=nil)))if b1 then table.insert(bY,b0)end end table.sort(bY,
-function(b_,b0)if b_==b0 then return false end if b_==ab then return true end if
-b0==ab then return false end if aj.sort=='Name A-Z'then return b_.name<b0.name
-end if aj.sort=='Favorites first'and(aj.favorites[b_.id]==true)~=(aj.favorites[
-b0.id]==true)then return aj.favorites[b_.id]==true end local b1,b2=b_.visits or-
-1,b0.visits or-1 return b1==b2 and b_.name<b0.name or b1>b2 end)return bY end
-function ah.supportBadge(bX,bY,bZ,b_,b0)local b1=bY~='Unsupported'local b2=ag(b1
-and'#91DCAF'or'#F5A4AD')local b3=aL(aN(bX,'Support badge',b2:Lerp(ai.deep,0.87))
-,7,b2:Lerp(ai.deep,0.65))b3.ClipsDescendants=true b3:SetAttribute(
-'SupportStatus',b1 and'Supported'or'Unsupported')aQ(b3,bZ,b_,math.max(44,math.
-min(b0,b1 and 100 or 114)),22)aL(aQ(aN(b3,'Status dot',b2),8,8,5,5),3)local b4=
-aO(b3,b1 and'Supported'or'Unsupported',10,Enum.Font.GothamMedium,b2)b4.Name=
-'Support label'aQ(b4,19,0,b3.Size.X.Offset-25,22)return b3 end local function bX
-(bY,bZ,b_,b0)bY:ClearAllChildren()aV(bY,12)local b1=bW(b0)local b2=bV(bY,
-'Results heading',24,0)aQ(aO(b2,('%d experiences / most plays'):format(#b1),12,
-Enum.Font.GothamMedium,ai.muted),0,0,bZ,24)if#b1==0 then local b3=bV(bY,
-'Empty results',44,1)aQ(aO(b3,'No matching experiences.',13,nil,ai.muted),0,0,bZ
-,40)return end local b3=bZ<600 local b4=b1[1]==ab and b1[1]or nil local b5=bV(bY
-,'Dock game browser',b3 and 560 or 300,1)local b6=b3 and bZ or math.floor(bZ*
-0.33)local b7=b4 and not b3 and b6+24 or 0 local b8=b4 and b3 and 280 or 0 if b4
-then local b9=aL(aN(b5,b4.name,ai.surface),20,ai.border)aQ(b9,0,0,b6,b3 and 270
-or 300)b9:SetAttribute('Rank',1)b9:SetAttribute('CurrentGame',true)b9:
-SetAttribute('SupportStatus',u(b4))b9:SetAttribute('TotalPlays',b4.visits)aQ(aO(
-b9,'CURRENT EXPERIENCE',10,Enum.Font.GothamBold,ai.accent),20,17,b6-40,18)local
-ca=aU(b9,b4,20,48)ca.Size=UDim2.fromOffset(b3 and 80 or 96,b3 and 80 or 96)local
-cb=b3 and 135 or 148 local cc=aO(b9,b4.name,b3 and 17 or 18,Enum.Font.GothamBold
-)cc.TextWrapped=true aQ(cc,20,cb,b6-40,b3 and 36 or 38)aQ(aO(b9,aT(b4.visits),12
-,nil,ai.muted),20,cb+(b3 and 40 or 42),b6-40,20)ah.supportBadge(b9,u(b4),20,b3
-and 202 or 216,math.min(114,b6-40))local cd=aP(b9,'Execute script','Execute',
-function()local cd,ce=pcall(ah.launchGame,b4,true)if not cd then bq('Game tools'
-,'Could not load controls.',tostring(ce))end end,true)local ce=ah.canLaunch(b4)
-cd.Active=ce cd.Interactable=ce cd.Selectable=ce cd.BackgroundColor3=ce and ai.
-accent or ai.deep cd.TextColor3=ce and ai.deep or ai.muted cd.
-BackgroundTransparency=0 aQ(cd,20,b3 and 229 or 248,b6-40,38)end local b9=aX(b5,
-'Ranked games scroll')local ca=bZ-b7 aQ(b9,b7,b8,ca,b3 and 280 or 300)b9.Active=
-true b9.ScrollingEnabled=true b9.ScrollBarThickness=4 b9.ScrollBarImageColor3=ai
-.accent aV(b9,0)local cb=0 for cc,cd in ipairs(b1)do if cd~=b4 then cb+=1 local
-ce=bV(b9,cd.name,84,cb)ce.ClipsDescendants=true ce:SetAttribute('Rank',cb+(b4
-and 1 or 0))ce:SetAttribute('CurrentGame',false)ce:SetAttribute('SupportStatus',
-u(cd))ce:SetAttribute('TotalPlays',cd.visits)local cf=aJ('TextButton',ce,{Name=
-'View '..cd.name,Text='',BackgroundTransparency=1,Size=UDim2.fromScale(1,1)})cf.
-Activated:Connect(function()by(cd)end)aQ(aO(cf,string.format('%02d',cb),10,nil,
-ai.muted),0,18,22,25)local cg=aU(cf,cd,28,16)cg.Size=UDim2.fromOffset(46,46)
-local ch=aO(cf,cd.name,13,Enum.Font.GothamBold)aQ(ch,88,9,ca-120,22)aQ(aO(cf,aT(
-cd.visits),11,nil,ai.muted),88,32,ca-120,17)ah.supportBadge(cf,u(cd),88,55,math.
-min(114,ca-120))aQ(aO(cf,'>',15,nil,ai.accent),ca-26,25,18,25)aQ(aN(ce,'Divider'
-,ai.border),0,83,ca-8,1)end end if cb==0 then local cc=bV(b9,'No other matches',
-70,1)aQ(aO(cc,'No other matching games.',13,nil,ai.muted),4,12,ca-8,40)end end
-local function bY(bZ,b_,b0)local b1=b_<310 and 34 or 22 local b2=bV(bZ,
-'Page description',b1,1)local b3=aO(b2,b0,13,nil,ai.muted)b3.TextWrapped=true b3
-.TextTruncate=Enum.TextTruncate.None b3.TextYAlignment=Enum.TextYAlignment.Top
-aQ(b3,0,0,b_,b1)end function ah.themePreview(bZ,b_,b0,b1,b2)local b3={}for b4,b5
-in pairs(b0)do b3[b4]=ag(b5)end local b4=ag(b_=='Vice Sunset'and'#72DFE6'or b_==
-'Aurora'and'#68DAD2'or b_=='Green'and'#5ACDA6'or'#737B90')local b5=aL(aQ(aN(bZ,
-'Theme preview',b3.deep),12,12,b1-24,b2),11)b5.ClipsDescendants=true aM(b5,b3.
-panel:Lerp(b3.accent,0.12),b3.deep,25)local b6,b7=b1-24,b2 if b_=='Vice Sunset'
-then local b8=aL(aQ(aN(b5,'Vice sun',b3.accent),b6-91,14,59,59),30)b8.
-BackgroundTransparency=0.2 for b9=1,5 do aQ(aN(b8,'Sunset band',b3.panel),0,30+
-b9*5,59,2)end for b9=1,9 do local ca=12+(b9*13)%24 aQ(aN(b5,'Skyline',b3.deep:
-Lerp(b4,0.1)),b6-151+b9*14,b7-18-ca,11,ca+18)end aQ(aN(b5,'Neon horizon',b4),0,
-b7-26,b6,1).BackgroundTransparency=0.3 elseif b_=='Aurora'then for b8=1,3 do
-local b9=aL(aQ(aN(b5,'Aurora ribbon',b8==2 and b4 or b3.accent),b6*0.35+b8*19,-
-37+b8*18,b6*0.75,35),20)b9.Rotation=-27+b8*5 b9.BackgroundTransparency=0.8 aJ(
-'UIGradient',b9,{Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1
+return end ah.universalStatus[b_.id]=b1 and'Ready'or'Retry'if not b1 then b0.
+Text='Retry'bq(b_.name,'Could not load this script.',tostring(b2))return end bG.
+Text=''bG.Size=UDim2.fromOffset(56,56)bp()bL(false)bE(true,true)end)end function
+ah.universalSection(b_,b0,b1)local b2=bZ(b_,'Universal scripts section',0,b1)b2.
+AutomaticSize=Enum.AutomaticSize.Y aV(b2,12)local b3=bZ(b2,
+'Universal scripts heading',53,0)aQ(aO(b3,'UNIVERSAL SCRIPTS',19,Enum.Font.
+GothamBold),0,0,b0,27)aQ(aO(b3,'Useful tools that work across experiences.',12,
+nil,ai.muted),0,31,b0,20)for b4,b5 in ipairs(ah.scriptEntries)do local b6=b0<450
+local b7=aL(bZ(b2,b5.name,b6 and 146 or 104,b4),16,ai.border)b7.BackgroundColor3
+=ai.surface b7.BackgroundTransparency=0 aS(b7,b5.icon,16,18,ai.accent)local b8=
+aO(b7,b5.name,14,Enum.Font.GothamBold)b8.TextWrapped=true b8.TextTruncate=Enum.
+TextTruncate.None aQ(b8,48,10,b0-160,b6 and 44 or 26)local b9=aO(b7,b5.
+description,12,nil,ai.muted)b9.TextWrapped=true b9.TextTruncate=Enum.
+TextTruncate.None aQ(b9,16,b6 and 90 or 48,b6 and b0-32 or b0-132,b6 and 44 or
+38)aQ(aO(b7,b5.kind,10,nil,ai.accent),b6 and 16 or 48,b6 and 66 or 32,b6 and b0-
+32 or b0-160,17)local ca ca=aP(b7,'Execute '..b5.name,ah.universalStatus[b5.id]
+=='Retry'and'Retry'or'Execute',function()ah.launchUniversal(b5,ca)end,true)aQ(ca
+,b0-104,b6 and 14 or 30,88,44)b7:SetAttribute('ScriptId',b5.id)end return b2 end
+local function b_(b0)local b1={}local b2=string.lower(aj.query:match(
+'^%s*(.-)%s*$'))for b3,b4 in ipairs(n)do local b5=b0 and aj.favorites[b4.id]or(
+not b0 and((b4==ab)or((aj.genre=='All genres'or aj.genre==b4.genre)and string.
+find(string.lower(b4.name..' '..b4.genre),b2,1,true)~=nil)))if b5 then table.
+insert(b1,b4)end end table.sort(b1,function(b3,b4)if b3==b4 then return false
+end if b3==ab then return true end if b4==ab then return false end if aj.sort==
+'Name A-Z'then return b3.name<b4.name end if aj.sort=='Favorites first'and(aj.
+favorites[b3.id]==true)~=(aj.favorites[b4.id]==true)then return aj.favorites[b3.
+id]==true end local b5,b6=b3.visits or-1,b4.visits or-1 return b5==b6 and b3.
+name<b4.name or b5>b6 end)return b1 end function ah.supportBadge(b0,b1,b2,b3,b4)
+local b5=b1~='Unsupported'local b6=ag(b5 and'#91DCAF'or'#F5A4AD')local b7=aL(aN(
+b0,'Support badge',b6:Lerp(ai.deep,0.87)),7,b6:Lerp(ai.deep,0.65))b7.
+ClipsDescendants=true b7:SetAttribute('SupportStatus',b5 and'Supported'or
+'Unsupported')aQ(b7,b2,b3,math.max(44,math.min(b4,b5 and 100 or 114)),22)aL(aQ(
+aN(b7,'Status dot',b6),8,8,5,5),3)local b8=aO(b7,b5 and'Supported'or
+'Unsupported',10,Enum.Font.GothamMedium,b6)b8.Name='Support label'aQ(b8,19,0,b7.
+Size.X.Offset-25,22)return b7 end local function b0(b1,b2,b3,b4)b1:
+ClearAllChildren()aV(b1,12)local b5=b_(b4)local b6=bZ(b1,'Results heading',24,0)
+aQ(aO(b6,('%d experiences / most plays'):format(#b5),12,Enum.Font.GothamMedium,
+ai.muted),0,0,b2,24)if#b5==0 then local b7=bZ(b1,'Empty results',44,1)aQ(aO(b7,
+'No matching experiences.',13,nil,ai.muted),0,0,b2,40)return end local b7=b2<600
+local b8=b5[1]==ab and b5[1]or nil local b9=bZ(b1,'Dock game browser',b7 and 560
+or 300,1)local ca=b7 and b2 or math.floor(b2*0.33)local cb=b8 and not b7 and ca+
+24 or 0 local cc=b8 and b7 and 280 or 0 if b8 then local cd=aL(aN(b9,b8.name,ai.
+surface),20,ai.border)aQ(cd,0,0,ca,b7 and 270 or 300)cd:SetAttribute('Rank',1)cd
+:SetAttribute('CurrentGame',true)cd:SetAttribute('SupportStatus',v(b8))cd:
+SetAttribute('TotalPlays',b8.visits)aQ(aO(cd,'CURRENT EXPERIENCE',10,Enum.Font.
+GothamBold,ai.accent),20,17,ca-40,18)local ce=aU(cd,b8,20,48)ce.Size=UDim2.
+fromOffset(b7 and 80 or 96,b7 and 80 or 96)local cf=b7 and 135 or 148 local cg=
+aO(cd,b8.name,b7 and 17 or 18,Enum.Font.GothamBold)cg.TextWrapped=true aQ(cg,20,
+cf,ca-40,b7 and 36 or 38)aQ(aO(cd,aT(b8.visits),12,nil,ai.muted),20,cf+(b7 and
+40 or 42),ca-40,20)ah.supportBadge(cd,v(b8),20,b7 and 202 or 216,math.min(114,ca
+-40))local ch=aP(cd,'Execute script','Execute',function()local ch,ci=pcall(ah.
+launchGame,b8,true)if not ch then bq('Game tools','Could not load controls.',
+tostring(ci))end end,true)local ci=ah.canLaunch(b8)ch.Active=ci ch.Interactable=
+ci ch.Selectable=ci ch.BackgroundColor3=ci and ai.accent or ai.deep ch.
+TextColor3=ci and ai.deep or ai.muted ch.BackgroundTransparency=0 aQ(ch,20,b7
+and 229 or 248,ca-40,38)end local cd=aX(b9,'Ranked games scroll')local ce=b2-cb
+aQ(cd,cb,cc,ce,b7 and 280 or 300)cd.Active=true cd.ScrollingEnabled=true cd.
+ScrollBarThickness=4 cd.ScrollBarImageColor3=ai.accent aV(cd,0)local cf=0 for cg
+,ch in ipairs(b5)do if ch~=b8 then cf+=1 local ci=bZ(cd,ch.name,84,cf)ci.
+ClipsDescendants=true ci:SetAttribute('Rank',cf+(b8 and 1 or 0))ci:SetAttribute(
+'CurrentGame',false)ci:SetAttribute('SupportStatus',v(ch))ci:SetAttribute(
+'TotalPlays',ch.visits)local cj=aJ('TextButton',ci,{Name='View '..ch.name,Text=
+'',BackgroundTransparency=1,Size=UDim2.fromScale(1,1)})cj.Activated:Connect(
+function()by(ch)end)aQ(aO(cj,string.format('%02d',cf),10,nil,ai.muted),0,18,22,
+25)local ck=aU(cj,ch,28,16)ck.Size=UDim2.fromOffset(46,46)local cl=aO(cj,ch.name
+,13,Enum.Font.GothamBold)aQ(cl,88,9,ce-120,22)aQ(aO(cj,aT(ch.visits),11,nil,ai.
+muted),88,32,ce-120,17)ah.supportBadge(cj,v(ch),88,55,math.min(114,ce-120))aQ(
+aO(cj,'>',15,nil,ai.accent),ce-26,25,18,25)aQ(aN(ci,'Divider',ai.border),0,83,ce
+-8,1)end end if cf==0 then local cg=bZ(cd,'No other matches',70,1)aQ(aO(cg,
+'No other matching games.',13,nil,ai.muted),4,12,ce-8,40)end end local function 
+b1(b2,b3,b4)local b5=b3<310 and 34 or 22 local b6=bZ(b2,'Page description',b5,1)
+local b7=aO(b6,b4,13,nil,ai.muted)b7.TextWrapped=true b7.TextTruncate=Enum.
+TextTruncate.None b7.TextYAlignment=Enum.TextYAlignment.Top aQ(b7,0,0,b3,b5)end
+function ah.themePreview(b2,b3,b4,b5,b6)local b7={}for b8,b9 in pairs(b4)do b7[
+b8]=ag(b9)end local b8=ag(b3=='Vice Sunset'and'#72DFE6'or b3=='Aurora'and
+'#68DAD2'or b3=='Green'and'#5ACDA6'or'#737B90')local b9=aL(aQ(aN(b2,
+'Theme preview',b7.deep),12,12,b5-24,b6),11)b9.ClipsDescendants=true aM(b9,b7.
+panel:Lerp(b7.accent,0.12),b7.deep,25)local ca,cb=b5-24,b6 if b3=='Vice Sunset'
+then local cc=aL(aQ(aN(b9,'Vice sun',b7.accent),ca-91,14,59,59),30)cc.
+BackgroundTransparency=0.2 for cd=1,5 do aQ(aN(cc,'Sunset band',b7.panel),0,30+
+cd*5,59,2)end for cd=1,9 do local ce=12+(cd*13)%24 aQ(aN(b9,'Skyline',b7.deep:
+Lerp(b8,0.1)),ca-151+cd*14,cb-18-ce,11,ce+18)end aQ(aN(b9,'Neon horizon',b8),0,
+cb-26,ca,1).BackgroundTransparency=0.3 elseif b3=='Aurora'then for cc=1,3 do
+local cd=aL(aQ(aN(b9,'Aurora ribbon',cc==2 and b8 or b7.accent),ca*0.35+cc*19,-
+37+cc*18,ca*0.75,35),20)cd.Rotation=-27+cc*5 cd.BackgroundTransparency=0.8 aJ(
+'UIGradient',cd,{Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,1
 ),NumberSequenceKeypoint.new(0.5,0.15),NumberSequenceKeypoint.new(1,1)}),
-Rotation=0})end for b8=1,8 do aL(aQ(aN(b5,'Aurora star',b3.ink),(b8*47)%(b6-8),7
-+(b8*17)%52,2,2),1).BackgroundTransparency=0.6 end elseif b_=='Green'then for b8
-=1,7 do local b9=aQ(aN(b5,'Forest grid',b4),b6*0.6+(b8-4)*21,b7-26,1,52)b9.
-Rotation=(b8-4)*13 b9.BackgroundTransparency=0.86 end for b8=1,4 do aQ(aN(b5,
-'Grid horizon',b4),0,b7-32+b8*9,b6,1).BackgroundTransparency=0.9 end aL(aQ(aN(b5
-,'Green halo',b3.accent),b6-80,15,45,45),24).BackgroundTransparency=0.9 else for
-b8=1,3 do local b9=aL(aQ(aN(b5,'Graphite contour'),b6-93-b8*14,3-b8*14,77+b8*28,
-77+b8*28),90,b3.border)b9.Rotation=-20 end end local b8=aL(aQ(aN(b5,
-'Mini workspace',b3.sidebar),12,14,math.min(195,b6-28),b7-28),7,b3.border)b8.
-ClipsDescendants=true aQ(aN(b8,'Mini header',b3.surface),0,0,b8.Size.X.Offset,16
-)local b9=aJ('ImageLabel',b8,{Name='Mini ZH',Image=a:Logo(),
-BackgroundTransparency=1})aQ(b9,6,3,12,10)aQ(aN(b8,'Mini wordmark',b3.ink),24,7,
-28,2)aQ(aN(b8,'Mini sidebar',b3.panel),0,16,38,b7-44)for ca=1,3 do local cb=aL(
-aQ(aN(b8,'Mini navigation',ca==2 and b3.selected or b3.surface),5,23+(ca-1)*13,
-27,7),2)cb.BackgroundTransparency=ca==2 and 0 or 0.6 end local ca=aL(aQ(aN(b8,
-'Mini controls',b3.surface),46,25,math.max(55,b8.Size.X.Offset-97),b7-53),5,b3.
-border)for cb=1,2 do aQ(aN(ca,'Mini label',b3.muted),6,9+(cb-1)*20,23,2)aL(aQ(
-aN(ca,'Mini switch',cb==1 and b3.accent or b3.border),ca.Size.X.Offset-23,6+(cb-
-1)*20,16,8),4)end local cb=aL(aQ(aN(b8,'Mini inspector',b3.deep),b8.Size.X.
-Offset-44,25,36,b7-53),5,b3.border)for cc=1,3 do aQ(aN(cb,'Mini metric',cc==1
-and b3.accent or b3.border),7,9+(cc-1)*12,22,3)end return b5 end function ah.
-themesPage(bZ,b_)bY(bZ,b_,
-[[One workspace. Four distinct moods. Applies to every ZeroH tool.]])local b0={{
+Rotation=0})end for cc=1,8 do aL(aQ(aN(b9,'Aurora star',b7.ink),(cc*47)%(ca-8),7
++(cc*17)%52,2,2),1).BackgroundTransparency=0.6 end elseif b3=='Green'then for cc
+=1,7 do local cd=aQ(aN(b9,'Forest grid',b8),ca*0.6+(cc-4)*21,cb-26,1,52)cd.
+Rotation=(cc-4)*13 cd.BackgroundTransparency=0.86 end for cc=1,4 do aQ(aN(b9,
+'Grid horizon',b8),0,cb-32+cc*9,ca,1).BackgroundTransparency=0.9 end aL(aQ(aN(b9
+,'Green halo',b7.accent),ca-80,15,45,45),24).BackgroundTransparency=0.9 else for
+cc=1,3 do local cd=aL(aQ(aN(b9,'Graphite contour'),ca-93-cc*14,3-cc*14,77+cc*28,
+77+cc*28),90,b7.border)cd.Rotation=-20 end end local cc=aL(aQ(aN(b9,
+'Mini workspace',b7.sidebar),12,14,math.min(195,ca-28),cb-28),7,b7.border)cc.
+ClipsDescendants=true aQ(aN(cc,'Mini header',b7.surface),0,0,cc.Size.X.Offset,16
+)local cd=aJ('ImageLabel',cc,{Name='Mini ZH',Image=b:Logo(),
+BackgroundTransparency=1})aQ(cd,6,3,12,10)aQ(aN(cc,'Mini wordmark',b7.ink),24,7,
+28,2)aQ(aN(cc,'Mini sidebar',b7.panel),0,16,38,cb-44)for ce=1,3 do local cf=aL(
+aQ(aN(cc,'Mini navigation',ce==2 and b7.selected or b7.surface),5,23+(ce-1)*13,
+27,7),2)cf.BackgroundTransparency=ce==2 and 0 or 0.6 end local ce=aL(aQ(aN(cc,
+'Mini controls',b7.surface),46,25,math.max(55,cc.Size.X.Offset-97),cb-53),5,b7.
+border)for cf=1,2 do aQ(aN(ce,'Mini label',b7.muted),6,9+(cf-1)*20,23,2)aL(aQ(
+aN(ce,'Mini switch',cf==1 and b7.accent or b7.border),ce.Size.X.Offset-23,6+(cf-
+1)*20,16,8),4)end local cf=aL(aQ(aN(cc,'Mini inspector',b7.deep),cc.Size.X.
+Offset-44,25,36,cb-53),5,b7.border)for cg=1,3 do aQ(aN(cf,'Mini metric',cg==1
+and b7.accent or b7.border),7,9+(cg-1)*12,22,3)end return b9 end function ah.
+themesPage(b2,b3)b1(b2,b3,
+[[One workspace. Four distinct moods. Applies to every ZeroH tool.]])local b4={{
 name='Vice Sunset',caption='After-dark pink. Coastal cyan. Vice-inspired.',
 edition='01 / VICE',extra='#72DFE6'},{name='Aurora',caption=
 'Soft violet with luminous northern lights.',edition='02 / AURORA',extra=
 '#68DAD2'},{name='Green',caption='Deep forest panels and electric lime accents.'
 ,edition='03 / FOREST',extra='#5ACDA6'},{name='Black',caption=
 'Pure dark surfaces. Quiet silver details.',edition='04 / GRAPHITE',extra=
-'#737B90'}}local b1=b_>=560 and 2 or 1 local b2=14 local b3=math.floor((b_-b2*(
-b1-1))/b1)for b4=1,math.ceil(#b0/b1)do local b5=bV(bZ,'Theme collection '..b4,
-236,b4+1)for b6=1,b1 do local b7=b0[(b4-1)*b1+b6]if b7 then local b8=ah.palettes
-[b7.name]local b9=aj.themeName==b7.name local ca=aP(b5,'Apply '..b7.name,'',
-function()ah.applyTheme(b7.name)end,false)aQ(ca,(b6-1)*(b3+b2),0,b3,236)ca:
-SetAttribute('ThemeCard',b7.name)ca:SetAttribute('SelectedTheme',b9)ca.
-ClipsDescendants=true local cb=ca:FindFirstChildOfClass('UIStroke')cb.Color=b9
-and ai.accent or ai.border cb.Transparency=b9 and 0.1 or 0.3 ah.themePreview(ca,
-b7.name,b8,b3,112)aQ(aO(ca,b7.edition,9,Enum.Font.GothamBold,ai.muted),16,137,b3
--110,14)aQ(aO(ca,b7.name,19,Enum.Font.GothamBold),16,154,b3-32,26)local cc=aO(ca
-,b7.caption,11,nil,ai.muted)cc.TextWrapped=true cc.TextYAlignment=Enum.
-TextYAlignment.Top aQ(cc,16,184,b3-32,29)for cd,ce in ipairs({b8.deep,b8.surface
-,b8.accent,b7.extra})do aL(aQ(aN(ca,'Palette swatch '..cd,ag(ce)),16+(cd-1)*16,
-216,10,5),3)end local cd=aL(aQ(aN(ca,b9 and'Active theme'or'Apply theme',b9 and
-ai.selected or ai.deep),b3-91,135,75,23),7,b9 and ai.accent or ai.border)aQ(aO(
-cd,b9 and'Selected'or'Apply',10,Enum.Font.GothamBold,b9 and ai.accent or ai.
-muted),0,0,75,23).TextXAlignment=Enum.TextXAlignment.Center end end end local b4
-=bV(bZ,'Shared theme note',32,10)local b5=aO(b4,
+'#737B90'}}local b5=b3>=560 and 2 or 1 local b6=14 local b7=math.floor((b3-b6*(
+b5-1))/b5)for b8=1,math.ceil(#b4/b5)do local b9=bZ(b2,'Theme collection '..b8,
+236,b8+1)for ca=1,b5 do local cb=b4[(b8-1)*b5+ca]if cb then local cc=ah.palettes
+[cb.name]local cd=aj.themeName==cb.name local ce=aP(b9,'Apply '..cb.name,'',
+function()ah.applyTheme(cb.name)end,false)aQ(ce,(ca-1)*(b7+b6),0,b7,236)ce:
+SetAttribute('ThemeCard',cb.name)ce:SetAttribute('SelectedTheme',cd)ce.
+ClipsDescendants=true local cf=ce:FindFirstChildOfClass('UIStroke')cf.Color=cd
+and ai.accent or ai.border cf.Transparency=cd and 0.1 or 0.3 ah.themePreview(ce,
+cb.name,cc,b7,112)aQ(aO(ce,cb.edition,9,Enum.Font.GothamBold,ai.muted),16,137,b7
+-110,14)aQ(aO(ce,cb.name,19,Enum.Font.GothamBold),16,154,b7-32,26)local cg=aO(ce
+,cb.caption,11,nil,ai.muted)cg.TextWrapped=true cg.TextYAlignment=Enum.
+TextYAlignment.Top aQ(cg,16,184,b7-32,29)for ch,ci in ipairs({cc.deep,cc.surface
+,cc.accent,cb.extra})do aL(aQ(aN(ce,'Palette swatch '..ch,ag(ci)),16+(ch-1)*16,
+216,10,5),3)end local ch=aL(aQ(aN(ce,cd and'Active theme'or'Apply theme',cd and
+ai.selected or ai.deep),b7-91,135,75,23),7,cd and ai.accent or ai.border)aQ(aO(
+ch,cd and'Selected'or'Apply',10,Enum.Font.GothamBold,cd and ai.accent or ai.
+muted),0,0,75,23).TextXAlignment=Enum.TextXAlignment.Center end end end local b8
+=bZ(b2,'Shared theme note',32,10)local b9=aO(b8,
 [[Your choice is saved across the library, startup, access screen and game tools.]]
-,11,nil,ai.muted)b5.TextWrapped=true aQ(b5,0,0,b_,32)end local function bZ(b_,b0
-,b1)local b2=bV(b_,'Featured profile',b1 and 96 or 110,2)b2.BackgroundColor3=
-Color3.new(1,1,1)b2.BackgroundTransparency=0 b2.ClipsDescendants=true aL(b2,14,
-ag('#586A9F'))aM(b2,ag('#28366C'),ag('#182443'),14)for b3=1,3 do local b4=aL(aN(
-b2,'Glass ring'),160)aQ(b4,b0-170+17*b3,-112+13*b3,252-22*b3,252-22*b3)aJ(
-'UIStroke',b4,{Color=ai.accent,Transparency=0.81})end aQ(aO(b2,
-'POPULAR GAME PREVIEW',10,Enum.Font.GothamBold,ai.accent),13,b1 and 22 or 26,150
-,17)aQ(aO(b2,m[1].name,b1 and 17 or 25,Enum.Font.GothamBold),13,b1 and 39 or 45,
-b0-129,32)aQ(aP(b2,'View featured profile','View profile',function()by(m[1])end,
-true),b0-107,b1 and 26 or 33,94,44)end local function b_(b0,b1,b2,b3,b4,b5)local
-b6=bI==b1 local b7=aQ(aP(b0,b1..' dropdown','',function()bI=bI~=b1 and b1 or nil
-bH(false)end,b6),b3,b4,b5,44)aQ(aO(b7,b2,13,nil,b6 and ai.accent or ai.ink),10,0
-,b5-35,44)aS(b7,b6 and'up'or'down',b5-27,12)return b7 end local function b0(b1,
-b2,b3,b4,b5,b6)local b7=bV(b1,b2,#b3*44+(#b3-1)*4+14,b6)b7.BackgroundColor3=ai.
-selected b7.BackgroundTransparency=0 aL(b7,11,ag('#52618A'))aW(b7,7)aV(b7,4)for
-b8,b9 in ipairs(b3)do local ca=b9==b4 local cb=aP(b7,b9,'',function()b5(b9)bI=
-nil bH(false)end,ca)cb.Size=UDim2.new(1,0,0,44)cb.LayoutOrder=b8 local cc=aO(cb,
-b9,13,nil,ca and ai.accent or ai.ink)cc.Position=UDim2.fromOffset(10,0)cc.Size=
-UDim2.new(1,-44,1,0)if ca then local cd=aS(cb,'check',0,12)cd.Position=UDim2.
-new(1,-28,0,12)end end end local function b1(b2,b3,b4)bY(b2,b3,
-[[Current experience first. Other games are ordered by total plays.]])local b5=
-bV(b2,'Library shortcuts',0,2)b5.Visible=false aQ(aP(b5,
-'Jump to universal scripts','Universal scripts below',function()local b6=bf:
-FindFirstChild('Universal scripts section')if b6 then local b7=b6.
+,11,nil,ai.muted)b9.TextWrapped=true aQ(b9,0,0,b3,32)end local function b2(b3,b4
+,b5)local b6=bZ(b3,'Featured profile',b5 and 96 or 110,2)b6.BackgroundColor3=
+Color3.new(1,1,1)b6.BackgroundTransparency=0 b6.ClipsDescendants=true aL(b6,14,
+ag('#586A9F'))aM(b6,ag('#28366C'),ag('#182443'),14)for b7=1,3 do local b8=aL(aN(
+b6,'Glass ring'),160)aQ(b8,b4-170+17*b7,-112+13*b7,252-22*b7,252-22*b7)aJ(
+'UIStroke',b8,{Color=ai.accent,Transparency=0.81})end aQ(aO(b6,
+'POPULAR GAME PREVIEW',10,Enum.Font.GothamBold,ai.accent),13,b5 and 22 or 26,150
+,17)aQ(aO(b6,n[1].name,b5 and 17 or 25,Enum.Font.GothamBold),13,b5 and 39 or 45,
+b4-129,32)aQ(aP(b6,'View featured profile','View profile',function()by(n[1])end,
+true),b4-107,b5 and 26 or 33,94,44)end local function b3(b4,b5,b6,b7,b8,b9)local
+ca=bM==b5 local cb=aQ(aP(b4,b5..' dropdown','',function()bM=bM~=b5 and b5 or nil
+bL(false)end,ca),b7,b8,b9,44)aQ(aO(cb,b6,13,nil,ca and ai.accent or ai.ink),10,0
+,b9-35,44)aS(cb,ca and'up'or'down',b9-27,12)return cb end local function b4(b5,
+b6,b7,b8,b9,ca)local cb=bZ(b5,b6,#b7*44+(#b7-1)*4+14,ca)cb.BackgroundColor3=ai.
+selected cb.BackgroundTransparency=0 aL(cb,11,ag('#52618A'))aW(cb,7)aV(cb,4)for
+cc,cd in ipairs(b7)do local ce=cd==b8 local cf=aP(cb,cd,'',function()b9(cd)bM=
+nil bL(false)end,ce)cf.Size=UDim2.new(1,0,0,44)cf.LayoutOrder=cc local cg=aO(cf,
+cd,13,nil,ce and ai.accent or ai.ink)cg.Position=UDim2.fromOffset(10,0)cg.Size=
+UDim2.new(1,-44,1,0)if ce then local ch=aS(cf,'check',0,12)ch.Position=UDim2.
+new(1,-28,0,12)end end end local function b5(b6,b7,b8)b1(b6,b7,
+[[Current experience first. Other games are ordered by total plays.]])local b9=
+bZ(b6,'Library shortcuts',0,2)b9.Visible=false aQ(aP(b9,
+'Jump to universal scripts','Universal scripts below',function()local ca=bf:
+FindFirstChild('Universal scripts section')if ca then local cb=ca.
 AbsolutePosition.Y-bf.AbsolutePosition.Y+bf.CanvasPosition.Y aK(bf,0.3,{
-CanvasPosition=Vector2.new(0,math.max(0,b7-12))})end end),0,0,math.min(b3,220),
-38)local b6=b3<550 local b7=bV(b2,'Search and dropdowns',b6 and 96 or 44,3)local
-b8=b6 and b3 or b3-276 local b9=aL(aJ('TextBox',b7,{Name='Search games',Text=aj.
+CanvasPosition=Vector2.new(0,math.max(0,cb-12))})end end),0,0,math.min(b7,220),
+38)local ca=b7<550 local cb=bZ(b6,'Search and dropdowns',ca and 96 or 44,3)local
+cc=ca and b7 or b7-276 local cd=aL(aJ('TextBox',cb,{Name='Search games',Text=aj.
 query,PlaceholderText='Search experiences',PlaceholderColor3=ai.muted,TextColor3
 =ai.ink,FontFace=Font.fromEnum(Enum.Font.GothamMedium),TextSize=14,
 TextXAlignment=Enum.TextXAlignment.Left,ClearTextOnFocus=false,BackgroundColor3=
-ai.deep,BorderSizePixel=0}),11,ai.border)aQ(b9,0,0,b8,44)aJ('UIPadding',b9,{
-PaddingLeft=UDim.new(0,33),PaddingRight=UDim.new(0,12)})aS(b7,'search',8,12)
-local ca=b6 and math.floor((b3-8)/2)or 128 b_(b7,'Genre',aj.genre,b6 and 0 or b3
--264,b6 and 52 or 0,ca)b_(b7,'Sort',aj.sort,b6 and ca+8 or b3-128,b6 and 52 or 0
-,b6 and b3-ca-8 or 128)if bI=='Genre'then b0(b2,'Genre options',ae,aj.genre,
-function(cb)aj.genre=cb end,4)elseif bI=='Sort'then b0(b2,'Sort options',{
-'Most plays','Name A-Z','Favorites first'},aj.sort,function(cb)aj.sort=cb end,4)
-end local cb=bV(b2,'Game profiles',0,5)cb.AutomaticSize=Enum.AutomaticSize.Y bX(
-cb,b3,b4,false)b9:GetPropertyChangedSignal('Text'):Connect(function()aj.query=b9
-.Text bX(cb,b3,b4,false)end)local cc=bV(b2,'Catalog metadata',30,6)aQ(aO(cc,ah.
-metadataStatus,11,nil,ai.muted),0,0,b3,24)ah.universalSection(b2,b3,8)end local 
-function b2(b3,b4,b5,b6,b7,b8)local b9=bV(b3,b6,76,b5)b9.BackgroundColor3=ai.
-surface b9.BackgroundTransparency=0 local ca=b3:GetAttribute('GroupedTools')if
-ca then b9.BackgroundTransparency=1 aQ(aN(b9,'Row divider',ai.border),0,75,b4,1)
-.BackgroundTransparency=0.45 else aL(b9,12,ai.border)end local cb=ca and 4 or 14
-local cc=aQ(aO(b9,b6,13,Enum.Font.GothamBold),cb,7,b4-b8-cb-20,25)local cd=aO(b9
-,b7,11,nil,ai.muted)cd.TextWrapped=true cd.TextTruncate=Enum.TextTruncate.None
-aQ(cd,cb,34,b4-b8-cb-20,32)return b9,cc,cd end function ah.groupControls(b3,b4)
-local b5=aL(bV(b3,'Grouped game controls',0,2),16,ai.border)b5.BackgroundColor3=
-ai.surface b5.BackgroundTransparency=0 b5.AutomaticSize=Enum.AutomaticSize.Y b5:
-SetAttribute('GroupedTools',true)aW(b5,16)aV(b5,0)return b5,b4-32 end local 
-function b3(b4,b5)bY(b4,b5,'Appearance, startup, and script safety')local b6=b2(
-b4,b5,2,'Workspace appearance',
-'Preview four complete colorways in the Themes workspace.',110)aQ(aP(b6,
-'Open Themes settings','Themes',ah.openThemes),b5-122,9,110,40)local b7=b2(b4,b5
-,4,'Reopen to','Choose the page to show when you reopen the hub.',127)b_(b7,
-'Reopen',aj.reopen,b5-139,9,127)if bI=='Reopen'then b0(b4,'Reopen options',{
-'Last page','Game library','Overview'},aj.reopen,function(b8)aj.reopen=b8 end,5)
-end b2(b4,b5,6,'Settings autosave',ao,0)b2(b4,b5,7,'Script sources',
+ai.deep,BorderSizePixel=0}),11,ai.border)aQ(cd,0,0,cc,44)aJ('UIPadding',cd,{
+PaddingLeft=UDim.new(0,33),PaddingRight=UDim.new(0,12)})aS(cb,'search',8,12)
+local ce=ca and math.floor((b7-8)/2)or 128 b3(cb,'Genre',aj.genre,ca and 0 or b7
+-264,ca and 52 or 0,ce)b3(cb,'Sort',aj.sort,ca and ce+8 or b7-128,ca and 52 or 0
+,ca and b7-ce-8 or 128)if bM=='Genre'then b4(b6,'Genre options',ae,aj.genre,
+function(cf)aj.genre=cf end,4)elseif bM=='Sort'then b4(b6,'Sort options',{
+'Most plays','Name A-Z','Favorites first'},aj.sort,function(cf)aj.sort=cf end,4)
+end local cf=bZ(b6,'Game profiles',0,5)cf.AutomaticSize=Enum.AutomaticSize.Y b0(
+cf,b7,b8,false)cd:GetPropertyChangedSignal('Text'):Connect(function()aj.query=cd
+.Text b0(cf,b7,b8,false)end)local cg=bZ(b6,'Catalog metadata',30,6)aQ(aO(cg,ah.
+metadataStatus,11,nil,ai.muted),0,0,b7,24)ah.universalSection(b6,b7,8)end local 
+function b6(b7,b8,b9,ca,cb,cc)local cd=bZ(b7,ca,76,b9)cd.BackgroundColor3=ai.
+surface cd.BackgroundTransparency=0 local ce=b7:GetAttribute('GroupedTools')if
+ce then cd.BackgroundTransparency=1 aQ(aN(cd,'Row divider',ai.border),0,75,b8,1)
+.BackgroundTransparency=0.45 else aL(cd,12,ai.border)end local cf=ce and 4 or 14
+local cg=aQ(aO(cd,ca,13,Enum.Font.GothamBold),cf,7,b8-cc-cf-20,25)local ch=aO(cd
+,cb,11,nil,ai.muted)ch.TextWrapped=true ch.TextTruncate=Enum.TextTruncate.None
+aQ(ch,cf,34,b8-cc-cf-20,32)return cd,cg,ch end function ah.groupControls(b7,b8)
+local b9=aL(bZ(b7,'Grouped game controls',0,2),16,ai.border)b9.BackgroundColor3=
+ai.surface b9.BackgroundTransparency=0 b9.AutomaticSize=Enum.AutomaticSize.Y b9:
+SetAttribute('GroupedTools',true)aW(b9,16)aV(b9,0)return b9,b8-32 end local 
+function b7(b8,b9)b1(b8,b9,'Appearance, startup, and script safety')local ca=b6(
+b8,b9,2,'Workspace appearance',
+'Preview four complete colorways in the Themes workspace.',110)aQ(aP(ca,
+'Open Themes settings','Themes',ah.openThemes),b9-122,9,110,40)local cb=b6(b8,b9
+,4,'Reopen to','Choose the page to show when you reopen the hub.',127)b3(cb,
+'Reopen',aj.reopen,b9-139,9,127)if bM=='Reopen'then b4(b8,'Reopen options',{
+'Last page','Game library','Overview'},aj.reopen,function(cc)aj.reopen=cc end,5)
+end b6(b8,b9,6,'Settings autosave',ao,0)b6(b8,b9,7,'Script sources',
 [[Built-in ZeroH tools and optional Infinite Yield from EdgeIY.]],0)end local 
-function b4(b5,b6)bY(b5,b6,'Movement controls apply only when you change them.')
-local b7={{name='Walk Speed',key='walkSpeed',values={'8','16','24','32'},
+function b8(b9,ca)b1(b9,ca,'Movement controls apply only when you change them.')
+local cb={{name='Walk Speed',key='walkSpeed',values={'8','16','24','32'},
 description='Apply a local walking speed preset.'},{name='Jump Power',key=
 'jumpPower',values={'25','50','75','100'},description=
-'Apply a local jump preset.'}}for b8,b9 in ipairs(b7)do local ca=b2(b5,b6,b8*2,
-b9.name,b9.description,100)b_(ca,b9.name,aj.universal[b9.key],b6-112,9,100)if bI
-==b9.name then b0(b5,b9.name..' options',b9.values,aj.universal[b9.key],function
-(cb)local cc,cd=pcall(ah.applyMovement,b9.key,tonumber(cb))if cc then aj.
-universal[b9.key]=cb else bq('Movement tools','Could not apply this value.',
-tostring(cd))end end,b8*2+1)end end for b8,b9 in ipairs({{key='infiniteJump',
+'Apply a local jump preset.'}}for cc,cd in ipairs(cb)do local ce=b6(b9,ca,cc*2,
+cd.name,cd.description,100)b3(ce,cd.name,aj.universal[cd.key],ca-112,9,100)if bM
+==cd.name then b4(b9,cd.name..' options',cd.values,aj.universal[cd.key],function
+(cf)local cg,ch=pcall(ah.applyMovement,cd.key,tonumber(cf))if cg then aj.
+universal[cd.key]=cf else bq('Movement tools','Could not apply this value.',
+tostring(ch))end end,cc*2+1)end end for cc,cd in ipairs({{key='infiniteJump',
 name='Infinite Jump',description='Allow another jump whenever jump is pressed.'}
 ,{key='antiIdle',name='Anti-idle',description=
 [[Prevent idle disconnects. Your choice is saved across Hub launches.]]}})do
-local ca=b2(b5,b6,10+b8,b9.name,b9.description,88)aQ(aP(ca,b9.name..' toggle',ah
-.utilities[b9.key]and'On'or'Off',function()if b9.key=='antiIdle'then ah.
-antiIdle(not ah.utilities.antiIdle)else ah.utilities[b9.key]=not ah.utilities[b9
-.key]end bH(false)end,ah.utilities[b9.key]),b6-100,9,88,44)end local b8=bV(b5,
-'Reset movement',44,15)aQ(aP(b8,'Reset movement defaults',
-'Reset movement defaults',function()local b9=ah.humanoid()local ca=b9 and ah.
-originalHumanoids and ah.originalHumanoids[b9]if b9 and ca then b9.WalkSpeed=ca.
-walk b9.JumpPower=ca.jump b9.JumpHeight=ca.height end ah.utilities.infiniteJump=
-false bH(false)end),0,0,b6,44)end function ah.sessionPage(b5,b6)bY(b5,b6,
-'Camera controls and actions for this session.')local b7=b2(b5,b6,2,'Camera FOV'
-,'Choose a camera field of view.',100)local b8=workspace.CurrentCamera local b9=
-b8 and tostring(math.floor(b8.FieldOfView+0.5))or'70'b_(b7,'Camera FOV',b9,b6-
-112,9,100)if bI=='Camera FOV'then b0(b5,'Camera FOV options',{'60','70','80',
-'90','100','110'},b9,function(ca)local cb=workspace.CurrentCamera if cb then if
-not ah.originalCamera then ah.originalCamera=cb ah.originalFov=cb.FieldOfView
-end cb.FieldOfView=tonumber(ca)end end,3)end local function ca(cb,cc,cd)local ce
-=bV(b5,cc,44,cb)aQ(aP(ce,cc,cc,cd),0,0,b6,44)end ca(4,'Current game link',
+local ce=b6(b9,ca,10+cc,cd.name,cd.description,88)aQ(aP(ce,cd.name..' toggle',ah
+.utilities[cd.key]and'On'or'Off',function()if cd.key=='antiIdle'then ah.
+antiIdle(not ah.utilities.antiIdle)else ah.utilities[cd.key]=not ah.utilities[cd
+.key]end bL(false)end,ah.utilities[cd.key]),ca-100,9,88,44)end local cc=bZ(b9,
+'Reset movement',44,15)aQ(aP(cc,'Reset movement defaults',
+'Reset movement defaults',function()local cd=ah.humanoid()local ce=cd and ah.
+originalHumanoids and ah.originalHumanoids[cd]if cd and ce then cd.WalkSpeed=ce.
+walk cd.JumpPower=ce.jump cd.JumpHeight=ce.height end ah.utilities.infiniteJump=
+false bL(false)end),0,0,ca,44)end function ah.sessionPage(b9,ca)b1(b9,ca,
+'Camera controls and actions for this session.')local cb=b6(b9,ca,2,'Camera FOV'
+,'Choose a camera field of view.',100)local cc=workspace.CurrentCamera local cd=
+cc and tostring(math.floor(cc.FieldOfView+0.5))or'70'b3(cb,'Camera FOV',cd,ca-
+112,9,100)if bM=='Camera FOV'then b4(b9,'Camera FOV options',{'60','70','80',
+'90','100','110'},cd,function(ce)local cf=workspace.CurrentCamera if cf then if
+not ah.originalCamera then ah.originalCamera=cf ah.originalFov=cf.FieldOfView
+end cf.FieldOfView=tonumber(ce)end end,3)end local function ce(cf,cg,ch)local ci
+=bZ(b9,cg,44,cf)aQ(aP(ci,cg,cg,ch),0,0,ca,44)end ce(4,'Current game link',
 function()bq('Current experience','Select and copy the Roblox game link.',nil,{
-link='https://www.roblox.com/games/'..tostring(game.PlaceId)})end)ca(5,
+link='https://www.roblox.com/games/'..tostring(game.PlaceId)})end)ce(5,
 'Rejoin experience',function()bq('Rejoin this experience?',
 'This will leave your current server.',nil,{cancelLabel='Cancel',action={label=
-'Rejoin',activate=function()g:Teleport(game.PlaceId,i)end}})end)ca(6,
+'Rejoin',activate=function()h:Teleport(game.PlaceId,j)end}})end)ce(6,
 'Respawn character',function()bq('Respawn your character?',
 'Your current character will reset.',nil,{cancelLabel='Cancel',action={label=
-'Respawn',activate=function()local cb=ah.humanoid()if cb then cb.Health=0 end
-bp()end}})end)ca(7,'Reset camera FOV',function()if ah.originalCamera and ah.
-originalCamera.Parent then ah.originalCamera.FieldOfView=ah.originalFov end bH(
-false)end)end bt=function(b5)if not a:Guard()then return end if not y or not y.
-active then y=B[10776692342](az)end if not a:IsAllowed()then y.cleanup()y=nil
-return end bp()aj.page='Snipe For Animals'bI=nil aY:SetAttribute(
-'AnimalSniperLoaded',true)bH(true)bE(true,true)return y end local function b5(b6
-,b7)bY(b6,b7,
-[[Native training, hunting and Frost event tools in one workspace.]])if not y or
-not y.active then ah.unloadedPage(b6,b7,'Snipe For Animals')return end local b8=
-ah.animalSection or'Hunting'local b9=bV(b6,'Animal session actions',40,2)local
-ca=aO(b9,y.status,12,nil,ai.muted)aQ(ca,0,0,b7-116,40)ah.animalSummary=ca aQ(aP(
-b9,'Unload Animal Sniper','Unload',function()aq()y.cleanup()y=nil aY:
-SetAttribute('AnimalSniperLoaded',false)bH(false)end),b7-100,2,100,36)local cb=
-bV(b6,'Animal categories',42,3)aQ(aN(cb,'Category divider',ai.border),0,40,b7,1)
-local cc={'Training','Hunting','Inventory','Session'}local cd=math.min(108,b7/#
-cc)for ce,cf in ipairs(cc)do local cg=aP(cb,'Animals '..cf,cf,function()ah.
-animalSection=cf bH(true)end,false,true)aQ(cg,(ce-1)*cd,0,cd-4,38)cg.TextColor3=
-b8==cf and ai.accent or ai.muted cg.TextSize=b7<360 and 10 or 12 if b8==cf then
-aQ(aN(cb,'Selected category',ai.accent),(ce-1)*cd,39,cd-12,2)end end local ce=b7
->=620 local cf=ce and b7-200 or b7 local cg=b6 local ch if ce then ch=bV(b6,
-'Animals workspace',320,4)ch.AutomaticSize=Enum.AutomaticSize.Y cg=ch end local
-ci,cj=ah.groupControls(cg,cf)ci.LayoutOrder=4 if ce then ci.Size=UDim2.
-fromOffset(cf,0)end local ck=0 local function cl(cm,cn,co)ck+=1 local cp=b2(ci,
-cj,ck,cn,co,68)aQ(aP(cp,cm..' toggle',az[cm]and'On'or'Off',function()az[cm]=not
-az[cm]bH(false)end,az[cm]),cj-72,8,68,42)end local function cm(cn,co,cp,cq,C)ck
-+=1 local D=b2(ci,cj,ck,co,cp,82)local E=aL(aJ('TextBox',D,{Name='Animal '..cn..
-' value',Text=tostring(az[cn]),ClearTextOnFocus=false,Font=Enum.Font.
-GothamMedium,TextSize=12,TextColor3=ai.ink,BackgroundColor3=ai.deep}),8,ai.
-border)aQ(E,cj-86,10,82,36)E.FocusLost:Connect(function()local F=tonumber(E.Text
-)if at(F)then az[cn]=math.clamp(F,cq,C)end E.Text=tostring(az[cn])end)end local 
-function cn(co,cp,cq,C)ck+=2 local D=b2(ci,cj,ck,cp,cq,124)b_(D,'Animal '..co,az
-[co],cj-124,8,124)if bI=='Animal '..co then b0(ci,'Animal '..co..' options',C,az
-[co],function(E)az[co]=E end,ck+1)end end if b8=='Training'then cl('autoTrain',
-'Auto train','Enter your own dummy station and resume after respawns.')cl(
-'autoBoost','Auto 2x click',
-'Use the live training bonus button when it is ready.')cm('trainSeconds',
-'Training phase','Seconds per training phase when auto sniping is also on.',5,
-300)elseif b8=='Hunting'then cl('autoSnipe','Auto snipe',
-[[Normal animal shots, with manual input and catch-scene pauses.]])cl(
+'Respawn',activate=function()local cf=ah.humanoid()if cf then cf.Health=0 end
+bp()end}})end)ce(7,'Reset camera FOV',function()if ah.originalCamera and ah.
+originalCamera.Parent then ah.originalCamera.FieldOfView=ah.originalFov end bL(
+false)end)end bt=function(b9)if not b:Guard()then return end if not z or not z.
+active then z=C[10776692342](az)end if not b:IsAllowed()then z.cleanup()z=nil
+return end bp()aj.page='Snipe For Animals'bM=nil aY:SetAttribute(
+'AnimalSniperLoaded',true)bL(true)bE(true,true)return z end local function b9(ca
+,cb)b1(ca,cb,
+[[Native training, hunting and Frost event tools in one workspace.]])if not z or
+not z.active then ah.unloadedPage(ca,cb,'Snipe For Animals')return end local cc=
+ah.animalSection or'Hunting'local cd=bZ(ca,'Animal session actions',40,2)local
+ce=aO(cd,z.status,12,nil,ai.muted)aQ(ce,0,0,cb-116,40)ah.animalSummary=ce aQ(aP(
+cd,'Unload Animal Sniper','Unload',function()aq()z.cleanup()z=nil aY:
+SetAttribute('AnimalSniperLoaded',false)bL(false)end),cb-100,2,100,36)local cf={
+'Training','Hunting','Inventory','Session'}local cg,ch,ci=a.categories(cb,#cf)
+local cj=bZ(ca,'Animal categories',ci,3)for ck,cl in ipairs(cf)do local cm=aP(cj
+,'Animals '..cl,cl,function()ah.animalSection=cl bL(true)end,false,true)local cn
+=((ck-1)%cg)*(ch+6)local co=math.floor((ck-1)/cg)*46 aQ(cm,cn,co,ch,44)cm.
+TextColor3=cc==cl and ai.accent or ai.muted cm.TextSize=cb<360 and 10 or 12 if
+cc==cl then aQ(aN(cj,'Selected category',ai.accent),cn,co+42,ch,2)end end local
+ck=cb>=620 local cl=ck and cb-200 or cb local cm=ca local cn if ck then cn=bZ(ca
+,'Animals workspace',320,4)cn.AutomaticSize=Enum.AutomaticSize.Y cm=cn end local
+co,cp=ah.groupControls(cm,cl)co.LayoutOrder=4 if ck then co.Size=UDim2.
+fromOffset(cl,0)end local cq=0 local function cr(D,E,F)cq+=1 local H=b6(co,cp,cq
+,E,F,68)aQ(aP(H,D..' toggle',az[D]and'On'or'Off',function()az[D]=not az[D]bL(
+false)end,az[D]),cp-72,8,68,42)end local function D(E,F,H,I,J)cq+=1 local K=b6(
+co,cp,cq,F,H,82)local L=aL(aJ('TextBox',K,{Name='Animal '..E..' value',Text=
+tostring(az[E]),ClearTextOnFocus=false,Font=Enum.Font.GothamMedium,TextSize=12,
+TextColor3=ai.ink,BackgroundColor3=ai.deep}),8,ai.border)aQ(L,cp-86,10,82,36)L.
+FocusLost:Connect(function()local M=tonumber(L.Text)if at(M)then az[E]=math.
+clamp(M,I,J)end L.Text=tostring(az[E])end)end local function E(F,H,I,J)cq+=2
+local K=b6(co,cp,cq,H,I,124)b3(K,'Animal '..F,az[F],cp-124,8,124)if bM==
+'Animal '..F then b4(co,'Animal '..F..' options',J,az[F],function(L)az[F]=L end,
+cq+1)end end if cc=='Training'then cr('autoTrain','Auto train',
+'Enter your own dummy station and resume after respawns.')cr('autoBoost',
+'Auto 2x click','Use the live training bonus button when it is ready.')D(
+'trainSeconds','Training phase',
+'Seconds per training phase when auto sniping is also on.',5,300)elseif cc==
+'Hunting'then cr('autoSnipe','Auto snipe',
+[[Normal animal shots, with manual input and catch-scene pauses.]])cr(
 'autoIceMoths','Fast ice moths',
-[[Prioritize reachable Frost moths; resume your normal activity afterward.]])cl(
+[[Prioritize reachable Frost moths; resume your normal activity afterward.]])cr(
 'fastCatches','Fast catch scenes',
-'Use available native skip and continue actions.')cn('priority',
-'Target priority','Choose how normal animal targets are ranked.',{'Income',
-'Rarest','Uncaught species'})local co={'Best reachable'}local cp=workspace:
-FindFirstChild('Stages')if cp then local cq=cp:GetChildren()table.sort(cq,
-function(C,D)return(C:GetAttribute('StageIndex')or 0)<(D:GetAttribute(
-'StageIndex')or 0)end)for C,D in ipairs(cq)do local E=D:GetAttribute('StageName'
-)if type(E)=='string'then table.insert(co,E)end end end cn('zone','Target zone',
-'Zones wait until your range can reach them.',co)cm('snipeSeconds',
-'Hunting phase','Seconds per hunting phase when auto training is also on.',5,300
-)cm('shotInterval','Shot interval',
-'Normal animal cadence. Frost uses its native cooldown.',0.35,5)cm(
+'Use available native skip and continue actions.')E('priority','Target priority'
+,'Choose how normal animal targets are ranked.',{'Income','Rarest',
+'Uncaught species'})local F={'Best reachable'}local H=workspace:FindFirstChild(
+'Stages')if H then local I=H:GetChildren()table.sort(I,function(J,K)return(J:
+GetAttribute('StageIndex')or 0)<(K:GetAttribute('StageIndex')or 0)end)for J,K in
+ipairs(I)do local L=K:GetAttribute('StageName')if type(L)=='string'then table.
+insert(F,L)end end end E('zone','Target zone',
+'Zones wait until your range can reach them.',F)D('snipeSeconds','Hunting phase'
+,'Seconds per hunting phase when auto training is also on.',5,300)D(
+'shotInterval','Shot interval',
+'Normal animal cadence. Frost uses its native cooldown.',0.35,5)D(
 'minimumIncome','Minimum income','Ignore normal animals below this base income.'
-,0,1e30)elseif b8=='Inventory'then cl('autoEquip','Auto equip pets',
-"Use the game's Equip Best action after a catch.")cl('autoSell',
+,0,1e30)elseif cc=='Inventory'then cr('autoEquip','Auto equip pets',
+"Use the game's Equip Best action after a catch.")cr('autoSell',
 'Sell unequipped',
-[[Sell unprotected pets outside the server's Equip Best selection.]])cl(
-'autoEquipGun','Auto equip gun','Equip your strongest owned cash-shop gun.')cl(
+[[Sell unprotected pets outside the server's Equip Best selection.]])cr(
+'autoEquipGun','Auto equip gun','Equip your strongest owned cash-shop gun.')cr(
 'autoBuyDummy','Upgrade dummy','Buy the next affordable cash training upgrade.')
-cl('autoBuyGun','Upgrade gun','Buy the best affordable cash-shop gun.')cl(
-'autoBuySlots','Upgrade slots','Increase animal capacity with cash.')cn(
+cr('autoBuyGun','Upgrade gun','Buy the best affordable cash-shop gun.')cr(
+'autoBuySlots','Upgrade slots','Increase animal capacity with cash.')E(
 'upgradeOrder','Upgrade priority',
 'Purchases wait for confirmation before continuing.',{'Dummy first','Gun first',
-'Slots first'})cm('reserve','Cash reserve',
-'Keep this amount available before buying upgrades.',0,1e30)else cl('showHUD',
-'Automation HUD','Keep session activity visible while the Hub is hidden.')cl(
+'Slots first'})D('reserve','Cash reserve',
+'Keep this amount available before buying upgrades.',0,1e30)else cr('showHUD',
+'Automation HUD','Keep session activity visible while the Hub is hidden.')cr(
 'fpsBoost','FPS boost','Reduce effects and shadows; restore them when disabled.'
-)cl('disable3D','Disable 3D',
-'Keep the interface available while hiding the 3D scene.')cl('autoRewards',
-'Daily rewards','Claim completed bounty rewards and confirm the result.')cl(
+)cr('disable3D','Disable 3D',
+'Keep the interface available while hiding the 3D scene.')cr('autoRewards',
+'Daily rewards','Claim completed bounty rewards and confirm the result.')cr(
 'sessionStats','Session statistics',
-'Track confirmed catches, sales and point gains.')ck+=1 local co=b2(ci,cj,ck,
+'Track confirmed catches, sales and point gains.')cq+=1 local F=b6(co,cp,cq,
 'Reset counters',
-[[Reset this session's display without changing your inventory.]],82)aQ(aP(co,
-'Reset animal session statistics','Reset',function()y.resetStats()end),cj-86,10,
-82,36)end local co local cp=ce and 184 or b7 if ce then co=aN(ch,
-'Animal feedback',ai.deep)aQ(co,cf+16,0,184,332)else co=bV(b6,'Animal feedback',
-332,5)co.BackgroundColor3=ai.deep co.BackgroundTransparency=0 end aL(co,16,ai.
-border)aQ(aO(co,'LIVE FEEDBACK',10,Enum.Font.GothamBold,ai.accent),16,17,cp-32,
-18)aQ(aO(co,'Frost hunt',18,Enum.Font.GothamBold),16,43,cp-32,26)ah.
-animalFeedback={}local cq=aO(co,y.mothStatus,11,nil,ai.muted)aQ(cq,16,78,cp-32,
-42)cq.TextWrapped=true ah.animalFeedback.status=cq aQ(aN(co,'Inspector divider',
-ai.border),16,133,cp-32,1)for C,D in ipairs({{'mothShots','Shots'},{
-'mothCatches','Confirmed catches'},{'mothShards','Shards earned'}})do local E=
-147+(C-1)*32 aQ(aO(co,D[2],10,nil,ai.muted),16,E,cp-76,20)local F=aO(co,
-tostring(y[D[1] ]or 0),12,Enum.Font.GothamBold,ai.ink)aQ(F,cp-64,E,48,20)F.
-TextXAlignment=Enum.TextXAlignment.Right ah.animalFeedback[D[1] ]=F end local C=
-aO(co,
+[[Reset this session's display without changing your inventory.]],82)aQ(aP(F,
+'Reset animal session statistics','Reset',function()z.resetStats()end),cp-86,10,
+82,36)end local F local H=ck and 184 or cb if ck then F=aN(cn,'Animal feedback',
+ai.deep)aQ(F,cl+16,0,184,332)else F=bZ(ca,'Animal feedback',332,5)F.
+BackgroundColor3=ai.deep F.BackgroundTransparency=0 end aL(F,16,ai.border)aQ(aO(
+F,'LIVE FEEDBACK',10,Enum.Font.GothamBold,ai.accent),16,17,H-32,18)aQ(aO(F,
+'Frost hunt',18,Enum.Font.GothamBold),16,43,H-32,26)ah.animalFeedback={}local I=
+aO(F,z.mothStatus,11,nil,ai.muted)aQ(I,16,78,H-32,42)I.TextWrapped=true ah.
+animalFeedback.status=I aQ(aN(F,'Inspector divider',ai.border),16,133,H-32,1)for
+J,K in ipairs({{'mothShots','Shots'},{'mothCatches','Confirmed catches'},{
+'mothShards','Shards earned'}})do local L=147+(J-1)*32 aQ(aO(F,K[2],10,nil,ai.
+muted),16,L,H-76,20)local M=aO(F,tostring(z[K[1] ]or 0),12,Enum.Font.GothamBold,
+ai.ink)aQ(M,H-64,L,48,20)M.TextXAlignment=Enum.TextXAlignment.Right ah.
+animalFeedback[K[1] ]=M end local J=aO(F,
 [[Reachable moths take priority. Your regular activity resumes afterward.]],10,
-nil,ai.muted)C.TextWrapped=true C.TextYAlignment=Enum.TextYAlignment.Top aQ(C,16
-,253,cp-32,60)end bu=function(b6)if not a:Guard()then return end if not z or not
-z.active then z=B[10770730129](aA)end if not a:IsAllowed()then z.cleanup()z=nil
-return end bp()aj.page='Ragdoll Soccer'bI=nil aY:SetAttribute('SoccerLoaded',
-true)bH(true)bE(true,true)return z end local function b6(b7,b8)bY(b7,b8,
-'Camera-independent aiming with real flight prediction.')if not z or not z.
-active then ah.unloadedPage(b7,b8,'Ragdoll Soccer')return end local b9=z local
-ca=ah.soccerSection or'Shooting'if(aA.automatic or aA.legitMode)and ca==
-'Trajectory'then ca='Shooting'ah.soccerSection=ca end local cb=bV(b7,
-'Soccer categories',44,2)aQ(aN(cb,'Category divider',ai.border),0,42,b8,1)local
-cc=(aA.automatic or aA.legitMode)and{'Shooting','Aerial','Dribbling','Defense',
-'Keeper','Session'}or{'Shooting','Trajectory','Aerial','Dribbling','Defense',
-'Keeper','Session'}local cd=math.min(100,b8/#cc)for ce,cf in ipairs(cc)do local
-cg=aP(cb,'Soccer '..cf,cf,function()ah.soccerSection=cf bH(true)end,false,true)
-aQ(cg,(ce-1)*cd,0,cd-6,40)cg.TextColor3=ca==cf and ai.accent or ai.muted if ca==
-cf then aQ(aN(cb,'Selected category',ai.accent),(ce-1)*cd,41,cd-8,2)end end
-local ce=b8>=550 local cf=ce and 184 or b8 local cg=ce and b8-cf-16 or b8 local
-ch=bV(b7,'Soccer workspace',ca=='Shooting'and 520 or 450,3)local ci=aL(aN(ch,
-'Grouped game controls',ai.surface),16,ai.border)aQ(ci,0,0,cg,ca=='Shooting'and
-516 or 400)local cj=8 local function ck(cl,cm)local cn=aN(ci,cl)aQ(cn,16,cj,cg-
-32,82)cj+=82 aQ(aO(cn,cl,13,Enum.Font.GothamBold),0,7,cg-124,24)local co=aO(cn,
-cm,11,nil,ai.muted)aQ(co,0,34,cg-122,40)co.TextWrapped=true aQ(aN(cn,'Divider',
-ai.border),0,81,cg-32,1)return cn,co end local function cl(cm,cn,co)local cp=ck(
-cn,co)aQ(aP(cp,'Soccer '..cm,aA[cm]and'On'or'Off',function()if cm=='legitMode'
-then b9.setLegitMode(not aA.legitMode)else aA[cm]=not aA[cm]end if cm==
-'resumeOnTeleport'and A then A.sync()end bH(false)end,aA[cm]),cg-106,8,64,40)end
-local function cm(cn,co,cp,cq,C)local D=ck(co,cp)local E=aL(aJ('TextBox',D,{Name
-='Soccer '..cn,Text=tostring(aA[cn]),ClearTextOnFocus=false,BackgroundColor3=ai.
-deep,TextColor3=ai.accent,FontFace=Font.fromEnum(Enum.Font.GothamMedium),
-TextSize=12}),8,ai.border)aQ(E,cg-116,10,76,32)E.FocusLost:Connect(function()aA[
-cn]=math.clamp(tonumber(E.Text)or aA[cn],cq,C)E.Text=tostring(aA[cn])end)end
-local function cn(co,cp,cq)local C,D=ck(cp,cq)D.Size=UDim2.fromOffset(cg-124,40)
-C.Size=UDim2.new(1,-32,0,122)C:FindFirstChild('Divider').Position=UDim2.
-fromOffset(0,121)cj+=40 local E=aL(aJ('TextBox',C,{Name='Soccer '..co,Text='',
-ClearTextOnFocus=false,BackgroundColor3=ai.deep,TextColor3=ai.accent,Font=Enum.
-Font.GothamMedium,TextSize=13}),8,ai.border)aQ(E,cg-108,8,68,32)local F=aL(aN(C,
-co..' rail',ai.border),3)aQ(F,7,91,cg-54,4)local H=aL(aN(F,'Fill',ai.accent),3)
-local I=aL(aN(F,'Thumb',ai.ink),7)I.Size=UDim2.fromOffset(14,14)I.AnchorPoint=
-Vector2.new(0.5,0.5)local J=aJ('TextButton',F,{Name=co..' slider',Text='',
-BackgroundTransparency=1,Size=UDim2.new(1,20,0,24),Position=UDim2.fromOffset(-10
-,-10)})local function K(L)if not at(L)then L=aA[co]end L=math.clamp(math.floor(L
-+0.5),0,70)aA[co]=L local M=L/70 H.Size=UDim2.fromScale(M,1)I.Position=UDim2.
-fromScale(M,0.5)E.Text=tostring(L)end K(aA[co])E.FocusLost:Connect(function()K(
-tonumber(E.Text))end)local L local function M(N)if F.AbsoluteSize.X>0 then K((N-
-F.AbsolutePosition.X)/F.AbsoluteSize.X*70)end end J.InputBegan:Connect(function(
-N)if N.UserInputType==Enum.UserInputType.MouseButton1 or N.UserInputType==Enum.
-UserInputType.Touch then L=N M(N.Position.X)end end)table.insert(x,c.
-InputChanged:Connect(function(N)if L and(N==L or L.UserInputType==Enum.
-UserInputType.MouseButton1 and N.UserInputType==Enum.UserInputType.MouseMovement
-)then M(N.Position.X)end end))table.insert(x,c.InputEnded:Connect(function(N)if
-N==L or L and L.UserInputType==Enum.UserInputType.MouseButton1 and N.
-UserInputType==Enum.UserInputType.MouseButton1 then L=nil end end))end if ca==
-'Shooting'then cl('silentGoal','Best scoring shot',
+nil,ai.muted)J.TextWrapped=true J.TextYAlignment=Enum.TextYAlignment.Top aQ(J,16
+,253,H-32,60)end bu=function(ca)if not b:Guard()then return end if not A or not
+A.active then A=C[10770730129](aA)end if not b:IsAllowed()then A.cleanup()A=nil
+return end bp()aj.page='Ragdoll Soccer'bM=nil aY:SetAttribute('SoccerLoaded',
+true)bL(true)bE(true,true)return A end local function ca(cb,cc)b1(cb,cc,
+'Camera-independent aiming with real flight prediction.')if not A or not A.
+active then ah.unloadedPage(cb,cc,'Ragdoll Soccer')return end local cd=A local
+ce=ah.soccerSection or'Shooting'if(aA.automatic or aA.legitMode)and ce==
+'Trajectory'then ce='Shooting'ah.soccerSection=ce end local cf=(aA.automatic or
+aA.legitMode)and{'Shooting','Aerial','Dribbling','Defense','Keeper','Session'}or
+{'Shooting','Trajectory','Aerial','Dribbling','Defense','Keeper','Session'}local
+cg,ch,ci=a.categories(cc,#cf)local cj=bZ(cb,'Soccer categories',ci,2)for ck,cl
+in ipairs(cf)do local cm=aP(cj,'Soccer '..cl,cl,function()ah.soccerSection=cl
+bL(true)end,false,true)local cn=((ck-1)%cg)*(ch+6)local co=math.floor((ck-1)/cg)
+*46 aQ(cm,cn,co,ch,44)cm.TextColor3=ce==cl and ai.accent or ai.muted if ce==cl
+then aQ(aN(cm,'Selected category',ai.accent),0,42,ch,2)end end local ck=cc>=550
+local cl=ck and 184 or cc local cm=ck and cc-cl-16 or cc local cn=bZ(cb,
+'Soccer workspace',ce=='Shooting'and 520 or 450,3)local co=aL(aN(cn,
+'Grouped game controls',ai.surface),16,ai.border)aQ(co,0,0,cm,ce=='Shooting'and
+516 or 400)local cp=8 local function cq(cr,D)local E=aN(co,cr)aQ(E,16,cp,cm-32,
+82)cp+=82 aQ(aO(E,cr,13,Enum.Font.GothamBold),0,7,cm-124,24)local F=aO(E,D,11,
+nil,ai.muted)aQ(F,0,34,cm-122,40)F.TextWrapped=true aQ(aN(E,'Divider',ai.border)
+,0,81,cm-32,1)return E,F end local function cr(D,E,F)local H=cq(E,F)aQ(aP(H,
+'Soccer '..D,aA[D]and'On'or'Off',function()if D=='legitMode'then cd.
+setLegitMode(not aA.legitMode)else aA[D]=not aA[D]end if D=='resumeOnTeleport'
+and B then B.sync()end bL(false)end,aA[D]),cm-106,8,64,40)end local function D(E
+,F,H,I,J)local K=cq(F,H)local L=aL(aJ('TextBox',K,{Name='Soccer '..E,Text=
+tostring(aA[E]),ClearTextOnFocus=false,BackgroundColor3=ai.deep,TextColor3=ai.
+accent,FontFace=Font.fromEnum(Enum.Font.GothamMedium),TextSize=12}),8,ai.border)
+aQ(L,cm-116,10,76,32)L.FocusLost:Connect(function()aA[E]=math.clamp(tonumber(L.
+Text)or aA[E],I,J)L.Text=tostring(aA[E])end)end local function E(F,H,I)local J,K
+=cq(H,I)K.Size=UDim2.fromOffset(cm-124,40)J.Size=UDim2.new(1,-32,0,122)J:
+FindFirstChild('Divider').Position=UDim2.fromOffset(0,121)cp+=40 local L=aL(aJ(
+'TextBox',J,{Name='Soccer '..F,Text='',ClearTextOnFocus=false,BackgroundColor3=
+ai.deep,TextColor3=ai.accent,Font=Enum.Font.GothamMedium,TextSize=13}),8,ai.
+border)aQ(L,cm-108,8,68,32)local M=aL(aN(J,F..' rail',ai.border),3)aQ(M,7,91,cm-
+54,4)local N=aL(aN(M,'Fill',ai.accent),3)local O=aL(aN(M,'Thumb',ai.ink),7)O.
+Size=UDim2.fromOffset(14,14)O.AnchorPoint=Vector2.new(0.5,0.5)local P=aJ(
+'TextButton',M,{Name=F..' slider',Text='',BackgroundTransparency=1,Size=UDim2.
+new(1,20,0,24),Position=UDim2.fromOffset(-10,-10)})local function Q(R)if not at(
+R)then R=aA[F]end R=math.clamp(math.floor(R+0.5),0,70)aA[F]=R local S=R/70 N.
+Size=UDim2.fromScale(S,1)O.Position=UDim2.fromScale(S,0.5)L.Text=tostring(R)end
+Q(aA[F])L.FocusLost:Connect(function()Q(tonumber(L.Text))end)local R local 
+function S(T)if M.AbsoluteSize.X>0 then Q((T-M.AbsolutePosition.X)/M.
+AbsoluteSize.X*70)end end P.InputBegan:Connect(function(T)if T.UserInputType==
+Enum.UserInputType.MouseButton1 or T.UserInputType==Enum.UserInputType.Touch
+then R=T S(T.Position.X)end end)table.insert(y,d.InputChanged:Connect(function(T
+)if R and(T==R or R.UserInputType==Enum.UserInputType.MouseButton1 and T.
+UserInputType==Enum.UserInputType.MouseMovement)then S(T.Position.X)end end))
+table.insert(y,d.InputEnded:Connect(function(T)if T==R or R and R.UserInputType
+==Enum.UserInputType.MouseButton1 and T.UserInputType==Enum.UserInputType.
+MouseButton1 then R=nil end end))end if ce=='Shooting'then cr('silentGoal',
+'Best scoring shot',
 'Q/E follows the game\u{2019}s curve inversion setting. No key: smart curve. Instant power inside your range.'
-)cl('legitMode','Legit mode',
+)cr('legitMode','Legit mode',
 [[Mouse-guided shot variety across your range. Favors curves and adapts the target height to keeper coverage.]]
-)if aA.legitMode then cn('legitCurveStrength','Preferred curve',
+)if aA.legitMode then E('legitCurveStrength','Preferred curve',
 [[Favor this bend strength; adapt the direction and reduce it when scoring needs it.]]
-)end cl('showTrajectory','Shot trajectory',
+)end cr('showTrajectory','Shot trajectory',
 [[Validated live trajectory. Release follows the displayed target and bend.]])
-cl('showRange','Show shooting range',
-[[A pitch marker shows where instant full power and silent aim are active.]])cm(
+cr('showRange','Show shooting range',
+[[A pitch marker shows where instant full power and silent aim are active.]])D(
 'shotRange','Shooting range',
-"Active distance from the opponent's goal, in studs.",20,300)cl('autoTricks',
+"Active distance from the opponent's goal, in studs.",20,300)cr('autoTricks',
 'Smart auto tricks',
 [[Attempt native bicycles, volleys and headers only with a safe contact and goal path.]]
-)if not aA.legitMode then local co=ck('Shot settings',aA.automatic and
+)if not aA.legitMode then local F=cq('Shot settings',aA.automatic and
 [[Automatic: prefer high curves; use quicker or safer alternatives when needed.]]
-or'Manual: tune height, curve and range in Trajectory.')aQ(aP(co,
+or'Manual: tune height, curve and range in Trajectory.')aQ(aP(F,
 'Soccer settings mode',aA.automatic and'Automatic'or'Manual',function()aA.
-automatic=not aA.automatic bH(false)end),cg-130,8,94,36)if not aA.automatic then
-cl('precision','Consistent contact','Reduce native spread on assisted shots.')
-cl('preferCurve','Prefer curved shots',
-'Use a curve when its predicted path is comparably safe.')cl('avoidKeeper',
+automatic=not aA.automatic bL(false)end),cm-130,8,94,36)if not aA.automatic then
+cr('precision','Consistent contact','Reduce native spread on assisted shots.')
+cr('preferCurve','Prefer curved shots',
+'Use a curve when its predicted path is comparably safe.')cr('avoidKeeper',
 'Keeper-aware targets','Compare reachable targets against opponents.')end end
-elseif ca=='Trajectory'then cl('autoCurve','Automatic curves',
-'Compare straight, left and right curve trajectories.')cm('curveStrength',
-'Maximum curve','Spin limit for candidate trajectories.',0,70)cm('targetHeight',
-'Target height','Percentage of goal height to aim at.',25,85)elseif ca=='Aerial'
-then cl('aerialCombos','Aerial combinations',
+elseif ce=='Trajectory'then cr('autoCurve','Automatic curves',
+'Compare straight, left and right curve trajectories.')D('curveStrength',
+'Maximum curve','Spin limit for candidate trajectories.',0,70)D('targetHeight',
+'Target height','Percentage of goal height to aim at.',25,85)elseif ce=='Aerial'
+then cr('aerialCombos','Aerial combinations',
 [[Set the ball up, then choose Header or Volley. Nothing finishes until you choose.]]
-)local co,cp=ck('Choose your setup',
+)local F,H=cq('Choose your setup',
 [[Use the existing self-lob or rainbow. Continue moving and positioning yourself normally.]]
-)cp.Size=UDim2.fromOffset(cg-48,40)for cq,C in ipairs({'Lob','Rainbow'})do aQ(
-aP(co,'Aerial setup '..C,C,function()if b9.trickExtras.manualAerial then b9.
-trickExtras.cancel('Setup changed')end aA.aerialSetup=C bH(false)end,aA.
-aerialSetup==C),(cq-1)*(cg-24)/2,80,(cg-40)/2,34)end co.Size=UDim2.new(1,-32,0,
-126)co:FindFirstChild('Divider').Position=UDim2.fromOffset(0,125)cj+=44 local cq
-,C=ck('Start / cancel setup',
+)H.Size=UDim2.fromOffset(cm-48,40)for I,J in ipairs({'Lob','Rainbow'})do aQ(aP(F
+,'Aerial setup '..J,J,function()if cd.trickExtras.manualAerial then cd.
+trickExtras.cancel('Setup changed')end aA.aerialSetup=J bL(false)end,aA.
+aerialSetup==J),(I-1)*(cm-24)/2,80,(cm-40)/2,44)end F.Size=UDim2.new(1,-32,0,126
+)F:FindFirstChild('Divider').Position=UDim2.fromOffset(0,125)cp+=44 local I,J=
+cq('Start / cancel setup',
 [[Press this bind once to set up the ball; press it again to cancel the pending aerial finish.]]
-)local D=aP(cq,'Soccer aerial start bind',aA.aerialStartKey,function()b9.
-captureKey('aerialStart')end)aQ(D,cg-116,8,76,36)ah.soccerSetupButtons={
-aerialStart={button=D,field='aerialStartKey'}}local E=aP(cq,
-'Start aerial combination','Start / cancel',function()b9.trickExtras.
-startAerial()end)aQ(E,0,80,150,34)cq.Size=UDim2.new(1,-32,0,126)cq:
-FindFirstChild('Divider').Position=UDim2.fromOffset(0,125)cj+=44 local F,H=ck(
+)local K=aP(I,'Soccer aerial start bind',aA.aerialStartKey,function()cd.
+captureKey('aerialStart')end)aQ(K,cm-116,8,76,36)ah.soccerSetupButtons={
+aerialStart={button=K,field='aerialStartKey'}}local L=aP(I,
+'Start aerial combination','Start / cancel',function()cd.trickExtras.
+startAerial()end)aQ(L,0,80,150,44)I.Size=UDim2.new(1,-32,0,126)I:FindFirstChild(
+'Divider').Position=UDim2.fromOffset(0,125)cp+=44 local M,N=cq(
 'Choose the airborne finish',
 [[Choose Header or Volley during the setup. Your separate bicycle shortcut stays available.]]
-)H.Size=UDim2.fromOffset(cg-48,40)for I,J in ipairs({{'Header','aerialHeader',
-'aerialHeaderKey'},{'Volley','aerialVolley','aerialVolleyKey'}})do local K=(I-1)
-*(cg-24)/2 aQ(aP(F,'Aerial finish '..J[1],J[1],function()b9.trickExtras.
-chooseAerial(J[1])end),K,80,(cg-40)/2,34)local L=aP(F,'Soccer aerial bind '..J[2
-],aA[J[3] ],function()b9.captureKey(J[2])end,false,true)aQ(L,K,119,(cg-40)/2,28)
-ah.soccerSetupButtons[J[2] ]={button=L,field=J[3]}end F.Size=UDim2.new(1,-32,0,
-158)F:FindFirstChild('Divider').Position=UDim2.fromOffset(0,157)cj+=76 local I,J
-=ck('Shape the finish',
+)N.Size=UDim2.fromOffset(cm-48,40)for O,P in ipairs({{'Header','aerialHeader',
+'aerialHeaderKey'},{'Volley','aerialVolley','aerialVolleyKey'}})do local Q=(O-1)
+*(cm-24)/2 aQ(aP(M,'Aerial finish '..P[1],P[1],function()cd.trickExtras.
+chooseAerial(P[1])end),Q,80,(cm-40)/2,44)local R=aP(M,'Soccer aerial bind '..P[2
+],aA[P[3] ],function()cd.captureKey(P[2])end,false,true)aQ(R,Q,119,(cm-40)/2,28)
+ah.soccerSetupButtons[P[2] ]={button=R,field=P[3]}end M.Size=UDim2.new(1,-32,0,
+158)M:FindFirstChild('Divider').Position=UDim2.fromOffset(0,157)cp+=76 local O,P
+=cq('Shape the finish',
 [[Left and Right bend relative to the outgoing shot. The preset locks when you choose the finish.]]
-)J.Size=UDim2.fromOffset(cg-48,40)for K,L in ipairs({'Auto','Left','Right',
-'Straight'})do aQ(aP(I,'Aerial curve '..L,L,function()aA.aerialCurveMode=L bH(
-false)end,aA.aerialCurveMode==L),(K-1)*(cg-24)/4,80,(cg-56)/4,34)end I.Size=
-UDim2.new(1,-32,0,126)I:FindFirstChild('Divider').Position=UDim2.fromOffset(0,
-125)cj+=44 cn('aerialCurveStrength','Curve strength',
-[[Auto uses this as its limit. Left and Right use the selected strength.]])ck(
+)P.Size=UDim2.fromOffset(cm-48,40)for Q,R in ipairs({'Auto','Left','Right',
+'Straight'})do aQ(aP(O,'Aerial curve '..R,R,function()aA.aerialCurveMode=R bL(
+false)end,aA.aerialCurveMode==R),(Q-1)*(cm-24)/4,80,(cm-56)/4,34)end O.Size=
+UDim2.new(1,-32,0,126)O:FindFirstChild('Divider').Position=UDim2.fromOffset(0,
+125)cp+=44 E('aerialCurveStrength','Curve strength',
+[[Auto uses this as its limit. Left and Right use the selected strength.]])cq(
 'One chosen contact',
 [[Keeps your chosen finish and curve. If no matching goal path exists, it waits briefly and returns control.]]
-)elseif ca=='Dribbling'then cl('autoDribble','Smart auto dribble',
-[[Evade approaching tackles into a clear lane. Let each move finish.]])cl(
+)elseif ce=='Dribbling'then cr('autoDribble','Smart auto dribble',
+[[Evade approaching tackles into a clear lane. Let each move finish.]])cr(
 'autoTricks','Smart auto tricks',
 [[Eligible bicycle first, then volley, then header. Also prioritizes airborne Shoot contacts.]]
-)cl('tapHoldLob','Tap / hold self-lob',
+)cr('tapHoldLob','Tap / hold self-lob',
 [[Tap your lob key for a quick pop; hold 0.28 seconds for the original high setup.]]
-)cl('airRecovery','Air-turn recovery',
-[[Replan airborne turns; header chains keep their heading height.]])cl(
+)cr('airRecovery','Air-turn recovery',
+[[Replan airborne turns; header chains keep their heading height.]])cr(
 'chainHeaders','Header-first kick-ups',
 [[Prefer soft headers while airborne; use a foot touch when the ball is too low.]]
-)ah.soccerSetupButtons={}for co,cp in ipairs({{'lob','selfLobKey',
-'Soft self-lob','High and slow, close enough to run underneath.'},{'rainbow',
-'rainbowKey','Rainbow flick','One native rainbow while moving with possession.'}
-,{'chain','chainSetupKey','Chain kick-ups',
+)ah.soccerSetupButtons={}for F,H in ipairs({{'lob','selfLobKey','Soft self-lob',
+'High and slow, close enough to run underneath.'},{'rainbow','rainbowKey',
+'Rainbow flick','One native rainbow while moving with possession.'},{'chain',
+'chainSetupKey','Chain kick-ups',
 [[Press the bind again to stop midair. R cancels setups. Stops after the ball stays lost.]]
 },{'flick','flickKey','Directional flick',
 [[Hold A/D for a cut, S for a cutback, or W for a knock-on; then press this bind.]]
@@ -3704,463 +3770,462 @@ UDim2.new(1,-32,0,126)I:FindFirstChild('Divider').Position=UDim2.fromOffset(0,
 [[One native rainbow, then the selected reachable finish. Press again to stop.]]
 },{'finish','finishKey','Cycle finish choice',
 [[Cycle Auto, Bicycle, Volley and Header for combos and auto tricks.]]}})do
-local cq=ck(cp[3],cp[4])local C=aP(cq,'Soccer setup bind '..cp[1],aA[cp[2] ],
-function()b9.captureKey(cp[1])end)aQ(C,cg-116,8,76,36)ah.soccerSetupButtons[cp[1
-] ]={button=C,field=cp[2]}end local co=ck('Silent self-bicycle',
+local I=cq(H[3],H[4])local J=aP(I,'Soccer setup bind '..H[1],aA[H[2] ],function(
+)cd.captureKey(H[1])end)aQ(J,cm-116,8,76,36)ah.soccerSetupButtons[H[1] ]={button
+=J,field=H[2]}end local F=cq('Silent self-bicycle',
 [[Quick loft into a rising bicycle; repeat binds keep it active. Use Stop here to cancel.]]
-)local cp=aP(co,'Soccer setup bind bicycle',aA.bicycleKey,function()b9.
-captureKey('bicycle')end)aQ(cp,cg-116,6,76,32)ah.soccerSetupButtons.bicycle={
-button=cp,field='bicycleKey'}ah.soccerSetupBicycle=aP(co,
-'Run soccer setup bicycle','Bicycle',function()b9.setup('bicycle')end)aQ(ah.
-soccerSetupBicycle,cg-116,44,76,28)local cq=ck('Finish choice',
+)local H=aP(F,'Soccer setup bind bicycle',aA.bicycleKey,function()cd.captureKey(
+'bicycle')end)aQ(H,cm-116,6,76,32)ah.soccerSetupButtons.bicycle={button=H,field=
+'bicycleKey'}ah.soccerSetupBicycle=aP(F,'Run soccer setup bicycle','Bicycle',
+function()cd.setup('bicycle')end)aQ(ah.soccerSetupBicycle,cm-116,44,76,44)F.Size
+=UDim2.new(1,-32,0,100)F:FindFirstChild('Divider').Position=UDim2.fromOffset(0,
+99)cp+=18 local I=cq('Finish choice',
 [[Auto prioritizes bicycle, volley, then header. Your B setup stays dedicated to bicycle.]]
-)ah.soccerFinishChoice=aP(cq,'Soccer finish choice',aA.finishChoice,function()b9
-.cycleFinish()bH(false)end)aQ(ah.soccerFinishChoice,cg-116,8,76,36)local C=ck(
+)ah.soccerFinishChoice=aP(I,'Soccer finish choice',aA.finishChoice,function()cd.
+cycleFinish()bL(false)end)aQ(ah.soccerFinishChoice,cm-116,8,76,36)local J=cq(
 'Chain style',
-[[Mixed uses a rainbow in possession and light taps for a loose ball.]])aQ(aP(C,
-'Soccer chain style',aA.chainSetupStyle,function()local D={'Mixed','Lob',
-'Rainbow'}aA.chainSetupStyle=D[(table.find(D,aA.chainSetupStyle)or 1)%#D+1]bH(
-false)end),cg-116,8,76,36)local D=ck('Prepare the ball',
-'Use a key above or start one setup here.')for E,F in ipairs({{'lob','Lob'},{
-'rainbow','Rainbow'},{'chain','Chain'}})do local H=aP(D,'Run soccer setup '..F[1
-],F[2],function()b9.setup(F[1])end)aQ(H,8+(E-1)*(cg-48)/3,78,(cg-64)/3,32)if F[1
-]=='chain'then ah.soccerSetupChain=H end end D.Size=UDim2.new(1,-32,0,120)local
-E=D:FindFirstChild('Divider')if E then E.Position=UDim2.fromOffset(0,119)end cj
-+=38 ck('Native skill combinations',
-[[Z/C: side chop. X: cutback; sprinting X: knock-on. XX: rainbow.]])elseif ca==
-'Keeper'then cl('autoKeeper','Smart auto goalkeeper',
-[[Cover shooting angles and time native saves. Only active as goalkeeper.]])ck(
+[[Mixed uses a rainbow in possession and light taps for a loose ball.]])aQ(aP(J,
+'Soccer chain style',aA.chainSetupStyle,function()local K={'Mixed','Lob',
+'Rainbow'}aA.chainSetupStyle=K[(table.find(K,aA.chainSetupStyle)or 1)%#K+1]bL(
+false)end),cm-116,8,76,36)local K=cq('Prepare the ball',
+'Use a key above or start one setup here.')for L,M in ipairs({{'lob','Lob'},{
+'rainbow','Rainbow'},{'chain','Chain'}})do local N=aP(K,'Run soccer setup '..M[1
+],M[2],function()cd.setup(M[1])end)aQ(N,8+(L-1)*(cm-48)/3,78,(cm-64)/3,32)if M[1
+]=='chain'then ah.soccerSetupChain=N end end K.Size=UDim2.new(1,-32,0,120)local
+L=K:FindFirstChild('Divider')if L then L.Position=UDim2.fromOffset(0,119)end cp
++=38 cq('Native skill combinations',
+[[Z/C: side chop. X: cutback; sprinting X: knock-on. XX: rainbow.]])elseif ce==
+'Keeper'then cr('autoKeeper','Smart auto goalkeeper',
+[[Cover shooting angles and time native saves. Only active as goalkeeper.]])cq(
 'Manual control',
-[[Movement input takes over positioning. Automatic saves stay ready.]])elseif ca
-=='Defense'then cl('autoPoke','Smart auto poke',
-[[Challenge reachable opponent possession. Prefer a poke to a risky slide.]])cl(
+[[Movement input takes over positioning. Automatic saves stay ready.]])elseif ce
+=='Defense'then cr('autoPoke','Smart auto poke',
+[[Challenge reachable opponent possession. Prefer a poke to a risky slide.]])cr(
 'autoSlide','Smart slide tackle',
 [[Intercept aligned runs with a clear lane. Avoid tackles from behind.]])else
-cl('resumeOnTeleport','Resume after teleport',
+cr('resumeOnTeleport','Resume after teleport',
 [[Keep the Hub and Soccer tools through lobby and ranked-server changes.]])local
-co,cp=ck('Teleport resume',A and A.status or'Preparing resume')local cq=ck(
+F,H=cq('Teleport resume',B and B.status or'Preparing resume')local I=cq(
 'Release character controls',
-[[Stop current setups and keeper positioning. Shooting stays enabled.]])aQ(aP(cq
-,'Soccer release controls','Release',function()b9.releaseControls(
-'Character assists released',true)bH(false)end),cg-116,8,76,36)cl('cycleEnabled'
+[[Stop current setups and keeper positioning. Shooting stays enabled.]])aQ(aP(I,
+'Soccer release controls','Release',function()cd.releaseControls(
+'Character assists released',true)bL(false)end),cm-116,8,76,36)cr('cycleEnabled'
 ,'Lobby shortcuts','Rejoin the same team as an outfield player or goalkeeper.')
-local C=ck('Rejoin as normal player',
+local J=cq('Rejoin as normal player',
 'Same team, outfield role. Click to bind; Escape cancels.')ah.soccerBindButton=
-aP(C,'Soccer lobby bind',aA.cycleKey,function()b9.captureKey()end)aQ(ah.
-soccerBindButton,cg-116,8,76,36)local D=ck('Rejoin as goalkeeper',
+aP(J,'Soccer lobby bind',aA.cycleKey,function()cd.captureKey()end)aQ(ah.
+soccerBindButton,cm-116,8,76,36)local K=cq('Rejoin as goalkeeper',
 'Keep the same team and request its goalkeeper slot.')ah.soccerGoalieBindButton=
-aP(D,'Soccer goalie bind',aA.goalieCycleKey,function()b9.captureKey('goalie')end
-)aQ(ah.soccerGoalieBindButton,cg-116,8,76,36)local E=ck('Goalkeeper rejoin',
-'The server must have a goalkeeper slot available.')aQ(aP(E,'Run goalie cycle',
-'Run',function()b9.cycleLobby(true)end),cg-116,8,76,36)local F,H=ck(
-'Lobby cycle',b9.cycleStatus)ah.soccerCycleStatus=H aQ(aP(F,'Run lobby cycle',
-'Run',function()b9.cycleLobby()end),cg-116,8,76,36)end ci.Size=UDim2.fromOffset(
-cg,cj+8)local co=aL(aN(ch,'Shot inspector',ai.deep),16,ai.border)aQ(co,ce and cg
-+16 or 0,ce and 0 or ci.Size.Y.Offset+16,cf,340)local cp=ca=='Defense'or ca==
-'Keeper'or ca=='Dribbling'or ca=='Aerial'aQ(aO(co,cp and'Live feedback'or
-'Shot feedback',13,Enum.Font.GothamBold),16,18,cf-32,24)aQ(aO(co,cp and
-'LIVE DECISIONS'or'PREDICTED FLIGHT',9,Enum.Font.GothamBold,ai.accent),16,46,cf-
-32,18)local cq=ca=='Aerial'and b9.trickExtras.aerialFeedback()or ca=='Defense'
-and b9.defenseFeedback()or ca=='Dribbling'and b9.selfSetup.feedback()or ca==
-'Keeper'and b9.autoplay.feedback(ca)or b9.feedback()ah.soccerFeedback=aQ(aO(co,
-cq,11,nil,ai.muted),16,84,cf-32,220)ah.soccerFeedback.TextWrapped=true ah.
-soccerFeedback.TextYAlignment=Enum.TextYAlignment.Top ch.Size=UDim2.new(1,0,0,ce
-and math.max(ci.Size.Y.Offset,340)or ci.Size.Y.Offset+356)local C=bV(b7,
-'Soccer actions',40,4)aQ(aP(C,'Unload Ragdoll Soccer','Unload',function()aq()b9.
-cleanup()z=nil aY:SetAttribute('SoccerLoaded',false)bH(false)end),0,0,110,36)end
-bv=function(b7)if not a:Guard()then return end assert(game.PlaceId==
-134954408729617,'Join Basketball Duels to use these controls.')if not v or not v
-.active then v=B[10773229738]()for b8,b9 in pairs(aH)do v[b8]=b9 end end bp()aj.
-page='Basketball Duels'if not a:IsAllowed()then v.cleanup()v=nil return end bI=
-nil aY:SetAttribute('BasketballLoaded',true)bG.Text='Open Basketball Duels'bG.
-Size=UDim2.fromOffset(190,44)bH(true)bE(true,true)return v end local function b7
-(b8,b9)bY(b8,b9,'Basketball Duels / Connected to your ZeroH workspace')if not v
-or not v.active then ah.unloadedPage(b8,b9,'Basketball Duels')return end local
-ca=v local cb=3 local cc=bV(b8,'Basketball categories',44,2)aQ(aN(cc,
-'Category divider',ai.border),0,42,b9,1)for cd,ce in ipairs({'Shooting',
-'Handling','Defense','Session'})do local cf=ah.section==ce local cg=aP(cc,
-'Basketball '..ce,ce,function()ah.section=ce bH(true)end,false,true)aQ(cg,(cd-1)
-*86,0,82,40)cg.TextColor3=cf and ai.accent or ai.muted cg.TextSize=12 if cf then
-aQ(aN(cc,'Active category underline',ai.accent),(cd-1)*86,41,80,2)end end local
-cd=b9>=550 and ca.showHUD local ce=cd and 184 or b9 local cf=cd and b9-ce-16 or
-b9 local cg=bV(b8,'Basketball workspace',430,3)local ch=aL(aN(cg,
-'Grouped game controls',ai.surface),16,ai.border)ch.Size=UDim2.fromOffset(cf,0)
-ch.AutomaticSize=Enum.AutomaticSize.Y aW(ch,18)aV(ch,0)local ci=0 local function 
-cj(ck,cl,cm)ci+=1 local cn=cf-36 local co=bV(ch,ck,78,ci)local cp=aO(co,ck,13,
-Enum.Font.GothamBold,ai.ink)aQ(cp,0,10,cn-cm-8,24)local cq=aO(co,cl,11,nil,ai.
-muted)aQ(cq,0,37,cn-8,28)cq.TextWrapped=true aQ(aN(co,'Control divider',ai.
-border),0,76,cn,1)return co,cn end local function ck()end local function cl(cm,
-cn,co)local cp,cq=cj(cn,co,88)local C=cq local D=ca[cm]local E=aP(cp,cn..
-' toggle','',function()ca[cm]=not ca[cm]bH(false)end,false,true)aQ(E,C-64,6,44,
-44)E:SetAttribute('ToggleState',D)local F=aL(aN(E,'Switch track',D and ai.accent
-or ai.border),12)aQ(F,3,10,38,24)local H=aL(aN(F,'Thumb',D and ai.deep or ai.ink
-),9)aQ(H,D and 19 or 3,3,18,18)end local function cm(cn,co,cp,cq,C,D,E)local F,H
-=cj(co,cp,90)local I=H F.Size=UDim2.fromOffset(I,110)F:FindFirstChild(
-'Control divider').Position=UDim2.fromOffset(0,108)local J=aL(aJ('TextBox',F,{
-Name=cn..' value',Text='',ClearTextOnFocus=false,BackgroundColor3=ai.deep,
-TextColor3=ai.accent,Font=Enum.Font.GothamMedium,TextSize=13}),9,ai.border)aQ(J,
-I-68,8,68,30)local K=aL(aN(F,cn..' rail',ai.border),3)aQ(K,0,83,I,4)local L=aL(
-aN(K,'Fill',ai.accent),3)local M=aL(aN(K,'Thumb',ai.ink),7)M.Size=UDim2.
-fromOffset(14,14)M.AnchorPoint=Vector2.new(0.5,0.5)local N=aJ('TextButton',K,{
-Name=cn..' slider',Text='',BackgroundTransparency=1,Size=UDim2.new(1,20,0,24),
-Position=UDim2.fromOffset(-10,-10)})local function O(P)P=math.clamp(math.floor((
-P-cq)/D+0.5)*D+cq,cq,C)ca[cn]=P if cn=='percentage'then ca.usePercentage=P<100
-end local Q=(P-cq)/(C-cq)L.Size=UDim2.fromScale(Q,1)M.Position=UDim2.fromScale(Q
-,0.5)J.Text=(D<1 and string.format('%.2f',P)or tostring(P))..E end O(ca[cn])J.
-FocusLost:Connect(function()O(tonumber((J.Text:gsub('[^%d%.%-]','')))or ca[cn])
-end)local P local function Q(R)if K.AbsoluteSize.X>0 then O(cq+(R-K.
-AbsolutePosition.X)/K.AbsoluteSize.X*(C-cq))end end N.InputBegan:Connect(
-function(R)if R.UserInputType==Enum.UserInputType.MouseButton1 or R.
-UserInputType==Enum.UserInputType.Touch then P=R Q(R.Position.X)end end)table.
-insert(x,c.InputChanged:Connect(function(R)if P and(R==P or R.UserInputType==
-Enum.UserInputType.MouseMovement)then Q(R.Position.X)end end))table.insert(x,c.
-InputEnded:Connect(function(R)if R==P or R.UserInputType==Enum.UserInputType.
-MouseButton1 then P=nil end end))end if ah.section=='Shooting'then ck('SHOOTING'
-)cl('enabled','Auto Green','Hold shoot; release at the green target.')cm(
-'percentage','Green Chance','Chance of assisting each shot.',0,100,1,'%')cl(
-'preserveFakes','Preserve Pump Fakes','Quick taps under 160 ms stay manual.')cm(
+aP(K,'Soccer goalie bind',aA.goalieCycleKey,function()cd.captureKey('goalie')end
+)aQ(ah.soccerGoalieBindButton,cm-116,8,76,36)local L=cq('Goalkeeper rejoin',
+'The server must have a goalkeeper slot available.')aQ(aP(L,'Run goalie cycle',
+'Run',function()cd.cycleLobby(true)end),cm-116,8,76,36)local M,N=cq(
+'Lobby cycle',cd.cycleStatus)ah.soccerCycleStatus=N aQ(aP(M,'Run lobby cycle',
+'Run',function()cd.cycleLobby()end),cm-116,8,76,36)end co.Size=UDim2.fromOffset(
+cm,cp+8)local F=aL(aN(cn,'Shot inspector',ai.deep),16,ai.border)aQ(F,ck and cm+
+16 or 0,ck and 0 or co.Size.Y.Offset+16,cl,340)local H=ce=='Defense'or ce==
+'Keeper'or ce=='Dribbling'or ce=='Aerial'aQ(aO(F,H and'Live feedback'or
+'Shot feedback',13,Enum.Font.GothamBold),16,18,cl-32,24)aQ(aO(F,H and
+'LIVE DECISIONS'or'PREDICTED FLIGHT',9,Enum.Font.GothamBold,ai.accent),16,46,cl-
+32,18)local I=ce=='Aerial'and cd.trickExtras.aerialFeedback()or ce=='Defense'and
+cd.defenseFeedback()or ce=='Dribbling'and cd.selfSetup.feedback()or ce=='Keeper'
+and cd.autoplay.feedback(ce)or cd.feedback()ah.soccerFeedback=aQ(aO(F,I,11,nil,
+ai.muted),16,84,cl-32,220)ah.soccerFeedback.TextWrapped=true ah.soccerFeedback.
+TextYAlignment=Enum.TextYAlignment.Top cn.Size=UDim2.new(1,0,0,ck and math.max(
+co.Size.Y.Offset,340)or co.Size.Y.Offset+356)local J=bZ(cb,'Soccer actions',40,4
+)aQ(aP(J,'Unload Ragdoll Soccer','Unload',function()aq()cd.cleanup()A=nil aY:
+SetAttribute('SoccerLoaded',false)bL(false)end),0,0,110,36)end bv=function(cb)if
+not b:Guard()then return end assert(game.PlaceId==134954408729617,
+'Join Basketball Duels to use these controls.')if not w or not w.active then w=C
+[10773229738]()for cc,cd in pairs(aH)do w[cc]=cd end end bp()aj.page=
+'Basketball Duels'if not b:IsAllowed()then w.cleanup()w=nil return end bM=nil aY
+:SetAttribute('BasketballLoaded',true)bG.Text='Open Basketball Duels'bG.Size=
+UDim2.fromOffset(190,44)bL(true)bE(true,true)return w end local function cb(cc,
+cd)b1(cc,cd,'Basketball Duels / Connected to your ZeroH workspace')if not w or
+not w.active then ah.unloadedPage(cc,cd,'Basketball Duels')return end local ce=w
+local cf=3 local cg,ch,ci=a.categories(cd,4)local cj=bZ(cc,
+'Basketball categories',ci,2)for ck,cl in ipairs({'Shooting','Handling',
+'Defense','Session'})do local cm=ah.section==cl local cn=aP(cj,'Basketball '..cl
+,cl,function()ah.section=cl bL(true)end,false,true)local co=((ck-1)%cg)*(ch+6)
+local cp=math.floor((ck-1)/cg)*46 aQ(cn,co,cp,ch,44)cn.TextColor3=cm and ai.
+accent or ai.muted cn.TextSize=12 if cm then aQ(aN(cj,
+'Active category underline',ai.accent),(ck-1)*86,41,80,2)end end local ck=cd>=
+550 and ce.showHUD local cl=ck and 184 or cd local cm=ck and cd-cl-16 or cd
+local cn=bZ(cc,'Basketball workspace',430,3)local co=aL(aN(cn,
+'Grouped game controls',ai.surface),16,ai.border)co.Size=UDim2.fromOffset(cm,0)
+co.AutomaticSize=Enum.AutomaticSize.Y aW(co,18)aV(co,0)local cp=0 local function 
+cq(cr,D,E)cp+=1 local F=cm-36 local H=bZ(co,cr,78,cp)local I=aO(H,cr,13,Enum.
+Font.GothamBold,ai.ink)aQ(I,0,10,F-E-8,24)local J=aO(H,D,11,nil,ai.muted)aQ(J,0,
+37,F-8,28)J.TextWrapped=true aQ(aN(H,'Control divider',ai.border),0,76,F,1)
+return H,F end local function cr()end local function D(E,F,H)local I,J=cq(F,H,88
+)local K=J local L=ce[E]local M=aP(I,F..' toggle','',function()ce[E]=not ce[E]
+bL(false)end,false,true)aQ(M,K-64,6,44,44)M:SetAttribute('ToggleState',L)local N
+=aL(aN(M,'Switch track',L and ai.accent or ai.border),12)aQ(N,3,10,38,24)local O
+=aL(aN(N,'Thumb',L and ai.deep or ai.ink),9)aQ(O,L and 19 or 3,3,18,18)end local 
+function E(F,H,I,J,K,L,M)local N,O=cq(H,I,90)local P=O N.Size=UDim2.fromOffset(P
+,110)N:FindFirstChild('Control divider').Position=UDim2.fromOffset(0,108)local Q
+=aL(aJ('TextBox',N,{Name=F..' value',Text='',ClearTextOnFocus=false,
+BackgroundColor3=ai.deep,TextColor3=ai.accent,Font=Enum.Font.GothamMedium,
+TextSize=13}),9,ai.border)aQ(Q,P-68,8,68,30)local R=aL(aN(N,F..' rail',ai.border
+),3)aQ(R,0,83,P,4)local S=aL(aN(R,'Fill',ai.accent),3)local T=aL(aN(R,'Thumb',ai
+.ink),7)T.Size=UDim2.fromOffset(14,14)T.AnchorPoint=Vector2.new(0.5,0.5)local U=
+aJ('TextButton',R,{Name=F..' slider',Text='',BackgroundTransparency=1,Size=UDim2
+.new(1,20,0,44),Position=UDim2.fromOffset(-10,-20)})local function V(W)W=math.
+clamp(math.floor((W-J)/L+0.5)*L+J,J,K)ce[F]=W if F=='percentage'then ce.
+usePercentage=W<100 end local X=(W-J)/(K-J)S.Size=UDim2.fromScale(X,1)T.Position
+=UDim2.fromScale(X,0.5)Q.Text=(L<1 and string.format('%.2f',W)or tostring(W))..M
+end V(ce[F])Q.FocusLost:Connect(function()V(tonumber((Q.Text:gsub('[^%d%.%-]',''
+)))or ce[F])end)local W local function X(Y)if R.AbsoluteSize.X>0 then V(J+(Y-R.
+AbsolutePosition.X)/R.AbsoluteSize.X*(K-J))end end U.InputBegan:Connect(function
+(Y)if Y.UserInputType==Enum.UserInputType.MouseButton1 or Y.UserInputType==Enum.
+UserInputType.Touch then W=Y X(Y.Position.X)end end)table.insert(y,d.
+InputChanged:Connect(function(Y)if W and(Y==W or Y.UserInputType==Enum.
+UserInputType.MouseMovement)then X(Y.Position.X)end end))table.insert(y,d.
+InputEnded:Connect(function(Y)if Y==W or Y.UserInputType==Enum.UserInputType.
+MouseButton1 then W=nil end end))end if ah.section=='Shooting'then cr('SHOOTING'
+)D('enabled','Auto Green','Hold shoot; release at the green target.')E(
+'percentage','Green Chance','Chance of assisting each shot.',0,100,1,'%')D(
+'preserveFakes','Preserve Pump Fakes','Quick taps under 160 ms stay manual.')E(
 'timingOffset','Release Adjustment','Negative values release earlier.',-100,100,
-5,' ms')end if ah.section=='Handling'then ck('BALL HANDLING')cl('autoDribble',
-'Auto Dribble','Repeat crossovers; pause for shots and manual actions.')cm(
+5,' ms')end if ah.section=='Handling'then cr('BALL HANDLING')D('autoDribble',
+'Auto Dribble','Repeat crossovers; pause for shots and manual actions.')E(
 'dribbleInterval','Dribble Interval','Time between automatic crossovers.',0.35,
-1.5,0.05,' s')end if ah.section=='Defense'then ck('DEFENSE')cl('autoBlock',
-'Auto Block','Block nearby shot gathers.')cl('autoSteal','Auto Steal',
-'Attempt steals near the opposing ball handler.')cm('defenseRange',
-'Defense Distance','Range for defensive assistance.',2,8,0.5,' ft')cm(
+1.5,0.05,' s')end if ah.section=='Defense'then cr('DEFENSE')D('autoBlock',
+'Auto Block','Block nearby shot gathers.')D('autoSteal','Auto Steal',
+'Attempt steals near the opposing ball handler.')E('defenseRange',
+'Defense Distance','Range for defensive assistance.',2,8,0.5,' ft')E(
 'stealInterval','Steal Interval','Minimum time between steal attempts.',0.75,2,
-0.05,' s')end if ah.section=='Session'then ck('SESSION')cl('jumpersOnly',
-'Jump Shots Only','Keep layups and dunks under manual control.')cl('showHUD',
-'Shot Feedback','Show timing, contest and recent releases here.')end if ca.
-showHUD then local cn=aL(aN(cg,'Shot feedback',ai.deep),16,ai.border)aQ(cn,cd
-and cf+16 or 0,cd and 0 or 440,ce,350)aQ(aO(cn,'Shot feedback',13,Enum.Font.
-GothamBold),16,18,ce-32,24)aQ(aO(cn,'LATEST SHOT',9,Enum.Font.GothamBold,ai.
-muted),16,44,ce-32,18)ah.shotGrade=aQ(aO(cn,ca.lastResult and tostring(ca.
-lastResult.grade)or'Waiting',26,Enum.Font.GothamBold,ai.accent),16,82,ce-32,40)
-for co=1,7 do local cp=aL(aN(cn,'Timing segment '..co,(co==4 or co==5)and ai.
-accent or ai.border),3)aQ(cp,16+(co-1)*((ce-32)/7),151,(ce-44)/7,(co==4 or co==5
-)and 20 or 12)end w=aQ(aO(cn,ca.feedback(),11,nil,ai.muted),16,190,ce-32,142)w.
-TextYAlignment=Enum.TextYAlignment.Top w.TextWrapped=true w.TextTruncate=Enum.
-TextTruncate.None end local function cn()if not cg.Parent then return end local
-co=ch.AbsoluteSize.Y cg.Size=UDim2.new(1,0,0,math.max(co,ca.showHUD and(cd and
-350 or co+366)or 0))local cp=cg:FindFirstChild('Shot feedback')if cp and not cd
-then cp.Position=UDim2.fromOffset(0,co+16)end end table.insert(x,ch:
-GetPropertyChangedSignal('AbsoluteSize'):Connect(cn))task.defer(cn)local co
-local cp=0 local function cq(C,D)if not co then cb+=1 co=bV(b8,
-'Basketball actions',40,cb)end local E={['Reset Session Stats']='Reset stats',[
-'Disable All Automation']='Disable all',['Unload Basketball Duels']='Unload'}
-local F=math.min(126,math.floor((b9-16)/3))aQ(aP(co,C,E[C]or C,D),cp*(F+8),0,F,
-36)cp+=1 end cq('Reset Session Stats',function()ca.resetStats()bH(false)end)cq(
-'Disable All Automation',function()ca.disableAll()bH(false)end)cq(
-'Unload Basketball Duels',function()aq()ca.cleanup()v=nil aY:SetAttribute(
-'BasketballLoaded',false)bG.Text='Open Zeroh Hub'bG.Size=UDim2.fromOffset(138,44
-)bH(false)end)end local b8=0 local b9=f.Heartbeat:Connect(function(b9)b8+=b9 if
-b8<0.2 then return end b8=0 if y and y.active then if ah.animalSummary and ah.
-animalSummary.Parent then ah.animalSummary.Text=y.status end if ah.
+0.05,' s')end if ah.section=='Session'then cr('SESSION')D('jumpersOnly',
+'Jump Shots Only','Keep layups and dunks under manual control.')D('showHUD',
+'Shot Feedback','Show timing, contest and recent releases here.')end if ce.
+showHUD then local F=aL(aN(cn,'Shot feedback',ai.deep),16,ai.border)aQ(F,ck and
+cm+16 or 0,ck and 0 or 440,cl,350)aQ(aO(F,'Shot feedback',13,Enum.Font.
+GothamBold),16,18,cl-32,24)aQ(aO(F,'LATEST SHOT',9,Enum.Font.GothamBold,ai.muted
+),16,44,cl-32,18)ah.shotGrade=aQ(aO(F,ce.lastResult and tostring(ce.lastResult.
+grade)or'Waiting',26,Enum.Font.GothamBold,ai.accent),16,82,cl-32,40)for H=1,7 do
+local I=aL(aN(F,'Timing segment '..H,(H==4 or H==5)and ai.accent or ai.border),3
+)aQ(I,16+(H-1)*((cl-32)/7),151,(cl-44)/7,(H==4 or H==5)and 20 or 12)end x=aQ(aO(
+F,ce.feedback(),11,nil,ai.muted),16,190,cl-32,142)x.TextYAlignment=Enum.
+TextYAlignment.Top x.TextWrapped=true x.TextTruncate=Enum.TextTruncate.None end
+local function F()if not cn.Parent then return end local H=co.AbsoluteSize.Y cn.
+Size=UDim2.new(1,0,0,math.max(H,ce.showHUD and(ck and 350 or H+366)or 0))local I
+=cn:FindFirstChild('Shot feedback')if I and not ck then I.Position=UDim2.
+fromOffset(0,H+16)end end table.insert(y,co:GetPropertyChangedSignal(
+'AbsoluteSize'):Connect(F))task.defer(F)local H local I=0 local function J(K,L)
+if not H then cf+=1 H=bZ(cc,'Basketball actions',40,cf)end local M={[
+'Reset Session Stats']='Reset stats',['Disable All Automation']='Disable all',[
+'Unload Basketball Duels']='Unload'}local N=math.min(126,math.floor((cd-16)/3))
+aQ(aP(H,K,M[K]or K,L),I*(N+8),0,N,36)I+=1 end J('Reset Session Stats',function()
+ce.resetStats()bL(false)end)J('Disable All Automation',function()ce.disableAll()
+bL(false)end)J('Unload Basketball Duels',function()aq()ce.cleanup()w=nil aY:
+SetAttribute('BasketballLoaded',false)bG.Text=''bG.Size=UDim2.fromOffset(56,56)
+bL(false)end)end local cc=0 local cd=g.Heartbeat:Connect(function(cd)cc+=cd if
+cc<0.2 then return end cc=0 if z and z.active then if ah.animalSummary and ah.
+animalSummary.Parent then ah.animalSummary.Text=z.status end if ah.
 animalFeedback and ah.animalFeedback.status.Parent then ah.animalFeedback.status
-.Text=y.mothStatus for ca,cb in ipairs({'mothShots','mothCatches','mothShards'})
-do ah.animalFeedback[cb].Text=tostring(y[cb]or 0)end end end if z and z.active
-then if ah.soccerFeedback and ah.soccerFeedback.Parent then local ca=ah.
-soccerSection ah.soccerFeedback.Text=ca=='Aerial'and z.trickExtras.
-aerialFeedback()or ca=='Defense'and z.defenseFeedback()or ca=='Dribbling'and z.
-selfSetup.feedback()or ca=='Keeper'and z.autoplay.feedback(ca)or z.feedback()end
+.Text=z.mothStatus for ce,cf in ipairs({'mothShots','mothCatches','mothShards'})
+do ah.animalFeedback[cf].Text=tostring(z[cf]or 0)end end end if A and A.active
+then if ah.soccerFeedback and ah.soccerFeedback.Parent then local ce=ah.
+soccerSection ah.soccerFeedback.Text=ce=='Aerial'and A.trickExtras.
+aerialFeedback()or ce=='Defense'and A.defenseFeedback()or ce=='Dribbling'and A.
+selfSetup.feedback()or ce=='Keeper'and A.autoplay.feedback(ce)or A.feedback()end
 if ah.soccerBindButton and ah.soccerBindButton.Parent then ah.soccerBindButton.
-Text=z.binding=='team'and'Press key...'or aA.cycleKey end if ah.
+Text=A.binding=='team'and'Press key...'or aA.cycleKey end if ah.
 soccerGoalieBindButton and ah.soccerGoalieBindButton.Parent then ah.
-soccerGoalieBindButton.Text=z.binding=='goalie'and'Press key...'or aA.
-goalieCycleKey end for ca,cb in pairs(ah.soccerSetupButtons or{})do if cb.button
-.Parent then cb.button.Text=z.binding==ca and'Press key...'or aA[cb.field]end
+soccerGoalieBindButton.Text=A.binding=='goalie'and'Press key...'or aA.
+goalieCycleKey end for ce,cf in pairs(ah.soccerSetupButtons or{})do if cf.button
+.Parent then cf.button.Text=A.binding==ce and'Press key...'or aA[cf.field]end
 end if ah.soccerSetupChain and ah.soccerSetupChain.Parent then ah.
-soccerSetupChain.Text=z.selfSetup.chain and'Stop'or'Chain'end if ah.
+soccerSetupChain.Text=A.selfSetup.chain and'Stop'or'Chain'end if ah.
 soccerSetupBicycle and ah.soccerSetupBicycle.Parent then ah.soccerSetupBicycle.
-Text=z.selfSetup.bicycle and'Stop'or'Bicycle'end if ah.soccerFinishChoice and ah
+Text=A.selfSetup.bicycle and'Stop'or'Bicycle'end if ah.soccerFinishChoice and ah
 .soccerFinishChoice.Parent then ah.soccerFinishChoice.Text=aA.finishChoice end
 if ah.soccerCycleStatus and ah.soccerCycleStatus.Parent then ah.
-soccerCycleStatus.Text=z.cycleStatus end end if v and v.active and w and w.
-Parent and a2.Visible then w.Text=v.feedback()if ah.shotGrade and ah.shotGrade.
-Parent then ah.shotGrade.Text=v.lastResult and tostring(v.lastResult.grade)or
-'Waiting'end end end)local ca={enabled={equip=false,pull=false,throw=false},
-message='Ready',busy=false}au(ca.enabled,ax.food)local cb='Game library'local cc
-=120219252362013 local function cd(ce,...)if ce~='Training_Stop'and not a:
-IsAllowed()then return false,'Validate your ZeroH key.'end if game.PlaceId~=cc
-then return false,'Join Throw Food For Animals first'end local cf=game:
-GetService('ReplicatedStorage'):FindFirstChild('Remotes')local cg=cf and cf:
-FindFirstChild(ce)if not cg or not cg:IsA('RemoteFunction')then return false,ce
-..' unavailable'end local ch,ci=pcall(cg.InvokeServer,cg,...)if not ch then
-return false,tostring(ci)end if ci==false then return false,ce..' rejected'end
-return true,tostring(ci)end function ah.stopFood()for ce in pairs(ca.enabled)do
-ca.enabled[ce]=false end cd('Training_Stop')end local function ce()local cf=
-workspace:FindFirstChild('Plots')if not cf then return nil end for cg,ch in
-ipairs(cf:GetChildren())do if ch:GetAttribute('OwnerUserId')==i.UserId then
-return ch end end return nil end local function cf()local cg=ce()return cg and
-cg:FindFirstChild('PullUpStand',true)end local function cg()local ch=cf()local
-ci=i.Character and i.Character:FindFirstChild('HumanoidRootPart')local cj=ch and
-ch:FindFirstChild('Main',true)if not ci or not cj or not cj:IsA('BasePart')then
-return false,'Bar or character unavailable'end ci.CFrame=cj.CFrame*CFrame.new(0,
-0,-4)return true,'Moved to your pull-up bar'end local function ch(ci)if ci==
-'equip'then return cd('Plot_EquipBest')end if ci=='pull'then local cj,ck=cg()if
-not cj then return cj,ck end return cd('Training_Start')end if ci=='throw'then
-return cd('Throw_Start')end return false,'Unknown action'end local ci={{
+soccerCycleStatus.Text=A.cycleStatus end end if w and w.active and x and x.
+Parent and a2.Visible then x.Text=w.feedback()if ah.shotGrade and ah.shotGrade.
+Parent then ah.shotGrade.Text=w.lastResult and tostring(w.lastResult.grade)or
+'Waiting'end end end)local ce={enabled={equip=false,pull=false,throw=false},
+message='Ready',busy=false}au(ce.enabled,ax.food)local cf='Game library'local cg
+=120219252362013 local function ch(ci,...)if ci~='Training_Stop'and not b:
+IsAllowed()then return false,'Validate your ZeroH key.'end if game.PlaceId~=cg
+then return false,'Join Throw Food For Animals first'end local cj=game:
+GetService('ReplicatedStorage'):FindFirstChild('Remotes')local ck=cj and cj:
+FindFirstChild(ci)if not ck or not ck:IsA('RemoteFunction')then return false,ci
+..' unavailable'end local cl,cm=pcall(ck.InvokeServer,ck,...)if not cl then
+return false,tostring(cm)end if cm==false then return false,ci..' rejected'end
+return true,tostring(cm)end function ah.stopFood()for ci in pairs(ce.enabled)do
+ce.enabled[ci]=false end ch('Training_Stop')end local function ci()local cj=
+workspace:FindFirstChild('Plots')if not cj then return nil end for ck,cl in
+ipairs(cj:GetChildren())do if cl:GetAttribute('OwnerUserId')==j.UserId then
+return cl end end return nil end local function cj()local ck=ci()return ck and
+ck:FindFirstChild('PullUpStand',true)end local function ck()local cl=cj()local
+cm=j.Character and j.Character:FindFirstChild('HumanoidRootPart')local cn=cl and
+cl:FindFirstChild('Main',true)if not cm or not cn or not cn:IsA('BasePart')then
+return false,'Bar or character unavailable'end cm.CFrame=cn.CFrame*CFrame.new(0,
+0,-4)return true,'Moved to your pull-up bar'end local function cl(cm)if cm==
+'equip'then return ch('Plot_EquipBest')end if cm=='pull'then local cn,co=ck()if
+not cn then return cn,co end return ch('Training_Start')end if cm=='throw'then
+return ch('Throw_Start')end return false,'Unknown action'end local cm={{
 'Auto Equip Best','equip','Refresh your best animals every 10 seconds.'},{
 'Auto Pull-Ups','pull','Go to your bar and request training.'},{
 'Auto Throw Food','throw','Request a food throw every 5 seconds.'}}bs=function()
-if not a:Guard()then return end bp()cb=aj.page aj.page='Throw Food Tools'bI=nil
-bH(true)end local function cj(ck,cl)bY(ck,cl,
-[[Controls for Throw Food For Animals. Server responses appear below.]])local cm
-=bV(ck,'Game actions',44,2)local cn=aP(cm,'Back from tools','Back',function()ca.
-enabled.pull=false ca.enabled.throw=false cd('Training_Stop')aj.page=cb bH(true)
-end)aQ(cn,0,0,68,44)local co=aP(cm,'Stop training','Stop training',function()ca.
-enabled.pull=false local co,cp=cd('Training_Stop')ca.message=co and
-'Training stop accepted'or cp bH(false)end)aQ(co,76,0,math.max(130,cl-76),44)
-local cp=bV(ck,'Live status',114,3)cp.BackgroundColor3=ai.surface cp.
-BackgroundTransparency=0 aL(cp,12,ai.border)local cq=aO(cp,'',13,Enum.Font.
-GothamMedium,ai.ink)cq.TextWrapped=true cq.TextYAlignment=Enum.TextYAlignment.
-Top aQ(cq,12,9,cl-24,96)local function C()local D=i:FindFirstChild('leaderstats'
-)local E=D and D:FindFirstChild('Throw Power')local F=ce()cq.Text=string.format(
-'Throw power: %s / Plot: %s\nBar: %s\n%s',E and tostring(E.Value)or'?',F and F.
-Name or'none',cf()and tostring(cf():GetAttribute('StandName')or'found')or'none',
-ca.message)end for D,E in ipairs(ci)do local F,H,I=table.unpack(E)local J,K=b2(
-ck,cl,D+3,F,I,58)K.TextWrapped=true local L local function M()local N=ca.enabled
-[H]L.Text=N and'On'or'Off'L.BackgroundColor3=N and ai.selected or ai.surface L.
-TextColor3=N and ai.accent or ai.ink end L=aP(J,F..' toggle','',function()if
-game.PlaceId~=cc then ca.message='Join Throw Food For Animals first'C()return
-end ca.enabled[H]=not ca.enabled[H]if ca.enabled[H]then local N,O=ch(H)ca.
-message=N and(F..' requested')or O if not N then ca.enabled[H]=false end elseif
-H=='pull'then local N,O=cd('Training_Stop')ca.message=N and'Training stopped'or
-O end M()C()end)aQ(L,cl-70,9,58,44)M()end C()task.spawn(function()local D=0
-while a0()and cp:IsDescendantOf(bf)and not bG.Visible do task.wait(1)if not cp:
-IsDescendantOf(bf)then break end D+=1 if D%5==0 and ca.enabled.throw then local
-E,F=ch('throw')ca.message=E and'Throw requested'or F if not E then ca.enabled.
-throw=false end end if D%10==0 and ca.enabled.equip then local E,F=ch('equip')ca
-.message=E and'Equip requested'or F if not E then ca.enabled.equip=false end end
-if D%10==0 and ca.enabled.pull then local E,F=ch('pull')ca.message=E and
-'Training requested'or F if not E then ca.enabled.pull=false end end C()end end)
-end local ck='Game library'local cl={ore='',threshold='',balance='',cost=''}au(
-cl,ax.mining)br=function()if not a:Guard()then return end bp()ck=aj.page aj.page
-='Mining tools'bI=nil bH(true)end local function cm(cn,co)local cp=bV(cn,
-'Game actions',44,1)local cq=aP(cp,'Back to games','Back',function()aj.page=ck
-bH(true)end)aQ(cq,0,0,68,44)local C=aP(cp,'Roblox game link','Game link',
-function()bq(o.name,'Copy the link and open it in your browser.',nil,{link=p})
-end)aQ(C,76,0,co-76,44)local D=bV(cn,'Join Eternal Mining Incremental',44,2)
-local E=ab==o local F=aP(D,'Teleport to game',E and'Already in this game'or
-'Teleport to game',function()if not E then bq(o.name,
-'Open the Roblox join prompt.',nil,{action=bx(o)})end end,true)F.Size=UDim2.
-fromScale(1,1)F.Interactable=not E F.Selectable=not E local function H(I,J,K,L,M
-)aQ(aO(I,K,12,Enum.Font.GothamMedium),12,L,co-24,18)local N=aL(aJ('TextBox',I,{
-Name=K,Text=cl[J],PlaceholderText='Enter a number',PlaceholderColor3=ai.muted,
-ClearTextOnFocus=false,TextXAlignment=Enum.TextXAlignment.Left,TextColor3=ai.ink
-,Font=Enum.Font.GothamMedium,TextSize=14,BackgroundColor3=ai.deep}),8,ai.border)
-aJ('UIPadding',N,{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9)})aQ(N,12,
-L+20,co-24,36)N:GetPropertyChangedSignal('Text'):Connect(function()cl[J]=N.Text
-M()end)end local function I(J,K)local L=tonumber((cl[J]:gsub(',','')))if L and L
->=0 and L<math.huge and(not K or L%1==0)then return L end end local function J(K
-,L)local M=bV(cn,K,221,L)M.BackgroundColor3=ai.surface M.BackgroundTransparency=
-0 aL(M,12,ai.border)aQ(aO(M,K,15,Enum.Font.GothamBold,ai.accent),12,8,co-24,26)
-local N=aO(M,'',13,nil,ai.muted)N.TextWrapped=true N.TextTruncate=Enum.
-TextTruncate.None aQ(N,12,167,co-24,44)return M,N end local K,L=J(
-'Ore tracker and sell reminder',3)local function M()local N=I('ore',true)local O
-=I('threshold',true)local P=N and O and O>0 and N>=O L.TextColor3=P and ai.
-accent or ai.muted if not N or not O or O<=0 then L.Text=
-[[Enter your ore total and a positive sell threshold (whole numbers).]]elseif P
-then L.Text=('Time to sell. %.12g / %.12g ore.'):format(N,O)else L.Text=(
-'%.12g / %.12g ore. %.12g to go.'):format(N,O,O-N)end end H(K,'ore','Ore held',
-38,M)H(K,'threshold','Remind me at (ore)',103,M)M()local N,O=J(
-'Upgrade calculator',4)local function P()local Q=I('balance')local R=I('cost')if
-not Q or not R then O.Text=
-'Enter the balance and upgrade cost in the same currency.'elseif Q>=R then O.
-Text=('Affordable. %.12g left after buying.'):format(Q-R)else O.Text=(
-'You need %.12g more.'):format(R-Q)end end H(N,'balance','Current balance',38,P)
-H(N,'cost','Upgrade cost',103,P)P()end local function cn(co,cp)bY(co,cp,
-'Write and save Luau drafts for this session.')local cq=bV(co,'Editor surface',
-252,2)cq.BackgroundColor3=ai.deep cq.BackgroundTransparency=0 aL(cq,12,ai.border
-)local C=aO(cq,'Luau draft',12,Enum.Font.GothamBold,ai.accent)aQ(C,12,6,cp-24,28
-)local D=aX(cq,'Draft scroll')aQ(D,7,37,cp-14,207)aV(D,0)aW(D,6)local E=aJ(
-'TextBox',D,{Name='Draft text',BackgroundTransparency=1,Font=Enum.Font.Code,
-TextSize=14,TextColor3=ai.ink,PlaceholderText='-- Write a Luau draft',
-PlaceholderColor3=ai.muted,ClearTextOnFocus=false,MultiLine=true,TextWrapped=
-true,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.
-Top,AutomaticSize=Enum.AutomaticSize.Y,Size=UDim2.new(1,0,0,194),Text=aj.draft.
-text})E:GetPropertyChangedSignal('Text'):Connect(function()aj.draft.text=E.Text
-end)local F=bV(co,'Draft actions',44,3)local H=bV(co,'Draft status',34,4)local I
-=aO(H,aj.draft.saved and'Draft snapshot saved; changes autosave.'or
-'Draft changes save automatically.',12,nil,ai.muted)I.TextWrapped=true I.
-TextTruncate=Enum.TextTruncate.None aQ(I,0,0,cp,34)local J=7 local K=math.floor(
-(cp-J*2)/3)local L=aP(F,'Save draft','Save draft',function()aj.draft.saved=E.
-Text I.Text='Draft snapshot saved; changes autosave.'end,true)local M=aP(F,
-'Restore draft','Restore',function()if aj.draft.saved==nil then I.Text=
-'Save a draft before restoring.'return end E.Text=aj.draft.saved I.Text=
-'Saved draft restored.'end)local N=aP(F,'Select draft text','Select text',
-function()if E.Text==''then I.Text='Enter some text to select.'return end E:
-CaptureFocus()E.CursorPosition=#E.Text+1 E.SelectionStart=1 I.Text=
-"Text selected. Use your device's Copy command."end)for O,P in ipairs({L,M,N})do
-aQ(P,(K+J)*(O-1),0,K,44)P.TextSize=cp<255 and 11 or 13 end end local function co
-(cp,cq,C)bZ(cp,cq,C)local D=aP(cp,'Browse games','Browse games',function()aj.
-page='Game library'bH(true)end,true)D.Size=UDim2.fromOffset(132,44)D.LayoutOrder
-=4 end local function cp(cq,C,D)local E=bV(cq,'Saved game profiles',0,1)E.
-AutomaticSize=Enum.AutomaticSize.Y bX(E,C,D,true)end local function cq(C)local D
-=aL(aN(C,'Sunset city',Color3.new(1,1,1)),17,ag('#945A84'))D.ClipsDescendants=
-true local E=aJ('UIGradient',D,{Color=ColorSequence.new({ColorSequenceKeypoint.
+if not b:Guard()then return end bp()cf=aj.page aj.page='Throw Food Tools'bM=nil
+bL(true)end local function cn(co,cp)b1(co,cp,
+[[Controls for Throw Food For Animals. Server responses appear below.]])local cq
+=bZ(co,'Game actions',44,2)local cr=aP(cq,'Back from tools','Back',function()ce.
+enabled.pull=false ce.enabled.throw=false ch('Training_Stop')aj.page=cf bL(true)
+end)aQ(cr,0,0,68,44)local D=aP(cq,'Stop training','Stop training',function()ce.
+enabled.pull=false local D,E=ch('Training_Stop')ce.message=D and
+'Training stop accepted'or E bL(false)end)aQ(D,76,0,math.max(130,cp-76),44)local
+E=bZ(co,'Live status',114,3)E.BackgroundColor3=ai.surface E.
+BackgroundTransparency=0 aL(E,12,ai.border)local F=aO(E,'',13,Enum.Font.
+GothamMedium,ai.ink)F.TextWrapped=true F.TextYAlignment=Enum.TextYAlignment.Top
+aQ(F,12,9,cp-24,96)local function H()local I=j:FindFirstChild('leaderstats')
+local J=I and I:FindFirstChild('Throw Power')local K=ci()F.Text=string.format(
+'Throw power: %s / Plot: %s\nBar: %s\n%s',J and tostring(J.Value)or'?',K and K.
+Name or'none',cj()and tostring(cj():GetAttribute('StandName')or'found')or'none',
+ce.message)end for I,J in ipairs(cm)do local K,L,M=table.unpack(J)local N,O=b6(
+co,cp,I+3,K,M,58)O.TextWrapped=true local P local function Q()local R=ce.enabled
+[L]P.Text=R and'On'or'Off'P.BackgroundColor3=R and ai.selected or ai.surface P.
+TextColor3=R and ai.accent or ai.ink end P=aP(N,K..' toggle','',function()if
+game.PlaceId~=cg then ce.message='Join Throw Food For Animals first'H()return
+end ce.enabled[L]=not ce.enabled[L]if ce.enabled[L]then local R,S=cl(L)ce.
+message=R and(K..' requested')or S if not R then ce.enabled[L]=false end elseif
+L=='pull'then local R,S=ch('Training_Stop')ce.message=R and'Training stopped'or
+S end Q()H()end)aQ(P,cp-70,9,58,44)Q()end H()task.spawn(function()local I=0
+while a0()and E:IsDescendantOf(bf)and not bG.Visible do task.wait(1)if not E:
+IsDescendantOf(bf)then break end I+=1 if I%5==0 and ce.enabled.throw then local
+J,K=cl('throw')ce.message=J and'Throw requested'or K if not J then ce.enabled.
+throw=false end end if I%10==0 and ce.enabled.equip then local J,K=cl('equip')ce
+.message=J and'Equip requested'or K if not J then ce.enabled.equip=false end end
+if I%10==0 and ce.enabled.pull then local J,K=cl('pull')ce.message=J and
+'Training requested'or K if not J then ce.enabled.pull=false end end H()end end)
+end local co='Game library'local cp={ore='',threshold='',balance='',cost=''}au(
+cp,ax.mining)br=function()if not b:Guard()then return end bp()co=aj.page aj.page
+='Mining tools'bM=nil bL(true)end local function cq(cr,D)local E=bZ(cr,
+'Game actions',44,1)local F=aP(E,'Back to games','Back',function()aj.page=co bL(
+true)end)aQ(F,0,0,68,44)local H=aP(E,'Roblox game link','Game link',function()
+bq(p.name,'Copy the link and open it in your browser.',nil,{link=q})end)aQ(H,76,
+0,D-76,44)local I=bZ(cr,'Join Eternal Mining Incremental',44,2)local J=ab==p
+local K=aP(I,'Teleport to game',J and'Already in this game'or'Teleport to game',
+function()if not J then bq(p.name,'Open the Roblox join prompt.',nil,{action=bx(
+p)})end end,true)K.Size=UDim2.fromScale(1,1)K.Interactable=not J K.Selectable=
+not J local function L(M,N,O,P,Q)aQ(aO(M,O,12,Enum.Font.GothamMedium),12,P,D-24,
+18)local R=aL(aJ('TextBox',M,{Name=O,Text=cp[N],PlaceholderText='Enter a number'
+,PlaceholderColor3=ai.muted,ClearTextOnFocus=false,TextXAlignment=Enum.
+TextXAlignment.Left,TextColor3=ai.ink,Font=Enum.Font.GothamMedium,TextSize=14,
+BackgroundColor3=ai.deep}),8,ai.border)aJ('UIPadding',R,{PaddingLeft=UDim.new(0,
+9),PaddingRight=UDim.new(0,9)})aQ(R,12,P+20,D-24,36)R:GetPropertyChangedSignal(
+'Text'):Connect(function()cp[N]=R.Text Q()end)end local function M(N,O)local P=
+tonumber((cp[N]:gsub(',','')))if P and P>=0 and P<math.huge and(not O or P%1==0)
+then return P end end local function N(O,P)local Q=bZ(cr,O,221,P)Q.
+BackgroundColor3=ai.surface Q.BackgroundTransparency=0 aL(Q,12,ai.border)aQ(aO(Q
+,O,15,Enum.Font.GothamBold,ai.accent),12,8,D-24,26)local R=aO(Q,'',13,nil,ai.
+muted)R.TextWrapped=true R.TextTruncate=Enum.TextTruncate.None aQ(R,12,167,D-24,
+44)return Q,R end local O,P=N('Ore tracker and sell reminder',3)local function Q
+()local R=M('ore',true)local S=M('threshold',true)local T=R and S and S>0 and R
+>=S P.TextColor3=T and ai.accent or ai.muted if not R or not S or S<=0 then P.
+Text=[[Enter your ore total and a positive sell threshold (whole numbers).]]
+elseif T then P.Text=('Time to sell. %.12g / %.12g ore.'):format(R,S)else P.Text
+=('%.12g / %.12g ore. %.12g to go.'):format(R,S,S-R)end end L(O,'ore','Ore held'
+,38,Q)L(O,'threshold','Remind me at (ore)',103,Q)Q()local R,S=N(
+'Upgrade calculator',4)local function T()local U=M('balance')local V=M('cost')if
+not U or not V then S.Text=
+'Enter the balance and upgrade cost in the same currency.'elseif U>=V then S.
+Text=('Affordable. %.12g left after buying.'):format(U-V)else S.Text=(
+'You need %.12g more.'):format(V-U)end end L(R,'balance','Current balance',38,T)
+L(R,'cost','Upgrade cost',103,T)T()end local function cr(D,E)b1(D,E,
+'Write and save Luau drafts for this session.')local F=bZ(D,'Editor surface',252
+,2)F.BackgroundColor3=ai.deep F.BackgroundTransparency=0 aL(F,12,ai.border)local
+H=aO(F,'Luau draft',12,Enum.Font.GothamBold,ai.accent)aQ(H,12,6,E-24,28)local I=
+aX(F,'Draft scroll')aQ(I,7,37,E-14,207)aV(I,0)aW(I,6)local J=aJ('TextBox',I,{
+Name='Draft text',BackgroundTransparency=1,Font=Enum.Font.Code,TextSize=14,
+TextColor3=ai.ink,PlaceholderText='-- Write a Luau draft',PlaceholderColor3=ai.
+muted,ClearTextOnFocus=false,MultiLine=true,TextWrapped=true,TextXAlignment=Enum
+.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,AutomaticSize=Enum.
+AutomaticSize.Y,Size=UDim2.new(1,0,0,194),Text=aj.draft.text})J:
+GetPropertyChangedSignal('Text'):Connect(function()aj.draft.text=J.Text end)
+local K=bZ(D,'Draft actions',44,3)local L=bZ(D,'Draft status',34,4)local M=aO(L,
+aj.draft.saved and'Draft snapshot saved; changes autosave.'or
+'Draft changes save automatically.',12,nil,ai.muted)M.TextWrapped=true M.
+TextTruncate=Enum.TextTruncate.None aQ(M,0,0,E,34)local N=7 local O=math.floor((
+E-N*2)/3)local P=aP(K,'Save draft','Save draft',function()aj.draft.saved=J.Text
+M.Text='Draft snapshot saved; changes autosave.'end,true)local Q=aP(K,
+'Restore draft','Restore',function()if aj.draft.saved==nil then M.Text=
+'Save a draft before restoring.'return end J.Text=aj.draft.saved M.Text=
+'Saved draft restored.'end)local R=aP(K,'Select draft text','Select text',
+function()if J.Text==''then M.Text='Enter some text to select.'return end J:
+CaptureFocus()J.CursorPosition=#J.Text+1 J.SelectionStart=1 M.Text=
+"Text selected. Use your device's Copy command."end)for S,T in ipairs({P,Q,R})do
+aQ(T,(O+N)*(S-1),0,O,44)T.TextSize=E<255 and 11 or 13 end end local function D(E
+,F,H)b2(E,F,H)local I=aP(E,'Browse games','Browse games',function()aj.page=
+'Game library'bL(true)end,true)I.Size=UDim2.fromOffset(132,44)I.LayoutOrder=4
+end local function E(F,H,I)local J=bZ(F,'Saved game profiles',0,1)J.
+AutomaticSize=Enum.AutomaticSize.Y b0(J,H,I,true)end local function F(H)local I=
+aL(aN(H,'Sunset city',Color3.new(1,1,1)),17,ag('#945A84'))I.ClipsDescendants=
+true local J=aJ('UIGradient',I,{Color=ColorSequence.new({ColorSequenceKeypoint.
 new(0,ag('#21183D')),ColorSequenceKeypoint.new(0.48,ag('#633B75')),
 ColorSequenceKeypoint.new(0.78,ag('#CD6F88')),ColorSequenceKeypoint.new(1,ag(
-'#EE9F86'))}),Rotation=90})E.Name='Sunset gradient'local function F(H,I,J,K,L,M)
-local N=aL(aN(D,H,ag(I)),999)N.AnchorPoint=Vector2.new(0.5,0.5)N.Position=UDim2.
-fromScale(J,K)N.Size=UDim2.new(L,0,L,0)N.BackgroundTransparency=1-M aJ(
-'UIAspectRatioConstraint',N,{AspectRatio=1})return N end F('Sun haze','#FFD2AA',
-0.73,0.51,0.49,0.12)local H=F('Sun','#FFFFFF',0.73,0.51,0.38,1)aM(H,ag('#FFDAA8'
-),ag('#EE8F8B'),90)for I,J in ipairs({{0.12,0.34},{0.39,0.28},{0.56,0.35},{0.82,
-0.2},{0.92,0.32}})do local K=aN(D,'Sky light',ag('#FFE4D1'))K.Position=UDim2.
-fromScale(J[1],J[2])K.Size=UDim2.fromOffset(2,2)K.BackgroundTransparency=0.38
-end local I=aN(D,'Waterfront',Color3.new(1,1,1))I.Position=UDim2.fromScale(0,
-0.73)I.Size=UDim2.fromScale(1,0.28)aM(I,ag('#442948'),ag('#211B37'),90)local J=
-aN(D,'Horizon',ag('#FFAC95'))J.Position=UDim2.fromScale(0,0.73)J.Size=UDim2.new(
-1,0,0,1)J.BackgroundTransparency=0.45 for K,L in ipairs({{0.02,0.07,0.13},{0.1,
+'#EE9F86'))}),Rotation=90})J.Name='Sunset gradient'local function K(L,M,N,O,P,Q)
+local R=aL(aN(I,L,ag(M)),999)R.AnchorPoint=Vector2.new(0.5,0.5)R.Position=UDim2.
+fromScale(N,O)R.Size=UDim2.new(P,0,P,0)R.BackgroundTransparency=1-Q aJ(
+'UIAspectRatioConstraint',R,{AspectRatio=1})return R end K('Sun haze','#FFD2AA',
+0.73,0.51,0.49,0.12)local L=K('Sun','#FFFFFF',0.73,0.51,0.38,1)aM(L,ag('#FFDAA8'
+),ag('#EE8F8B'),90)for M,N in ipairs({{0.12,0.34},{0.39,0.28},{0.56,0.35},{0.82,
+0.2},{0.92,0.32}})do local O=aN(I,'Sky light',ag('#FFE4D1'))O.Position=UDim2.
+fromScale(N[1],N[2])O.Size=UDim2.fromOffset(2,2)O.BackgroundTransparency=0.38
+end local M=aN(I,'Waterfront',Color3.new(1,1,1))M.Position=UDim2.fromScale(0,
+0.73)M.Size=UDim2.fromScale(1,0.28)aM(M,ag('#442948'),ag('#211B37'),90)local N=
+aN(I,'Horizon',ag('#FFAC95'))N.Position=UDim2.fromScale(0,0.73)N.Size=UDim2.new(
+1,0,0,1)N.BackgroundTransparency=0.45 for O,P in ipairs({{0.02,0.07,0.13},{0.1,
 0.1,0.22},{0.21,0.07,0.16},{0.29,0.11,0.29},{0.41,0.06,0.19},{0.48,0.12,0.13},{
-0.61,0.08,0.22},{0.7,0.1,0.29},{0.81,0.07,0.17},{0.89,0.09,0.24}})do local M,N,O
-=unpack(L)local P=aN(D,'Building '..K,ag(K%2==0 and'#31213D'or'#422A4C'))P.
-Position=UDim2.fromScale(M,0.73-O)P.Size=UDim2.fromScale(N,O)if K%2==0 then
-local Q=aN(P,'Roof',P.BackgroundColor3)Q.Position=UDim2.fromScale(0.22,-0.13)Q.
-Size=UDim2.fromScale(0.56,0.15)end for Q=1,3 do local R=aN(P,'Window',ag(
-'#E9A28A'))R.Position=UDim2.fromScale(0.24+(Q%2)*0.31,Q*0.21)R.Size=UDim2.new(
-0.22,0,0,2)R.BackgroundTransparency=0.38 end end for K=1,5 do local L=aN(D,
-'Light reflection',ag('#F69E94'))L.AnchorPoint=Vector2.new(0.5,0)L.Position=
-UDim2.fromScale(0.73+(K%2)*0.05,0.75+K*0.032)L.Size=UDim2.new(0.22-K*0.025,0,0,1
-)L.BackgroundTransparency=0.55+K*0.07 end local K=aL(aO(D,'Z',19,Enum.Font.
-GothamBold,ag('#341C41')),8)K.BackgroundTransparency=0 K.BackgroundColor3=ag(
-'#FFD0B5')K.TextXAlignment=Enum.TextXAlignment.Center aQ(K,18,17,33,33)local L=
-aO(D,'Zeroh Scripts',32,Enum.Font.GothamBold,ag('#FFF0E7'))L.Position=UDim2.
-fromOffset(18,57)L.Size=UDim2.new(1,-36,0,42)if aj.themeName~='Vice Sunset'then
-E.Color=ColorSequence.new(ai.deep,ai.selected)for M,N in ipairs(D:
-GetDescendants())do if N:IsA('Frame')then N.BackgroundColor3=N.Name=='Sun'and ai
-.accent or ai.selected elseif N:IsA('UIGradient')then N.Color=ColorSequence.new(
-ai.deep,ai.selected)elseif N:IsA('UIStroke')then N.Color=ai.border elseif N:IsA(
-'TextLabel')then N.TextColor3=ai.ink end end K.BackgroundColor3=ai.accent K.
-TextColor3=ai.deep L.TextColor3=ai.ink end return D,L end function ah.
-startupSurface(C)local D=aJ('ImageLabel',C,{Name='Startup ZH logo',Image=a:Logo(
-),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})local E=aO(C,
-'YOUR NEXT SESSION',10,Enum.Font.GothamBold,ai.accent)local F=aO(C,'ZEROH',38,
-Enum.Font.GothamBold,ai.ink)local H=aO(C,'Preparing your workspace',13,Enum.Font
-.GothamMedium,ai.muted)local I=aO(C,'0%',11,Enum.Font.GothamMedium,ai.muted)for
-J,K in ipairs({E,F,H,I})do K.TextXAlignment=Enum.TextXAlignment.Center end local
-J=aL(aN(C,'Workspace loading track',ai.border),3)local K=aL(aN(J,
-'Workspace loading progress',ai.accent),3)K.Size=UDim2.fromScale(0,1)local 
-function L(M,N)local O=math.max(20,math.floor(N*0.15))local P=math.min(320,M-40)
-aQ(D,M/2-70,O,140,95)aQ(E,0,O+112,M,20)aQ(F,0,O+150,M,48)aQ(H,0,O+218,M,26)aQ(J,
-(M-P)/2,O+266,P,4)aQ(I,0,O+286,M,20)end return H,I,K,L end local function C(D,E)
+0.61,0.08,0.22},{0.7,0.1,0.29},{0.81,0.07,0.17},{0.89,0.09,0.24}})do local Q,R,S
+=unpack(P)local T=aN(I,'Building '..O,ag(O%2==0 and'#31213D'or'#422A4C'))T.
+Position=UDim2.fromScale(Q,0.73-S)T.Size=UDim2.fromScale(R,S)if O%2==0 then
+local U=aN(T,'Roof',T.BackgroundColor3)U.Position=UDim2.fromScale(0.22,-0.13)U.
+Size=UDim2.fromScale(0.56,0.15)end for U=1,3 do local V=aN(T,'Window',ag(
+'#E9A28A'))V.Position=UDim2.fromScale(0.24+(U%2)*0.31,U*0.21)V.Size=UDim2.new(
+0.22,0,0,2)V.BackgroundTransparency=0.38 end end for O=1,5 do local P=aN(I,
+'Light reflection',ag('#F69E94'))P.AnchorPoint=Vector2.new(0.5,0)P.Position=
+UDim2.fromScale(0.73+(O%2)*0.05,0.75+O*0.032)P.Size=UDim2.new(0.22-O*0.025,0,0,1
+)P.BackgroundTransparency=0.55+O*0.07 end local O=aL(aO(I,'Z',19,Enum.Font.
+GothamBold,ag('#341C41')),8)O.BackgroundTransparency=0 O.BackgroundColor3=ag(
+'#FFD0B5')O.TextXAlignment=Enum.TextXAlignment.Center aQ(O,18,17,33,33)local P=
+aO(I,'Zeroh Scripts',32,Enum.Font.GothamBold,ag('#FFF0E7'))P.Position=UDim2.
+fromOffset(18,57)P.Size=UDim2.new(1,-36,0,42)if aj.themeName~='Vice Sunset'then
+J.Color=ColorSequence.new(ai.deep,ai.selected)for Q,R in ipairs(I:
+GetDescendants())do if R:IsA('Frame')then R.BackgroundColor3=R.Name=='Sun'and ai
+.accent or ai.selected elseif R:IsA('UIGradient')then R.Color=ColorSequence.new(
+ai.deep,ai.selected)elseif R:IsA('UIStroke')then R.Color=ai.border elseif R:IsA(
+'TextLabel')then R.TextColor3=ai.ink end end O.BackgroundColor3=ai.accent O.
+TextColor3=ai.deep P.TextColor3=ai.ink end return I,P end function ah.
+startupSurface(H)local I=aJ('ImageLabel',H,{Name='Startup ZH logo',Image=b:Logo(
+),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})local J=aO(H,
+'YOUR NEXT SESSION',10,Enum.Font.GothamBold,ai.accent)local K=aO(H,'ZEROH',38,
+Enum.Font.GothamBold,ai.ink)local L=aO(H,'Preparing your workspace',13,Enum.Font
+.GothamMedium,ai.muted)local M=aO(H,'0%',11,Enum.Font.GothamMedium,ai.muted)for
+N,O in ipairs({J,K,L,M})do O.TextXAlignment=Enum.TextXAlignment.Center end local
+N=aL(aN(H,'Workspace loading track',ai.border),3)local O=aL(aN(N,
+'Workspace loading progress',ai.accent),3)O.Size=UDim2.fromScale(0,1)local 
+function P(Q,R)local S=math.max(20,math.floor(R*0.15))local T=math.min(320,Q-40)
+aQ(I,Q/2-70,S,140,95)aQ(J,0,S+112,Q,20)aQ(K,0,S+150,Q,48)aQ(L,0,S+218,Q,26)aQ(N,
+(Q-T)/2,S+266,T,4)aQ(M,0,S+286,Q,20)end return L,M,O,P end local function H(I,J)
 ah.loading=true ah.renderReady=false ah.iconReady=false task.spawn(function()
-local F=pcall(function()game:GetService('ContentProvider'):PreloadAsync({
+local K=pcall(function()game:GetService('ContentProvider'):PreloadAsync({
 'rbxthumb://type=GameIcon&id='..tostring(game.GameId)..'&w=150&h=150'})end)ah.
-iconReady=true if aY.Parent then aY:SetAttribute('LoadingIconResult',F and
-'Loaded'or'Fallback')end end)a2.Visible=true local F=aJ('Frame',D,{Name=
+iconReady=true if aY.Parent then aY:SetAttribute('LoadingIconResult',K and
+'Loaded'or'Fallback')end end)a2.Visible=true local K=aJ('Frame',I,{Name=
 'Startup',BackgroundTransparency=1,BorderSizePixel=0,Active=true,ZIndex=9})local
-H,I,J,K=ah.startupSurface(F)local function L()local M=a2.Size.X.Offset local N=
-a2.Size.Y.Offset if M<100 or N<150 then return end local O=ah.sidebarWidth or(M<
-620 and 108 or 148)F.Position=UDim2.fromOffset(O+20,80)F.Size=UDim2.fromOffset(M
--O-40,N-100)K(F.Size.X.Offset,F.Size.Y.Offset)end ah.fitLoading=L local M=os.
-clock()local N=1 aY:SetAttribute('LoadingStarted',M)aY:SetAttribute(
-'MinimumLoadingSeconds',N)aY:SetAttribute('LoadingState','Loading')aY:
-SetAttribute('LoadingPlacement','Inside Dock window')local O O=f.Heartbeat:
-Connect(function()if not a0()or not F.Parent then O:Disconnect()return end local
-P=os.clock()-M local Q=game:IsLoaded()local R=(Q and 1 or 0)+(ah.renderReady and
-1 or 0)+(ah.iconReady and 1 or 0)local S=R/3 J.Size=UDim2.fromScale(S,1)I.Text=
-string.format('%02d%%',math.floor(S*100))H.Text=not Q and'Waiting for Roblox'or
+L,M,N,O=ah.startupSurface(K)local function P()local Q=a2.Size.X.Offset local R=
+a2.Size.Y.Offset if Q<100 or R<150 then return end local S=ah.sidebarWidth or(Q<
+620 and 108 or 148)K.Position=UDim2.fromOffset(S+20,80)K.Size=UDim2.fromOffset(Q
+-S-40,R-100)O(K.Size.X.Offset,K.Size.Y.Offset)end ah.fitLoading=P local Q=os.
+clock()local R=1 aY:SetAttribute('LoadingStarted',Q)aY:SetAttribute(
+'MinimumLoadingSeconds',R)aY:SetAttribute('LoadingState','Loading')aY:
+SetAttribute('LoadingPlacement','Inside Dock window')local S S=g.Heartbeat:
+Connect(function()if not a0()or not K.Parent then S:Disconnect()return end local
+T=os.clock()-Q local U=game:IsLoaded()local V=(U and 1 or 0)+(ah.renderReady and
+1 or 0)+(ah.iconReady and 1 or 0)local W=V/3 N.Size=UDim2.fromScale(W,1)M.Text=
+string.format('%02d%%',math.floor(W*100))L.Text=not U and'Waiting for Roblox'or
 not ah.renderReady and'Building your workspace'or not ah.iconReady and
 'Loading your game icon'or'Your workspace is ready'aY:SetAttribute(
-'LoadingElapsed',P)if P>=N and R==3 then O:Disconnect()J.Size=UDim2.fromScale(1,
+'LoadingElapsed',T)if T>=R and V==3 then S:Disconnect()N.Size=UDim2.fromScale(1,
 1)ah.loading=false ah.fitLoading=nil aY:SetAttribute('LoadingState','Transition'
-)E()end end)L()return F,L,function()if O then O:Disconnect()end ah.loading=false
-ah.fitLoading=nil end end local D,E local F local H local I=0 bH=function(J)if
-not a0()then return end local K=a1.AbsoluteSize if K.X<250 or K.Y<220 then
-return end local L=math.min(1000,math.floor(K.X)-24)local M=math.min(760,math.
-floor(K.Y)-24)local N=L<620 local O=N and 14 or 24 local P=64 local Q=N and 108
-or 148 local R=bf.CanvasPosition D,E=K.X,K.Y a2.Size=UDim2.fromOffset(L,M)a8(a4)
-bT()ah.recolor()a:SetTheme(ai)bJ=false bK=false bb.Visible=false bc.Visible=true
-bd.Visible=true bn.Visible=true bc.BackgroundColor3=ai.sidebar local S=bc:
-FindFirstChildOfClass('UICorner')if S then S.CornerRadius=UDim.new(0,26)end bO.
-Visible=false bM.Visible=false bB.Visible=false bR.Visible=false bQ.Parent=bc bQ
-.Text='WORKSPACE'bQ.Visible=true aQ(bQ,14,18,Q-28,18)bS.Visible=true bS.TextSize
-=10 bS.TextWrapped=true aQ(bS,14,M-P-58,Q-28,40)aQ(a9,0,0,L,P)aQ(bi,22,14,44,36)
-bi.Text=''bi.BackgroundTransparency=1 aQ(bj,76,14,130,20)if not ah.brandSubtitle
-then ah.brandSubtitle=aO(a9,'STUDIO WORKSPACE',9,Enum.Font.GothamMedium,ai.muted
-)end ah.brandSubtitle.TextColor3=ai.muted aQ(ah.brandSubtitle,76,36,140,14)bj.
-TextSize=15 bj.Visible=true bk.Visible=false aQ(ba,220,0,math.max(0,L-430),P)aQ(
-bF,L-58,13,40,40)aQ(ah.themeButton,L-198,15,126,36)aQ(bl,0,P,L,1)aQ(bc,0,P+1,Q,M
--P-1)aQ(bn,Q-1,0,1,M-P)aQ(be,8,54,Q-16,M-P-120)be.ScrollBarThickness=2 be.
+)J()end end)P()return K,P,function()if S then S:Disconnect()end ah.loading=false
+ah.fitLoading=nil end end local I,J local K local L local M=0 bL=function(N)if
+not a0()then return end local O=a1.AbsoluteSize if O.X<250 or O.Y<220 then
+return end local P=a.layout(O.X,O.Y)local Q,R,S,T,U,V=P.width,P.height,P.mobile,
+P.inset,P.header,P.sidebar local W=bf.CanvasPosition I,J=O.X,O.Y a2.Size=UDim2.
+fromOffset(Q,R)a8(a4)bY()ah.recolor()b:SetTheme(ai)bN=S bO=false bb.Visible=
+false bc.Visible=not S bd.Visible=true bn.Visible=true bc.BackgroundColor3=ai.
+sidebar local X=bc:FindFirstChildOfClass('UICorner')if X then X.CornerRadius=
+UDim.new(0,26)end bS.Visible=S bQ.Visible=S aQ(bQ,10,10,44,44)bQ.ZIndex=6 aQ(bS,
+V-50,8,44,44)bB.Visible=false bW.Visible=false bV.Parent=bc bV.Text='WORKSPACE'
+bV.Visible=true aQ(bV,14,18,V-28,18)bX.Visible=true bX.Text=d.TouchEnabled and
+'Drag the header. Tap ZH to toggle.'or'Drag the header. Right Shift toggles.'bX.
+TextSize=10 bX.TextWrapped=true aQ(bX,14,R-U-58,V-28,40)aQ(a9,0,0,Q,U)aQ(bi,S
+and 60 or 22,14,S and 34 or 44,36)bi.Text=''bi.BackgroundTransparency=1 aQ(bj,S
+and 102 or 76,14,S and 86 or 130,20)if not ah.brandSubtitle then ah.
+brandSubtitle=aO(ba,'STUDIO WORKSPACE',9,Enum.Font.GothamMedium,ai.muted)end ah.
+brandSubtitle.Visible=not S ah.brandSubtitle.TextColor3=ai.muted aQ(ah.
+brandSubtitle,S and 102 or 76,36,S and 86 or 140,14)bj.TextSize=15 bj.Visible=
+not S or Q>=330 bk.Visible=false aQ(ba,0,0,P.dragWidth,U)aQ(bF,Q-54,10,44,44)bF.
+ZIndex=6 aQ(ah.themeButton,S and Q-136 or Q-198,12,S and 72 or 126,40)ah.
+themeButton.ZIndex=6 ah.themeButton.Text=S and'Theme'or aj.themeName bK()bG.
+BackgroundColor3=ai.surface local Y=bG:FindFirstChildOfClass('UIStroke')if Y
+then Y.Color=ai.accent Y.Thickness=1.5 end aQ(bl,0,U,Q,1)aQ(bc,0,U+1,V,R-U-1)aQ(
+bn,V-1,0,1,R-U)aQ(be,8,54,V-16,R-U-120)be.ScrollBarThickness=2 be.
 ScrollBarImageColor3=ai.border be.ScrollingEnabled=true be.CanvasSize=UDim2.
-fromOffset(0,#bP*48)local T=not ah.loading and ah.activeTab()or nil for U,V in
-ipairs(bP)do local W=bL[V[1] ]aQ(W,0,(U-1)*48,Q-16,42)local X=V[1]==T local Y=W:
-FindFirstChild('Selection')Y.Visible=X Y.BackgroundColor3=ai.selected local Z=Y:
-FindFirstChild('Accent')if Z then Z.Visible=false end local _=W:
-FindFirstChildOfClass('TextLabel')aQ(_,36,0,Q-54,42)_.TextXAlignment=Enum.
-TextXAlignment.Left _.TextSize=N and 10 or 12 _.TextColor3=X and ai.accent or ai
-.muted local cr=W:FindFirstChild(V[2]..' icon')aQ(cr,10,12,18,18)for cs,ct in
-ipairs(cr:GetChildren())do ct.BackgroundColor3=X and ai.accent or ai.muted end
-end ah.sidebarWidth=Q local cr=UDim2.fromOffset(Q,P+1)if H then H:Cancel()end bg
-.Position=cr bg.Size=UDim2.fromOffset(L-Q,math.max(1,M-P-1))bf.Size=UDim2.
-fromScale(1,1)bf.Active=true bf.ScrollingEnabled=true bf.ScrollBarThickness=6
-local cs=F~=aj.page local ct=L-Q-O*2-bf.ScrollBarThickness local U=ct>=620 and 2
-or 1 for V,W in ipairs(x)do W:Disconnect()end table.clear(x)w=nil ah.shotGrade=
-nil ah.animalSummary=nil ah.animalFeedback=nil ah.soccerFeedback=nil ah.
-soccerBindButton=nil ah.soccerGoalieBindButton=nil ah.soccerCycleStatus=nil ah.
-soccerSetupButtons=nil ah.soccerSetupChain=nil ah.soccerSetupBicycle=nil ah.
-soccerFinishChoice=nil bf:ClearAllChildren()aW(bf,O)aV(bf,N and 10 or 10)ah.
-heading(bf,ct)if aj.page=='Themes'then ah.themesPage(bf,ct)elseif aj.page==
-'Game library'then b1(bf,ct,U)elseif aj.page=='Overview'then co(bf,ct,N)elseif
-aj.page=='Favorites'then cp(bf,ct,U)elseif aj.page=='Snipe For Animals'then b5(
-bf,ct)elseif aj.page=='Ragdoll Soccer'then b6(bf,ct)elseif aj.page==
-'Basketball Duels'then b7(bf,ct)elseif aj.page=='Universal scripts'then ah.
-universalSection(bf,ct,2)elseif aj.page=='Universal'then b4(bf,ct)elseif aj.page
-=='Session tools'then ah.sessionPage(bf,ct)elseif aj.page=='Mining tools'then
-cm(bf,ct)elseif aj.page=='Throw Food Tools'then cj(bf,ct)elseif aj.page==
-'Editor'then cn(bf,ct)else b3(bf,ct)end bf.CanvasPosition=J and Vector2.zero or
-R if cs then bg.Position=cr+UDim2.fromOffset(14,0)H=aK(bg,0.24,{Position=cr})end
-bg.Visible=not ah.loading ah.themeButton.Interactable=not ah.loading for V,W in
-pairs(bL)do W.Interactable=not ah.loading end if ah.fitLoading then ah.
-fitLoading()end F=aj.page aY:SetAttribute('CurrentPage',aj.page)ah.renderReady=
-true end local cr,cs,ct local J=false bE=function(K,L)if not a0()or cr then
-return end a5=nil if K and not L and not J and aj.reopen~='Last page'then aj.
-page=aj.reopen end if K then J=false else J=aj.page~='Game library'and aj.page~=
-'Settings'end bI=nil bN(false)bp()aY:SetAttribute('Minimized',not K)I+=1 local M
-=I bG.Visible=not K if K then a2.Visible=true bh.Scale=0.96 bH(true)aK(bh,0.42,{
-Scale=1})else aK(bh,0.18,{Scale=0.96}).Completed:Once(function(N)if N==Enum.
-PlaybackState.Completed and a0()and I==M then a2.Visible=false end end)end if c.
-PreferredInput==Enum.PreferredInput.Gamepad then d.SelectedObject=K and bL[ah.
-activeTab()]or bG end end local K=aJ('ScreenGui',j,{Name=l,Enabled=false,
-ResetOnSpawn=false,ScreenInsets=Enum.ScreenInsets.None,ClipToDeviceSafeArea=
-false,SafeAreaCompatibility=Enum.SafeAreaCompatibility.None,DisplayOrder=aY.
-DisplayOrder-1})local L=aN(K,'Sunset backdrop',Color3.new(1,1,1))L.Size=UDim2.
-fromScale(1,1)L.BackgroundTransparency=0.28 aM(L,ag('#382343'),ag('#10192C'),32)
-cr,cs,ct=C(a2,function()cr:Destroy()cr=nil aK(L,0.6,{BackgroundTransparency=1}).
-Completed:Once(function()K:Destroy()end)aY:SetAttribute('LoadingState','Ready')
-bE(true)end)ba.InputBegan:Connect(function(M)if a5 or not a0()or not a2.Visible
-or bG.Visible or bo.Visible or bK then return end if M.UserInputType==Enum.
-UserInputType.MouseButton1 or M.UserInputType==Enum.UserInputType.Touch then a5=
-M a6=Vector2.new(M.Position.X,M.Position.Y)a7=a4 end end)local M=c.InputChanged:
-Connect(function(M)if not a5 or not a0()then return end local N=a5.UserInputType
-==Enum.UserInputType.MouseButton1 if(N and M.UserInputType==Enum.UserInputType.
-MouseMovement)or(not N and M==a5)then local O=Vector2.new(M.Position.X,M.
-Position.Y)a8(a7+O-a6)end end)local N=c.InputEnded:Connect(function(N)if a5 and(
-N==a5 or(a5.UserInputType==Enum.UserInputType.MouseButton1 and N.UserInputType==
-Enum.UserInputType.MouseButton1))then a5=nil end end)local O=c.
-WindowFocusReleased:Connect(function()a5=nil end)local P=c.InputBegan:Connect(
-function(P,Q)if not a0()or c:GetFocusedTextBox()then return end if P.KeyCode==
-Enum.KeyCode.RightShift then bE(not a2.Visible)elseif Q then return elseif P.
-KeyCode==Enum.KeyCode.Escape and bo.Visible then bp()elseif P.KeyCode==Enum.
-KeyCode.Escape and bK then bN(false)end end)local function Q()if v then for R in
-pairs(aH)do local S=v[R]if type(S)==type(aH[R])then aH[R]=S end end end return{
-version=1,userId=i.UserId,hub=ar(aj),window={x=a4.X,y=a4.Y},basketball=ar(aH),
-soccer=ar(aA),animals=ar(az),utilities={antiIdle=ah.utilities.antiIdle},food=ar(
-ca.enabled),mining=ar(cl)}end local R local S if ax.version==1 then local T,U=
-pcall(ak.JSONEncode,ak,ax)if T then S=U end end local T=0 local U=false aq=
-function()local V=Q()am[an]=ar(V)if not ap or as(V,R)then return end local W,X=
-pcall(ak.JSONEncode,ak,V)local Y,Z=false,X if W then if S then pcall(writefile,
-al..'.bak',S)end Y,Z=pcall(writefile,al,X)end if Y then R=V S=X ao=
-'All settings saved automatically'T=os.clock()+0.75 else ao=
-'Saved for this session; file save failed (retrying)'T=os.clock()+5 if not U
-then U=true warn('ZeroH settings could not be written: '..tostring(Z))end end aY
-:SetAttribute('SettingsSaveStatus',ao)end local V=0 local W=f.Heartbeat:Connect(
-function(W)V+=W if V<0.25 then return end V=0 if not a0()then return end am[an]=
-Q()if os.clock()>=T then aq()end end)local cu=(function()local X={revision=
-'ZeroH-resume-55',codePath='ZeroH-Hub-resume.luau',statePath=
-'ZeroH-Hub-resume.json'}function X.bootstrap()return string.format(
+fromOffset(0,#bT*48)local Z=not ah.loading and ah.activeTab()or nil for _,cs in
+ipairs(bT)do local ct=bP[cs[1] ]aQ(ct,0,(_-1)*48,V-16,42)local cu=cs[1]==Z local
+cv=ct:FindFirstChild('Selection')cv.Visible=cu cv.BackgroundColor3=ai.selected
+local cw=cv:FindFirstChild('Accent')if cw then cw.Visible=false end local cx=ct:
+FindFirstChildOfClass('TextLabel')aQ(cx,36,0,V-54,42)cx.TextXAlignment=Enum.
+TextXAlignment.Left cx.TextSize=S and 10 or 12 cx.TextColor3=cu and ai.accent or
+ai.muted local cy=ct:FindFirstChild(cs[2]..' icon')aQ(cy,10,12,18,18)for cz,cA
+in ipairs(cy:GetChildren())do cA.BackgroundColor3=cu and ai.accent or ai.muted
+end end ah.sidebarWidth=V local cs=UDim2.fromOffset(P.pageX,U+1)if L then L:
+Cancel()end bg.Position=cs bg.Size=UDim2.fromOffset(Q-P.pageX,math.max(1,R-U-1))
+bf.Size=UDim2.fromScale(1,1)bf.Active=true bf.ScrollingEnabled=true bf.
+ScrollBarThickness=6 local ct=K~=aj.page local cu=Q-P.pageX-T*2-bf.
+ScrollBarThickness local cv=cu>=620 and 2 or 1 for cw,cx in ipairs(y)do cx:
+Disconnect()end table.clear(y)x=nil ah.shotGrade=nil ah.animalSummary=nil ah.
+animalFeedback=nil ah.soccerFeedback=nil ah.soccerBindButton=nil ah.
+soccerGoalieBindButton=nil ah.soccerCycleStatus=nil ah.soccerSetupButtons=nil ah
+.soccerSetupChain=nil ah.soccerSetupBicycle=nil ah.soccerFinishChoice=nil bf:
+ClearAllChildren()aW(bf,T)aV(bf,S and 10 or 10)ah.heading(bf,cu)if aj.page==
+'Themes'then ah.themesPage(bf,cu)elseif aj.page=='Game library'then b5(bf,cu,cv)
+elseif aj.page=='Overview'then D(bf,cu,S)elseif aj.page=='Favorites'then E(bf,cu
+,cv)elseif aj.page=='Snipe For Animals'then b9(bf,cu)elseif aj.page==
+'Ragdoll Soccer'then ca(bf,cu)elseif aj.page=='Basketball Duels'then cb(bf,cu)
+elseif aj.page=='Universal scripts'then ah.universalSection(bf,cu,2)elseif aj.
+page=='Universal'then b8(bf,cu)elseif aj.page=='Session tools'then ah.
+sessionPage(bf,cu)elseif aj.page=='Mining tools'then cq(bf,cu)elseif aj.page==
+'Throw Food Tools'then cn(bf,cu)elseif aj.page=='Editor'then cr(bf,cu)else b7(bf
+,cu)end bf.CanvasPosition=N and Vector2.zero or W if ct then bg.Position=cs+
+UDim2.fromOffset(14,0)L=aK(bg,0.24,{Position=cs})end bg.Visible=not ah.loading
+ah.themeButton.Interactable=not ah.loading for cw,cx in pairs(bP)do cx.
+Interactable=not ah.loading end if ah.fitLoading then ah.fitLoading()end K=aj.
+page aY:SetAttribute('CurrentPage',aj.page)ah.renderReady=true end local cs,ct,
+cu local cv=false bE=function(cw,cx)if not a0()or cs then return end a5=nil if
+cw and not cx and not cv and aj.reopen~='Last page'then aj.page=aj.reopen end if
+cw then cv=false else cv=aj.page~='Game library'and aj.page~='Settings'end bM=
+nil bR(false)bp()aY:SetAttribute('Minimized',not cw)M+=1 local cy=M bG.Visible=
+true if a7 then a7.cancel()end if a6 then a6.cancel()end if cw then a2.Visible=
+true bh.Scale=0.96 bL(true)aK(bh,0.42,{Scale=1})else aK(bh,0.18,{Scale=0.96}).
+Completed:Once(function(cz)if cz==Enum.PlaybackState.Completed and a0()and M==cy
+then a2.Visible=false end end)end if d.PreferredInput==Enum.PreferredInput.
+Gamepad then e.SelectedObject=cw and bP[ah.activeTab()]or bG end end local cw=
+aJ('ScreenGui',k,{Name=m,Enabled=false,ResetOnSpawn=false,ScreenInsets=Enum.
+ScreenInsets.None,ClipToDeviceSafeArea=false,SafeAreaCompatibility=Enum.
+SafeAreaCompatibility.None,DisplayOrder=aY.DisplayOrder-1})local cx=aN(cw,
+'Sunset backdrop',Color3.new(1,1,1))cx.Size=UDim2.fromScale(1,1)cx.
+BackgroundTransparency=0.28 aM(cx,ag('#382343'),ag('#10192C'),32)cs,ct,cu=H(a2,
+function()cs:Destroy()cs=nil aK(cx,0.6,{BackgroundTransparency=1}).Completed:
+Once(function()cw:Destroy()end)aY:SetAttribute('LoadingState','Ready')bE(true)
+end)a6=a.bind({target=a2,handle=ba,input=d,enabled=function()return a0()and a2.
+Visible and not bo.Visible and not bO end,apply=function(cy)a8(Vector2.new(cy.X.
+Offset,cy.Y.Offset))end})local cy=d.InputBegan:Connect(function(cy,cz)if not a0(
+)or d:GetFocusedTextBox()then return end if cy.KeyCode==Enum.KeyCode.RightShift
+then bE(not a2.Visible)elseif cz then return elseif cy.KeyCode==Enum.KeyCode.
+Escape and bo.Visible then bp()elseif cy.KeyCode==Enum.KeyCode.Escape and bO
+then bR(false)end end)local function cz()if w then for cA in pairs(aH)do local N
+=w[cA]if type(N)==type(aH[cA])then aH[cA]=N end end end return{version=1,userId=
+j.UserId,hub=ar(aj),window={x=a4.X,y=a4.Y},launcher={x=bG.Position.X.Offset,y=bG
+.Position.Y.Offset},basketball=ar(aH),soccer=ar(aA),animals=ar(az),utilities={
+antiIdle=ah.utilities.antiIdle},food=ar(ce.enabled),mining=ar(cp)}end local cA
+local N if ax.version==1 then local O,P=pcall(ak.JSONEncode,ak,ax)if O then N=P
+end end local O=0 local P=false aq=function()local Q=cz()am[an]=ar(Q)if not ap
+or as(Q,cA)then return end local R,S=pcall(ak.JSONEncode,ak,Q)local T,U=false,S
+if R then if N then pcall(writefile,al..'.bak',N)end T,U=pcall(writefile,al,S)
+end if T then cA=Q N=S ao='All settings saved automatically'O=os.clock()+0.75
+else ao='Saved for this session; file save failed (retrying)'O=os.clock()+5 if
+not P then P=true warn('ZeroH settings could not be written: '..tostring(U))end
+end aY:SetAttribute('SettingsSaveStatus',ao)end local Q=0 local R=g.Heartbeat:
+Connect(function(R)Q+=R if Q<0.25 then return end Q=0 if not a0()then return end
+am[an]=cz()if os.clock()>=O then aq()end end)local S=(function()local S={
+revision='ZeroH-resume-55',codePath='ZeroH-Hub-resume.luau',statePath=
+'ZeroH-Hub-resume.json'}function S.bootstrap()return string.format(
 [[local env=type(getgenv)=="function"and getgenv()or _G
 if env.ZeroHResumeBooting then return end
 local H=game:GetService("HttpService")
@@ -4179,61 +4244,61 @@ if type(api)=="table"then
     if state.soccer and game.GameId==10770730129 and api.OpenSoccer then api.OpenSoccer()end
 end
 ]]
-,X.statePath,X.codePath)end function X.new(Y)local Z={ready=false,queued=false,
-status='Resume cache not prepared'}local _=false local function cu(cv)local cw={
-revision=X.revision,enabled=cv,soccer=Y.soccer(),bytes=Z.bytes}Y.write(X.
-statePath,Y.encode(cw))end function Z.prepare(cv)if _ or type(cv)~='string'or#cv
-<1000 or type(Y.queue)~='function'or type(Y.compile(cv))~='function'then Z.
-status=type(Y.queue)=='function'and'Resume cache unavailable'or
-'Executor cannot queue teleports'return false end local cw=pcall(function()Y.
-write(X.codePath,cv)assert(Y.read(X.codePath)==cv,'cache readback failed')Z.
-bytes=#cv cu(Y.enabled())end)Z.ready=cw Z.status=cw and
-'Ready for lobby / server teleports'or'Resume storage unavailable'return cw end
-function Z.sync()if _ or not Z.ready then return false end local cv=pcall(cu,Y.
-enabled())if not cv then Z.status='Resume storage unavailable'end return cv end
-function Z.teleport(cv)if _ then return false end if cv=='Failed'then Z.queued=
-false Z.status='Teleport failed; resume stays ready'return false end if cv~=
-'Started'and cv~='RequestedFromServer'and cv~='InProgress'then return false end
-if Z.queued or not Y.enabled()or not Z.ready then return false end if not Z.
-sync()then return false end local cw=pcall(Y.queue,X.bootstrap())Z.queued=cw Z.
-status=cw and'Queued for the next server'or'Executor could not queue the Hub'
-return cw end function Z.cleanup()if _ then return end if Z.ready and not Z.
-queued then pcall(cu,false)end _=true end local cv,cw,cx=pcall(function()return
-Y.read(X.codePath),Y.decode(Y.read(X.statePath))end)if cv and type(cw)=='string'
-and#cw>1000 and type(cx)=='table'and cx.revision==X.revision and cx.bytes==#cw
-and type(Y.compile(cw))=='function'then Z.bytes=#cw Z.ready=true Z.sync()end
-return Z end return X end)()local cv=type(queue_on_teleport)=='function'and
-queue_on_teleport or type(queueonteleport)=='function'and queueonteleport or
-type(syn)=='table'and syn.queue_on_teleport A=cu.new({compile=loadstring,decode=
-function(cw)return ak:JSONDecode(cw)end,read=function(cw)return readfile(cw)end,
-write=function(cw,cx)return writefile(cw,cx)end,encode=function(cw)return ak:
-JSONEncode(cw)end,queue=cv,enabled=function()return aA.resumeOnTeleport end,
-soccer=function()return z~=nil and z.active end})aY:SetAttribute(
-'TeleportResumeStatus',A.status)local cw=i.OnTeleport:Connect(function(cw)aq()A.
-teleport(cw.Name)aY:SetAttribute('TeleportResumeStatus',A.status)end)aY:
-SetAttribute('SettingsSaveStatus',ao)aY.Destroying:Connect(function()A.cleanup()
-ah.cleanup()aq()if y then y.cleanup()y=nil end W:Disconnect()cw:Disconnect()b9:
-Disconnect()for cx,X in ipairs(x)do X:Disconnect()end if z then z.cleanup()z=nil
-end if v then v.cleanup()end P:Disconnect()M:Disconnect()N:Disconnect()O:
-Disconnect()ct()if K.Parent then K:Destroy()end end)a1:GetPropertyChangedSignal(
-'AbsoluteSize'):Connect(function()if not a0()then return end if cr then cs()end
-if a1.AbsoluteSize.X~=D or a1.AbsoluteSize.Y~=E then a5=nil bp()bH(false)end end
-)task.defer(cs)a:Attach(aY,a2)task.defer(bH,true)if ac then task.defer(function(
-)local cx,X=pcall(function()return game:GetService('MarketplaceService'):
-GetProductInfoAsync(ab.placeId,Enum.InfoType.Asset)end)if not cx or not a0()or
-type(X.Name)~='string'or X.Name==''then return end ab.name=X.Name if(aj.page==
-'Game library'or aj.page=='Favorites')and not c:GetFocusedTextBox()then bH(false
-)end end)end return{EnableTeleportResume=function(cx)if not a0()then return
-false end local X=A.prepare(cx)aY:SetAttribute('TeleportResumeStatus',A.status)
-return X end,SetAntiIdle=function(cx)if a0()then ah.antiIdle(cx)aq()end end,
-OpenAnimals=function()task.spawn(function()while a0()and aY:GetAttribute(
-'LoadingState')~='Ready'do task.wait()end if a0()then bt(true)end end)end,
-OpenSoccer=function()task.spawn(function()while a0()and aY:GetAttribute(
-'LoadingState')~='Ready'do task.wait()end if a0()then bu(true)end end)end,
-OpenBasketball=function()task.spawn(function()while a0()and aY:GetAttribute(
-'LoadingState')~='Ready'do task.wait()end if a0()then local cx,X=pcall(bv,false)
-if not cx then bq('Basketball Duels','Could not load controls.',tostring(X))end
-end end)end}
+,S.statePath,S.codePath)end function S.new(T)local U={ready=false,queued=false,
+status='Resume cache not prepared'}local V=false local function W(X)local Y={
+revision=S.revision,enabled=X,soccer=T.soccer(),bytes=U.bytes}T.write(S.
+statePath,T.encode(Y))end function U.prepare(X)if V or type(X)~='string'or#X<
+1000 or type(T.queue)~='function'or type(T.compile(X))~='function'then U.status=
+type(T.queue)=='function'and'Resume cache unavailable'or
+'Executor cannot queue teleports'return false end local Y=pcall(function()T.
+write(S.codePath,X)assert(T.read(S.codePath)==X,'cache readback failed')U.bytes=
+#X W(T.enabled())end)U.ready=Y U.status=Y and
+'Ready for lobby / server teleports'or'Resume storage unavailable'return Y end
+function U.sync()if V or not U.ready then return false end local X=pcall(W,T.
+enabled())if not X then U.status='Resume storage unavailable'end return X end
+function U.teleport(X)if V then return false end if X=='Failed'then U.queued=
+false U.status='Teleport failed; resume stays ready'return false end if X~=
+'Started'and X~='RequestedFromServer'and X~='InProgress'then return false end if
+U.queued or not T.enabled()or not U.ready then return false end if not U.sync()
+then return false end local Y=pcall(T.queue,S.bootstrap())U.queued=Y U.status=Y
+and'Queued for the next server'or'Executor could not queue the Hub'return Y end
+function U.cleanup()if V then return end if U.ready and not U.queued then pcall(
+W,false)end V=true end local X,Y,Z=pcall(function()return T.read(S.codePath),T.
+decode(T.read(S.statePath))end)if X and type(Y)=='string'and#Y>1000 and type(Z)
+=='table'and Z.revision==S.revision and Z.bytes==#Y and type(T.compile(Y))==
+'function'then U.bytes=#Y U.ready=true U.sync()end return U end return S end)()
+local T=type(queue_on_teleport)=='function'and queue_on_teleport or type(
+queueonteleport)=='function'and queueonteleport or type(syn)=='table'and syn.
+queue_on_teleport B=S.new({compile=loadstring,decode=function(U)return ak:
+JSONDecode(U)end,read=function(U)return readfile(U)end,write=function(U,V)return
+writefile(U,V)end,encode=function(U)return ak:JSONEncode(U)end,queue=T,enabled=
+function()return aA.resumeOnTeleport end,soccer=function()return A~=nil and A.
+active end})aY:SetAttribute('TeleportResumeStatus',B.status)local U=j.OnTeleport
+:Connect(function(U)aq()B.teleport(U.Name)aY:SetAttribute('TeleportResumeStatus'
+,B.status)end)aY:SetAttribute('SettingsSaveStatus',ao)aY.Destroying:Connect(
+function()B.cleanup()ah.cleanup()aq()if z then z.cleanup()z=nil end R:
+Disconnect()U:Disconnect()cd:Disconnect()for V,W in ipairs(y)do W:Disconnect()
+end if A then A.cleanup()A=nil end if w then w.cleanup()end cy:Disconnect()a6.
+destroy()a7.destroy()cu()if cw.Parent then cw:Destroy()end end)a1:
+GetPropertyChangedSignal('AbsoluteSize'):Connect(function()if not a0()then
+return end if cs then ct()end if a1.AbsoluteSize.X~=I or a1.AbsoluteSize.Y~=J
+then a5=nil bp()bL(false)end end)task.defer(ct)b:Attach(aY,a2,{apply=function(V)
+a8(Vector2.new(V.X.Offset,V.Y.Offset))end})task.defer(bL,true)if ac then task.
+defer(function()local V,W=pcall(function()return game:GetService(
+'MarketplaceService'):GetProductInfoAsync(ab.placeId,Enum.InfoType.Asset)end)if
+not V or not a0()or type(W.Name)~='string'or W.Name==''then return end ab.name=W
+.Name if(aj.page=='Game library'or aj.page=='Favorites')and not d:
+GetFocusedTextBox()then bL(false)end end)end return{EnableTeleportResume=
+function(V)if not a0()then return false end local W=B.prepare(V)aY:SetAttribute(
+'TeleportResumeStatus',B.status)return W end,SetAntiIdle=function(V)if a0()then
+ah.antiIdle(V)aq()end end,OpenAnimals=function()task.spawn(function()while a0()
+and aY:GetAttribute('LoadingState')~='Ready'do task.wait()end if a0()then bt(
+true)end end)end,OpenSoccer=function()task.spawn(function()while a0()and aY:
+GetAttribute('LoadingState')~='Ready'do task.wait()end if a0()then bu(true)end
+end)end,OpenBasketball=function()task.spawn(function()while a0()and aY:
+GetAttribute('LoadingState')~='Ready'do task.wait()end if a0()then local V,W=
+pcall(bv,false)if not V then bq('Basketball Duels','Could not load controls.',
+tostring(W))end end end)end}
 ]==========]
 local api=assert(loadstring(body))()
 if type(api)=="table"and type(api.EnableTeleportResume)=="function"then api.EnableTeleportResume(body)end
