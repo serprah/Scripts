@@ -17,6 +17,17 @@ Current shared-GUI game entries:
 - [Basketball Duels](Zeroh-Basketball-Duels.luau)
 - [Snipe For Animals](Zeroh-Snipe-For-Animals.luau)
 
-Each entry opens the same updating Hub, including its themes, key screen and draggable ZH image toggle. The universal loader above is unchanged. Anime Pixel Legends includes the latest Potassium-compatible team, gear, XP and reward handling; saved resource caps and usage reservations remain in force.
+Each game entry opens the same updating Hub, including its themes, key screen and draggable ZH image toggle. The universal loader above is unchanged. Anime Pixel Legends includes the latest Potassium-compatible team, gear, XP and reward handling; saved resource caps and usage reservations remain in force.
 
 RingFarm and SellLemons keep their separate existing interfaces and now have matching ZH toggles through [the shared UI adapter](ZeroHGuiLauncher.luau). Their game behavior is unchanged. These legacy adapters were compile-checked; live acceptance in those two games and physical mobile testing are still pending.
+
+
+Game tools appears only after you execute the matching game script, and disappears when that controller is unloaded. A saved page does not execute a script.
+
+Universal scripts stay listed in the Hub but open independent windows. They have their own draggable ZH toggles, minimize and unload controls, and stay open when the Hub closes or reloads. These standalone entries load only the universal application:
+
+- [Movement Tools](Zeroh-Universal-Movement.luau)
+- [Session Tools](Zeroh-Universal-Session.luau)
+- [Anti-idle](Zeroh-Universal-Anti-Idle.luau)
+
+Infinite Yield keeps its separate interface. Game-specific controls continue to use the shared Hub.
