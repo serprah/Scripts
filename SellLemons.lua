@@ -123,3 +123,8 @@ InputBegan:Connect(function(Y,Z)if Z then return end if Y.KeyCode==Enum.KeyCode.
 K then r.Visible=not r.Visible end end)if e then o('Loaded!',
 'Zeroh Autofarm ready  \u{b7}  Press K to hide','success')else o('Error',
 'Tycoon not found \u{2014} please rejoin','error')end
+-- ZeroH UI only: retain the existing window and K shortcut.
+local zhToggleOK=pcall(function()
+ local attach=loadstring(game:HttpGet("https://raw.githubusercontent.com/serprah/Scripts/main/ZeroHGuiLauncher.luau",true))()
+ attach({id="SellLemons",owner=f,accent=g.Accent,surface=g.Panel,isVisible=function()return r.Visible end,setVisible=function(visible)r.Visible=visible end})
+end)

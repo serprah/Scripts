@@ -88,3 +88,8 @@ WalkSpeed=x end end})w:CreateSection('Jump')w:CreateToggle({Name='Infinite Jump'
 ,CurrentValue=false,Flag='InfJump',Callback=function(x)_G.InfJump=x end})a:
 Notify({Title='CratesFarm',Content=
 'Loaded successfully! Toggle K to open/close.',Duration=5,Image=4483362458})
+-- ZeroH UI only: documented Rayfield visibility API.
+local zhToggleOK=pcall(function()
+ local attach=loadstring(game:HttpGet("https://raw.githubusercontent.com/serprah/Scripts/main/ZeroHGuiLauncher.luau",true))()
+ attach({id="RingFarm",isVisible=function()return a:IsVisible()end,setVisible=function(visible)a:SetVisibility(visible)end})
+end)
